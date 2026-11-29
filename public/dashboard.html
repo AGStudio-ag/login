@@ -372,6 +372,31 @@ body.dark .hero{ background: #111; border-color: #333; }
 .more-services__body{ padding-top: var(--s-4); }
 .more-services__body > *:last-child{ margin-bottom: 0; }
 
+/* 外显入口带：邀请同学 / QQ 频道 */
+.home-links{ display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); margin-bottom: var(--s-4); }
+@media (min-width: 760px){
+  .home-links{ grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+}
+.link-card{ display: flex; flex-direction: column; gap: 12px; height: 100%; text-decoration: none; }
+.link-card--link{ justify-content: center; }
+.link-card__head{ display: flex; align-items: center; gap: 12px; }
+.link-card__text{ min-width: 0; flex: 1; }
+.link-card__title{ font-size: 14px; font-weight: 600; color: var(--text-primary); margin: 0; }
+.link-card__desc{ font-size: 12px; color: var(--text-tertiary); margin: 2px 0 0; }
+.link-card__chev{ flex: none; font-size: 14px; color: var(--text-tertiary); }
+.tile-ico{ width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex: none; font-size: 18px; border: 1px solid transparent; }
+.tile-ico--amber{ background: #fffbeb; color: #d97706; border-color: #fde68a; }
+.tile-ico--qq{ background: var(--blue-subtle); color: var(--blue); border-color: #dbeafe; }
+body.dark .tile-ico--amber{ background: rgba(217,119,6,.12); border-color: rgba(217,119,6,.28); }
+body.dark .tile-ico--qq{ background: rgba(37,99,235,.12); border-color: rgba(37,99,235,.28); }
+.link-card__body{ display: flex; gap: 8px; }
+.link-card__input{ flex: 1; min-width: 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); color: var(--text-secondary); font-size: 12px; font-family: var(--mono); box-shadow: none; }
+.link-card__code{ margin: 0; font-size: 11px; font-family: var(--mono); color: var(--text-tertiary); }
+.link-card__code b{ color: var(--text-primary); }
+.link-card__foot{ display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border); font-size: 11px; color: var(--text-tertiary); }
+.link-card__go{ color: var(--blue); font-weight: 500; }
+.link-card--link:hover .link-card__go{ text-decoration: underline; }
+
 /* 交互手感：桌面端卡片轻微抬升，触屏不动 */
 @media (hover: hover) and (pointer: fine){
   .card{ transition: box-shadow .22s ease, border-color .22s ease, transform .22s ease; }
@@ -1072,10 +1097,44 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
           </div>
         </div>
 
+        <!-- 外显入口：邀请同学 / QQ 频道（不进折叠区） -->
+        <div class="home-links">
+          <div class="card card--slim link-card">
+            <div class="link-card__head">
+              <div class="tile-ico tile-ico--amber"><svg class="ico"><use href="#i-share"/></svg></div>
+              <div class="link-card__text">
+                <p class="link-card__title">邀请同学</p>
+                <p class="link-card__desc">邀请成功后双方都有奖励</p>
+              </div>
+              <button class="btn btn-secondary btn-sm" onclick="shareInvite()"><svg class="ico"><use href="#i-share"/></svg> 分享</button>
+            </div>
+            <div class="link-card__body">
+              <input id="shareLink" readonly class="link-card__input" aria-label="专属邀请链接">
+              <button class="btn btn-ghost btn-sm" onclick="copyShareLink()"><svg class="ico"><use href="#i-copy"/></svg> 复制</button>
+            </div>
+            <p class="link-card__code">邀请码 <b id="shareCode">----</b></p>
+          </div>
+
+          <a class="card card--slim link-card link-card--link" href="https://pd.qq.com/s/9fkh0w8xw" target="_blank" rel="noopener">
+            <div class="link-card__head">
+              <div class="tile-ico tile-ico--qq"><svg class="ico" style="stroke-width:2;"><use href="#i-qq"/></svg></div>
+              <div class="link-card__text">
+                <p class="link-card__title">加入 QQ 频道</p>
+                <p class="link-card__desc">反馈 · 交流 · 签到提醒</p>
+              </div>
+              <svg class="ico link-card__chev"><use href="#i-chevron-right"/></svg>
+            </div>
+            <div class="link-card__foot">
+              <span>签到提醒 · 更新公告</span>
+              <span class="link-card__go">进入频道</span>
+            </div>
+          </a>
+        </div>
+
         <details class="more-services">
           <summary>
             <span class="more-services__title">更多服务</span>
-            <span class="more-services__hint">考研预约 · 意见反馈 · 邀请同学 · QQ 频道</span>
+            <span class="more-services__hint">考研预约 · 意见反馈</span>
             <svg class="ico more-services__chev"><use href="#i-chevron-right"/></svg>
           </summary>
           <div class="more-services__body">
@@ -1098,34 +1157,6 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
                 <button class="btn btn-secondary btn-sm" onclick="goPage('feedback')" style="flex:none;">写留言</button>
               </div>
             </div>
-
-            <div class="card">
-              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:16px">
-                <div>
-                  <h2 class="card-heading" style="margin-bottom:4px"><svg class="ico" style="color:var(--amber);"><use href="#i-share"/></svg> 邀请同学</h2>
-                  <p style="font-size:13px;color:var(--text-secondary);margin:0">分享专属链接，邀请成功后双方都有奖励。</p>
-                </div>
-                <button class="btn btn-secondary btn-sm" onclick="shareInvite()"><svg class="ico"><use href="#i-share"/></svg> 分享</button>
-              </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap">
-                <input id="shareLink" readonly style="flex:1;min-width:170px;padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text-secondary);font-size:13px;box-shadow:none;">
-                <button class="btn btn-ghost" onclick="copyShareLink()"><svg class="ico"><use href="#i-copy"/></svg> 复制</button>
-              </div>
-              <p style="margin-top:12px;font-size:12px;color:var(--text-tertiary);font-family:var(--mono);">
-                邀请码 <b id="shareCode" style="color:var(--text-primary);">----</b>
-              </p>
-            </div>
-
-            <a class="card" href="https://pd.qq.com/s/9fkh0w8xw" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:16px;padding:16px;text-decoration:none;transition:all .15s;">
-              <div class="qq-tile">
-                <svg class="ico" style="stroke-width:2;"><use href="#i-qq"/></svg>
-              </div>
-              <div style="flex:1;min-width:0">
-                <div style="font-size:14px;font-weight:500;color:var(--text-primary);">加入 QQ 频道</div>
-                <div style="font-size:12px;color:var(--text-tertiary);margin-top:2px">反馈 · 交流 · 签到提醒</div>
-              </div>
-              <svg class="ico" style="color:var(--text-tertiary);font-size:16px;"><use href="#i-chevron-right"/></svg>
-            </a>
           </div>
         </details>
       </div>
