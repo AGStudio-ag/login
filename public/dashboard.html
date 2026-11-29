@@ -143,10 +143,13 @@ a{color:inherit;text-decoration:none}
 }
 .topbar-left{display:flex;align-items:center;gap:12px;min-width:0}
 .brand-mark{
-  width: 32px; height: 32px; border-radius: var(--radius-sm);
-  background: var(--text-primary); color: var(--bg);
-  display: flex; align-items: center; justify-content: center; font-size: 18px; flex: 0 0 auto;
+  width: 34px; height: 34px; border-radius: 10px;
+  background: linear-gradient(140deg, #2563eb 0%, #4f46e5 62%, #7c3aed 100%);
+  color: #fff;
+  display: flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  box-shadow: 0 6px 16px -6px rgba(37,99,235,.55), inset 0 1px 0 rgba(255,255,255,.22);
 }
+.brand-mark .ico{ width: 21px; height: 21px; fill: currentColor; stroke: none; }
 .topbar-title h1{ font-size: 14px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; }
 .topbar-title p{ font-size: 12px; color: var(--text-tertiary); margin-top: 2px; }
 .topbar-right{display:flex;align-items:center;gap:var(--s-3)}
@@ -279,9 +282,27 @@ a{color:inherit;text-decoration:none}
    Hero
    ============================================================ */
 .hero{
-  background: #09090b; color: #fff; border-radius: var(--radius-lg);
+  background:
+    radial-gradient(120% 120% at 88% 6%, rgba(79,70,229,.30) 0%, rgba(79,70,229,0) 56%),
+    radial-gradient(90% 90% at 0% 100%, rgba(37,99,235,.24) 0%, rgba(37,99,235,0) 62%),
+    #09090b;
+  color: #fff; border-radius: var(--radius-lg);
   padding: var(--s-6); margin-bottom: var(--s-5); display: flex; justify-content: space-between;
   align-items: flex-end; gap: var(--s-5); flex-wrap: wrap; border: 1px solid #27272a; position: relative; overflow: hidden;
+}
+/* 网格纹理 + 品牌水印：只做氛围，不承载任何信息 */
+.hero::before{
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background-image:
+    linear-gradient(rgba(255,255,255,.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.055) 1px, transparent 1px);
+  background-size: 28px 28px;
+  -webkit-mask-image: radial-gradient(120% 110% at 72% 0%, #000 26%, transparent 76%);
+  mask-image: radial-gradient(120% 110% at 72% 0%, #000 26%, transparent 76%);
+}
+.hero .hero-mark{
+  position:absolute; right:-22px; bottom:-30px; width:158px; height:158px; z-index:0;
+  fill: #fff; stroke: none; opacity:.075; pointer-events:none;
 }
 .hero::before {
   content: ""; position: absolute; inset: 0;
@@ -304,8 +325,19 @@ body.dark .hero{ background: #111; border-color: #333; }
    ============================================================ */
 .stats{ display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s-4); margin-bottom: var(--s-5); }
 .stat{ background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--s-4); box-shadow: var(--shadow-sm); display: flex; flex-direction: column; gap: 8px; }
-.stat-num{ font-family: var(--mono); font-size: 28px; font-weight: 600; letter-spacing: -0.04em; line-height: 1; color: var(--text-primary); }
+.stat-num{ font-family: var(--mono); font-size: 28px; font-weight: 600; letter-spacing: -0.04em; line-height: 1; color: var(--text-primary); font-variant-numeric: tabular-nums; }
 .stat-label{ font-size: 12px; font-weight: 500; color: var(--text-secondary); }
+
+/* 交互手感：桌面端卡片轻微抬升，触屏不动 */
+@media (hover: hover) and (pointer: fine){
+  .card, .stat{ transition: box-shadow .22s ease, border-color .22s ease, transform .22s ease; }
+  .card:hover, .stat:hover{ transform: translateY(-1px); box-shadow: 0 10px 26px -18px rgba(15,23,42,.28); border-color: var(--border-dark); }
+}
+
+/* 切页入场：轻微上浮，尊重 reduced-motion */
+.page.active{ animation: agPageIn .28s cubic-bezier(.22,1,.36,1); }
+@keyframes agPageIn{ from{ opacity:0; transform: translateY(6px); } to{ opacity:1; transform: none; } }
+@media (prefers-reduced-motion: reduce){ .page.active{ animation:none; } }
 
 /* ============================================================
    Tour · 新手漫游引导
@@ -367,7 +399,7 @@ body.on-feedback-page .ag-assist{ opacity:0; pointer-events:none; transform:tran
   box-shadow:0 10px 24px -8px rgba(37,99,235,.6), 0 2px 6px rgba(15,23,42,.18);
   transition:transform .18s cubic-bezier(.22,1,.36,1), box-shadow .18s;
 }
-.ag-assist__fab .ico{ width:24px; height:24px; }
+.ag-assist__fab .ico{ width:26px; height:26px; fill:currentColor; stroke:none; }
 .ag-assist__fab:hover{ transform:translateY(-2px) scale(1.03); }
 .ag-assist__fab:active{ transform:scale(.96); }
 .ag-assist__fab:focus-visible{ outline:2px solid var(--blue); outline-offset:3px; }
@@ -410,7 +442,7 @@ body.dark .ag-assist__head{ background:linear-gradient(135deg,#101426,#151029); 
   display:flex; align-items:center; justify-content:center;
   box-shadow:0 4px 10px -3px rgba(79,70,229,.55);
 }
-.ag-assist__avatar .ico{ width:19px; height:19px; }
+.ag-assist__avatar .ico{ width:20px; height:20px; fill:currentColor; stroke:none; }
 .ag-assist__meta{ flex:1; min-width:0; }
 .ag-assist__name{ font-size:13px; font-weight:600; color:var(--text-primary); letter-spacing:.01em; }
 .ag-assist__sub{ font-size:11px; color:var(--text-tertiary); margin-top:2px; display:flex; align-items:center; gap:5px; }
@@ -814,6 +846,8 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
   <symbol id="i-heart-fill" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></symbol>
   
   <symbol id="i-robot" viewBox="0 0 24 24"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></symbol>
+  <!-- 品牌标记：沿用站点图标（favicon / ag-logo）的 AG 字形，裁到字形边界，填色由 CSS 控制 -->
+  <symbol id="i-ag" viewBox="8 5 177 180"><path fill-rule="evenodd" d="M 48.500 21.402 C 37.958 24.745, 29.839 31.556, 25.245 40.911 L 22.500 46.500 22.222 94.138 C 21.952 140.429, 22.004 141.935, 24.043 147.385 C 26.954 155.167, 34.210 162.828, 42.704 167.090 L 49.500 170.500 96.500 170.500 L 143.500 170.500 149.478 167.569 C 161.220 161.813, 168.356 151.831, 170.190 138.596 C 170.733 134.675, 170.988 113.571, 170.775 90.078 C 170.428 51.861, 170.241 48.113, 168.470 43.714 C 164.267 33.280, 154.919 24.538, 144.725 21.511 C 137.885 19.480, 54.859 19.386, 48.500 21.402 M 74.197 53.513 C 71.278 54.781, 69.959 56.896, 62.842 71.724 C 53.803 90.556, 48.274 102.206, 43.506 112.462 L 40.270 119.425 42.609 121.264 C 44.651 122.870, 44.869 123.677, 44.329 127.617 L 43.710 132.129 48.092 131.815 C 53.256 131.444, 52.065 133.261, 67.034 102.931 C 79.334 78.010, 79.269 78.047, 85.530 92.174 C 91.489 105.620, 91.591 106.033, 89.125 106.678 C 87.040 107.223, 83 113.009, 83 115.450 C 83 116.185, 82.306 117.052, 81.457 117.378 C 79.566 118.104, 80.557 120.276, 84.669 124.415 C 102.327 142.189, 133.842 136.796, 145.519 114 C 147.703 109.736, 149.972 101.486, 149.988 97.750 L 150 95 133.437 95 L 116.873 95 119.687 100.250 C 121.836 104.262, 123.267 105.726, 125.750 106.457 C 127.537 106.983, 129 107.830, 129 108.339 C 129 110.218, 121.822 115.955, 118.220 116.956 C 110.101 119.210, 99.574 116.809, 97.071 112.132 C 96.088 110.296, 96.332 110.028, 99.545 109.426 C 101.505 109.058, 105.335 109.052, 108.055 109.413 C 110.775 109.774, 113 109.822, 113 109.521 C 113 109.219, 109.592 101.666, 105.427 92.736 C 101.262 83.806, 96.424 73.353, 94.677 69.506 C 90.051 59.323, 86.473 54.361, 82.844 53.096 C 78.899 51.720, 78.252 51.752, 74.197 53.513 M 102.517 57.133 C 100.327 57.646, 98.236 58.388, 97.871 58.783 C 97.506 59.177, 98.244 62.650, 99.510 66.500 L 101.813 73.500 108.221 73.159 C 115.241 72.786, 119.743 74.176, 125.344 78.449 C 128.367 80.754, 129.570 81, 137.844 81 C 142.880 81, 147 80.613, 147 80.140 C 147 78.716, 142.047 71.752, 138.153 67.700 C 129.184 58.369, 115.091 54.190, 102.517 57.133"/></symbol>
   <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></symbol>
   <symbol id="i-star" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></symbol>
   <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
@@ -851,7 +885,7 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
 <div class="app">
   <aside class="sidebar">
     <div class="sidebar-brand">
-      <div class="brand-mark"><svg class="ico"><use href="#i-robot"/></svg></div>
+      <div class="brand-mark"><svg class="ico"><use href="#i-ag"/></svg></div>
       <div>
         <strong>AG 智能考勤</strong>
         <small>控制面板</small>
@@ -881,7 +915,7 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
   <div class="main">
     <header class="topbar">
       <div class="topbar-left">
-        <div class="brand-mark"><svg class="ico"><use href="#i-robot"/></svg></div>
+        <div class="brand-mark"><svg class="ico"><use href="#i-ag"/></svg></div>
         <div class="topbar-title">
           <h1>控制面板</h1>
           <p id="topbarSub">AG 智能考勤</p>
@@ -928,6 +962,7 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
               <svg class="ico"><use href="#i-list"/></svg> 查看记录
             </button>
           </div>
+          <svg class="hero-mark" aria-hidden="true"><use href="#i-ag"/></svg>
         </div>
 
         <div class="card" style="padding:18px 20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
@@ -1461,7 +1496,7 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
 <div class="ag-assist" id="agAssist">
   <section class="ag-assist__panel" id="agAssistPanel" role="dialog" aria-label="AG 助手" aria-hidden="true">
     <header class="ag-assist__head">
-      <div class="ag-assist__avatar" aria-hidden="true"><svg class="ico"><use href="#i-robot"/></svg></div>
+      <div class="ag-assist__avatar" aria-hidden="true"><svg class="ico"><use href="#i-ag"/></svg></div>
       <div class="ag-assist__meta">
         <div class="ag-assist__name">AG 助手</div>
         <div class="ag-assist__sub"><span class="ag-assist__live"></span>常见问题秒回 · 需要人工可直接留言</div>
@@ -1483,7 +1518,7 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
   </section>
   <button class="ag-assist__fab" id="agAssistFab" type="button" onclick="agAssistToggle()" aria-label="打开 AG 助手" aria-expanded="false" aria-controls="agAssistPanel">
     <span class="ag-assist__dot" id="agAssistDot"></span>
-    <svg class="ico"><use href="#i-robot"/></svg>
+    <svg class="ico" aria-hidden="true"><use href="#i-ag"/></svg>
   </button>
 </div>
 
