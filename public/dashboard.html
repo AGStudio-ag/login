@@ -372,30 +372,74 @@ body.dark .hero{ background: #111; border-color: #333; }
 .more-services__body{ padding-top: var(--s-4); }
 .more-services__body > *:last-child{ margin-bottom: 0; }
 
-/* 外显入口带：邀请同学 / QQ 频道 */
-.home-links{ display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); margin-bottom: var(--s-4); }
-@media (min-width: 760px){
-  .home-links{ grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+/* 增长 / 社群入口：邀请 banner + 社群入口行 */
+.home-band{ display: flex; flex-direction: column; gap: var(--s-3); margin-bottom: var(--s-5); }
+
+.invite-hero{
+  position: relative; overflow: hidden; padding: 18px 20px 16px; border-radius: var(--radius-lg);
+  border: 1px solid rgba(245,158,11,.26);
+  background:
+    radial-gradient(120% 150% at 100% 0%, rgba(251,191,36,.24) 0%, rgba(251,191,36,0) 58%),
+    linear-gradient(180deg, #fffdf7, #ffffff);
+  box-shadow: 0 10px 26px -22px rgba(180,120,20,.45);
 }
-.link-card{ display: flex; flex-direction: column; gap: 12px; height: 100%; text-decoration: none; }
-.link-card--link{ justify-content: center; }
-.link-card__head{ display: flex; align-items: center; gap: 12px; }
-.link-card__text{ min-width: 0; flex: 1; }
-.link-card__title{ font-size: 14px; font-weight: 600; color: var(--text-primary); margin: 0; }
-.link-card__desc{ font-size: 12px; color: var(--text-tertiary); margin: 2px 0 0; }
-.link-card__chev{ flex: none; font-size: 14px; color: var(--text-tertiary); }
-.tile-ico{ width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex: none; font-size: 18px; border: 1px solid transparent; }
-.tile-ico--amber{ background: #fffbeb; color: #d97706; border-color: #fde68a; }
-.tile-ico--qq{ background: var(--blue-subtle); color: var(--blue); border-color: #dbeafe; }
-body.dark .tile-ico--amber{ background: rgba(217,119,6,.12); border-color: rgba(217,119,6,.28); }
-body.dark .tile-ico--qq{ background: rgba(37,99,235,.12); border-color: rgba(37,99,235,.28); }
-.link-card__body{ display: flex; gap: 8px; }
-.link-card__input{ flex: 1; min-width: 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); color: var(--text-secondary); font-size: 12px; font-family: var(--mono); box-shadow: none; }
-.link-card__code{ margin: 0; font-size: 11px; font-family: var(--mono); color: var(--text-tertiary); }
-.link-card__code b{ color: var(--text-primary); }
-.link-card__foot{ display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border); font-size: 11px; color: var(--text-tertiary); }
-.link-card__go{ color: var(--blue); font-weight: 500; }
-.link-card--link:hover .link-card__go{ text-decoration: underline; }
+body.dark .invite-hero{
+  border-color: rgba(245,158,11,.28);
+  background:
+    radial-gradient(120% 150% at 100% 0%, rgba(251,191,36,.12) 0%, rgba(251,191,36,0) 60%),
+    linear-gradient(180deg, #100c05, #0a0a0a);
+}
+.invite-hero__main{ display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.invite-hero__tile{
+  width: 44px; height: 44px; border-radius: 12px; flex: none; font-size: 21px;
+  display: flex; align-items: center; justify-content: center; color: #fff;
+  background: linear-gradient(135deg, #fbbf24, #f59e0b);
+  box-shadow: 0 8px 16px -10px rgba(245,158,11,.9);
+}
+.invite-hero__tile .ico{ fill: none; stroke: currentColor; }
+.invite-hero__text{ flex: 1; min-width: 0; }
+.invite-hero__title{
+  margin: 0; font-size: 16px; font-weight: 650; letter-spacing: -.015em; line-height: 1.3;
+  color: var(--text-primary); display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+}
+.invite-hero__pill{
+  font-size: 10px; font-weight: 600; letter-spacing: .04em; padding: 2px 8px; border-radius: 999px;
+  color: #b45309; background: #fef3c7; border: 1px solid #fde68a;
+}
+body.dark .invite-hero__pill{ color: #fbbf24; background: rgba(251,191,36,.12); border-color: rgba(251,191,36,.32); }
+.invite-hero__desc{ margin: 5px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--text-secondary); }
+.invite-hero__row{
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin-top: 14px; padding-top: 13px; border-top: 1px dashed rgba(245,158,11,.32);
+}
+.invite-hero__input{
+  flex: 1 1 220px; min-width: 0; padding: 8px 12px; border: 1px solid var(--border);
+  border-radius: var(--radius-sm); background: #fff; color: var(--text-secondary);
+  font-size: 12px; font-family: var(--mono); box-shadow: none;
+}
+body.dark .invite-hero__input{ background: var(--surface-hover); color: var(--text-secondary); }
+.invite-hero__code{ font-size: 11px; font-family: var(--mono); color: var(--text-tertiary); white-space: nowrap; }
+.invite-hero__code b{ color: var(--text-primary); letter-spacing: .08em; }
+
+.channel-row{
+  display: flex; align-items: center; gap: 12px; padding: 12px 16px; text-decoration: none;
+  border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface);
+  box-shadow: var(--shadow-sm); transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+@media (hover: hover) and (pointer: fine){
+  .channel-row:hover{ transform: translateY(-1px); border-color: var(--border-dark); box-shadow: 0 10px 26px -18px rgba(15,23,42,.28); }
+}
+.channel-row__tile{
+  width: 34px; height: 34px; border-radius: 9px; flex: none; font-size: 17px;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--blue); background: var(--blue-subtle); border: 1px solid #dbeafe;
+}
+body.dark .channel-row__tile{ background: rgba(37,99,235,.12); border-color: rgba(37,99,235,.28); }
+.channel-row__text{ flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.channel-row__title{ font-size: 13.5px; font-weight: 600; color: var(--text-primary); }
+.channel-row__desc{ font-size: 11.5px; color: var(--text-tertiary); }
+.channel-row__cta{ display: flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 500; color: var(--blue); white-space: nowrap; }
+.channel-row__cta .ico{ font-size: 12px; }
 
 /* 交互手感：桌面端卡片轻微抬升，触屏不动 */
 @media (hover: hover) and (pointer: fine){
@@ -1041,6 +1085,34 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
           <svg class="hero-mark" aria-hidden="true"><use href="#i-ag"/></svg>
         </div>
 
+        <!-- 增长 / 社群入口：紧贴首屏，外显不折叠 -->
+        <div class="home-band">
+          <div class="invite-hero">
+            <div class="invite-hero__main">
+              <div class="invite-hero__tile"><svg class="ico"><use href="#i-gift"/></svg></div>
+              <div class="invite-hero__text">
+                <p class="invite-hero__title">邀请同学，双方都有奖励 <span class="invite-hero__pill">邀请有礼</span></p>
+                <p class="invite-hero__desc">把专属链接发给同学，对方注册成功后你们各得一份奖励。</p>
+              </div>
+              <button class="btn btn-primary btn-sm" onclick="shareInvite()"><svg class="ico"><use href="#i-share"/></svg> 立即邀请</button>
+            </div>
+            <div class="invite-hero__row">
+              <input id="shareLink" readonly class="invite-hero__input" aria-label="专属邀请链接">
+              <button class="btn btn-ghost btn-sm" onclick="copyShareLink()"><svg class="ico"><use href="#i-copy"/></svg> 复制</button>
+              <span class="invite-hero__code">邀请码 <b id="shareCode">----</b></span>
+            </div>
+          </div>
+
+          <a class="channel-row" href="https://pd.qq.com/s/9fkh0w8xw" target="_blank" rel="noopener">
+            <span class="channel-row__tile"><svg class="ico" style="stroke-width:2;"><use href="#i-qq"/></svg></span>
+            <span class="channel-row__text">
+              <span class="channel-row__title">加入 QQ 频道</span>
+              <span class="channel-row__desc">签到提醒 · 公告 · 同学交流</span>
+            </span>
+            <span class="channel-row__cta">进入 <svg class="ico"><use href="#i-chevron-right"/></svg></span>
+          </a>
+        </div>
+
         <div class="home-grid">
           <!-- 主列：今天要做的事 -->
           <div class="home-col">
@@ -1095,40 +1167,6 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
               <div id="activeSignBox"><p class="loading">加载中…</p></div>
             </div>
           </div>
-        </div>
-
-        <!-- 外显入口：邀请同学 / QQ 频道（不进折叠区） -->
-        <div class="home-links">
-          <div class="card card--slim link-card">
-            <div class="link-card__head">
-              <div class="tile-ico tile-ico--amber"><svg class="ico"><use href="#i-share"/></svg></div>
-              <div class="link-card__text">
-                <p class="link-card__title">邀请同学</p>
-                <p class="link-card__desc">邀请成功后双方都有奖励</p>
-              </div>
-              <button class="btn btn-secondary btn-sm" onclick="shareInvite()"><svg class="ico"><use href="#i-share"/></svg> 分享</button>
-            </div>
-            <div class="link-card__body">
-              <input id="shareLink" readonly class="link-card__input" aria-label="专属邀请链接">
-              <button class="btn btn-ghost btn-sm" onclick="copyShareLink()"><svg class="ico"><use href="#i-copy"/></svg> 复制</button>
-            </div>
-            <p class="link-card__code">邀请码 <b id="shareCode">----</b></p>
-          </div>
-
-          <a class="card card--slim link-card link-card--link" href="https://pd.qq.com/s/9fkh0w8xw" target="_blank" rel="noopener">
-            <div class="link-card__head">
-              <div class="tile-ico tile-ico--qq"><svg class="ico" style="stroke-width:2;"><use href="#i-qq"/></svg></div>
-              <div class="link-card__text">
-                <p class="link-card__title">加入 QQ 频道</p>
-                <p class="link-card__desc">反馈 · 交流 · 签到提醒</p>
-              </div>
-              <svg class="ico link-card__chev"><use href="#i-chevron-right"/></svg>
-            </div>
-            <div class="link-card__foot">
-              <span>签到提醒 · 更新公告</span>
-              <span class="link-card__go">进入频道</span>
-            </div>
-          </a>
         </div>
 
         <details class="more-services">
