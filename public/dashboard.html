@@ -352,18 +352,138 @@ body.dark .tour-pop{ box-shadow:0 16px 48px -12px rgba(0,0,0,.85); }
   .tour-spot, .tour-pop, .tour-dot{ transition:none; }
 }
 
-/* 悬浮反馈按钮 */
-.feedback-fab{
-  position:fixed; right:18px; bottom:26px; z-index:70;
-  width:54px; height:54px; border-radius:50%; border:none;
-  background:var(--blue); color:#fff; font-size:11px; line-height:1.15;
-  box-shadow:0 8px 22px rgba(15,23,42,.28); cursor:pointer;
-  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
-  opacity:.95; transition:transform .15s, opacity .15s;
+/* ============================================================
+   AG 助手（替代原「反馈」悬浮按钮）
+   纯前端引导：固定文案 + 一键直达留言页，不请求任何模型接口
+   ============================================================ */
+.ag-assist{ position:fixed; right:18px; bottom:26px; z-index:71; display:flex; flex-direction:column; align-items:flex-end; gap:14px; transition:opacity .2s ease, transform .2s ease; }
+/* 已经停在留言页时收起助手，别挡住表单 */
+body.on-feedback-page .ag-assist{ opacity:0; pointer-events:none; transform:translateY(8px); }
+
+.ag-assist__fab{
+  position:relative; width:56px; height:56px; border-radius:50%; border:none; padding:0;
+  background:linear-gradient(140deg,#2563eb 0%,#4f46e5 58%,#7c3aed 100%);
+  color:#fff; cursor:pointer; display:flex; align-items:center; justify-content:center;
+  box-shadow:0 10px 24px -8px rgba(37,99,235,.6), 0 2px 6px rgba(15,23,42,.18);
+  transition:transform .18s cubic-bezier(.22,1,.36,1), box-shadow .18s;
 }
-.feedback-fab:hover{ transform:translateY(-2px); opacity:1; }
-.feedback-fab .ico{ font-size:18px; }
-.feedback-fab span{ font-weight:600; }
+.ag-assist__fab .ico{ width:24px; height:24px; }
+.ag-assist__fab:hover{ transform:translateY(-2px) scale(1.03); }
+.ag-assist__fab:active{ transform:scale(.96); }
+.ag-assist__fab:focus-visible{ outline:2px solid var(--blue); outline-offset:3px; }
+/* 空闲时呼吸光圈，打开面板后停掉，避免两处动效打架 */
+.ag-assist__fab::after{
+  content:""; position:absolute; inset:-6px; border-radius:50%;
+  border:1px solid rgba(37,99,235,.35); opacity:0; pointer-events:none;
+  animation:agAssistRing 3.2s ease-out infinite;
+}
+@keyframes agAssistRing{
+  0%{ transform:scale(.86); opacity:.45; }
+  70%{ transform:scale(1.18); opacity:0; }
+  100%{ opacity:0; }
+}
+.ag-assist.is-open .ag-assist__fab::after{ animation:none; opacity:0; }
+/* 首次进入的小提示点，打开一次后消失 */
+.ag-assist__dot{
+  position:absolute; top:3px; right:3px; width:12px; height:12px; border-radius:50%;
+  background:var(--amber); border:2px solid var(--bg);
+}
+
+.ag-assist__panel{
+  width:336px; max-width:calc(100vw - 28px);
+  background:var(--surface); border:1px solid var(--border); border-radius:16px;
+  box-shadow:0 24px 60px -20px rgba(15,23,42,.45), 0 4px 12px rgba(15,23,42,.08);
+  overflow:hidden; transform-origin:bottom right;
+  opacity:0; transform:translateY(10px) scale(.97); pointer-events:none;
+  transition:opacity .2s ease, transform .24s cubic-bezier(.22,1,.36,1);
+}
+.ag-assist__panel.is-open{ opacity:1; transform:none; pointer-events:auto; }
+
+.ag-assist__head{
+  display:flex; align-items:center; gap:10px; padding:12px 14px;
+  background:linear-gradient(135deg,#f5f8ff,#f8f5ff); border-bottom:1px solid var(--border);
+}
+body.dark .ag-assist__head{ background:linear-gradient(135deg,#101426,#151029); }
+.ag-assist__avatar{
+  width:34px; height:34px; border-radius:11px; flex:none; color:#fff;
+  background:linear-gradient(140deg,#2563eb,#7c3aed);
+  display:flex; align-items:center; justify-content:center;
+  box-shadow:0 4px 10px -3px rgba(79,70,229,.55);
+}
+.ag-assist__avatar .ico{ width:19px; height:19px; }
+.ag-assist__meta{ flex:1; min-width:0; }
+.ag-assist__name{ font-size:13px; font-weight:600; color:var(--text-primary); letter-spacing:.01em; }
+.ag-assist__sub{ font-size:11px; color:var(--text-tertiary); margin-top:2px; display:flex; align-items:center; gap:5px; }
+.ag-assist__live{ width:5px; height:5px; border-radius:50%; background:var(--green); box-shadow:0 0 0 3px rgba(16,185,129,.16); }
+.ag-assist__close{
+  width:26px; height:26px; flex:none; border:none; background:transparent; border-radius:8px;
+  color:var(--text-tertiary); cursor:pointer; font-size:17px; line-height:1;
+  display:flex; align-items:center; justify-content:center;
+}
+.ag-assist__close:hover{ background:var(--surface-hover); color:var(--text-primary); }
+
+.ag-assist__body{
+  padding:14px; display:flex; flex-direction:column; gap:10px;
+  max-height:min(44vh,320px); overflow-y:auto; overscroll-behavior:contain;
+}
+.ag-msg{ display:flex; align-items:flex-start; gap:8px; }
+.ag-msg--me{ justify-content:flex-end; }
+.ag-bubble{
+  max-width:86%; padding:9px 12px; border-radius:12px 12px 12px 4px;
+  background:var(--surface-hover); border:1px solid var(--border);
+  font-size:13px; line-height:1.66; color:var(--text-primary); overflow-wrap:break-word;
+}
+.ag-msg--me .ag-bubble{
+  background:linear-gradient(135deg,#2563eb,#4f46e5); border:none; color:#fff;
+  border-radius:12px 12px 4px 12px;
+}
+.ag-msg__cta{ display:flex; flex-wrap:wrap; gap:8px; margin-top:9px; }
+.ag-msg__btn{
+  font-size:12px; font-weight:600; padding:6px 12px; border-radius:8px; cursor:pointer;
+  border:1px solid var(--blue); color:var(--blue); background:transparent; transition:.16s;
+}
+.ag-msg__btn:hover{ background:var(--blue-subtle); }
+.ag-msg__btn--solid{ background:var(--blue); color:#fff; }
+.ag-msg__btn--solid:hover{ filter:brightness(1.05); background:var(--blue); }
+
+.ag-typing{ display:flex; align-items:center; gap:4px; padding:11px 12px; }
+.ag-typing i{ width:6px; height:6px; border-radius:50%; background:var(--text-tertiary); animation:agTyping 1.2s infinite; }
+.ag-typing i:nth-child(2){ animation-delay:.15s; }
+.ag-typing i:nth-child(3){ animation-delay:.3s; }
+@keyframes agTyping{
+  0%,60%,100%{ opacity:.25; transform:translateY(0); }
+  30%{ opacity:1; transform:translateY(-2px); }
+}
+
+.ag-assist__chips{ display:flex; flex-wrap:wrap; gap:8px; padding:0 14px 10px; }
+.ag-chip{
+  border:1px solid var(--border); background:var(--surface); color:var(--text-secondary);
+  font-size:12px; font-weight:500; padding:7px 11px; border-radius:999px; cursor:pointer; transition:.16s;
+}
+.ag-chip:hover{ border-color:var(--blue); color:var(--blue); background:var(--blue-subtle); }
+.ag-assist__note{ margin:0; padding:0 14px 11px; font-size:11px; line-height:1.6; color:var(--text-tertiary); }
+
+.ag-assist__foot{
+  display:flex; align-items:center; gap:8px; padding:10px 12px;
+  border-top:1px solid var(--border); background:var(--surface);
+}
+.ag-assist__input{
+  flex:1; min-width:0; border:1px solid var(--border); background:var(--surface-hover);
+  border-radius:10px; padding:9px 12px; font-size:13px; color:var(--text-primary); outline:none;
+  transition:border-color .16s, background .16s;
+}
+.ag-assist__input::placeholder{ color:var(--text-tertiary); }
+.ag-assist__input:focus{ border-color:var(--blue); background:var(--surface); }
+.ag-assist__send{
+  width:34px; height:34px; flex:none; border:none; border-radius:10px; cursor:pointer;
+  background:var(--blue); color:#fff; display:flex; align-items:center; justify-content:center;
+}
+.ag-assist__send:disabled{ opacity:.4; cursor:default; }
+
+@media (prefers-reduced-motion: reduce){
+  .ag-assist__fab::after, .ag-typing i{ animation:none; }
+  .ag-assist__panel{ transition:none; }
+}
 
 .qq-tile{
   width:36px; height:36px; border-radius:var(--radius-sm); flex:none;
@@ -644,18 +764,24 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
   .tab-sponsor-icon .ico { fill: currentColor; stroke: none; }
   .tab-item.tab-sponsor.active .tab-sponsor-icon{ transform: translateY(-2px); }
 
-  /* 手机上悬浮"反馈"按钮要浮在底部导航之上，否则被 tabbar 盖住看不见 */
-  .feedback-fab{
+  /* 手机上 AG 助手要浮在底部导航之上，否则被 tabbar 盖住看不见 */
+  .ag-assist{
     right:14px;
     bottom:calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 14px);
-    width:60px; height:60px; font-size:12px; z-index:950;
-    background:linear-gradient(135deg,#3b6df0,#5b8cff);
-    box-shadow:0 10px 26px rgba(59,109,240,.45);
-    animation:fabPulse 2.6s ease-in-out infinite;
+    z-index:950;
   }
-  @keyframes fabPulse{
-    0%,100%{ box-shadow: 0 10px 26px rgba(59,109,240,.45); }
-    50%{ box-shadow: 0 10px 26px rgba(59,109,240,.45), 0 0 0 10px rgba(59,109,240,.16); }
+  .ag-assist__fab{
+    width:58px; height:58px;
+    box-shadow:0 12px 28px -8px rgba(59,109,240,.55), 0 2px 6px rgba(15,23,42,.2);
+  }
+  .ag-assist__panel{
+    width:min(92vw,340px); border-radius:14px;
+  }
+  .ag-assist__body{ max-height:38vh; }
+  @keyframes agAssistRing{
+    0%{ transform:scale(.86); opacity:.5; }
+    70%{ transform:scale(1.16); opacity:0; }
+    100%{ opacity:0; }
   }
 }
 .feedback-help { background: var(--surface-hover); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px; margin-bottom: 18px; overflow-wrap: break-word; font-size: 13px; line-height: 1.8; color: var(--text-secondary); }
@@ -1331,10 +1457,35 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
   </button>
 </nav>
 
-<!-- 悬浮反馈按钮 -->
-<button id="feedbackFab" class="feedback-fab" onclick="goPage('feedback')" title="意见反馈" aria-label="意见反馈">
-  <svg class="ico"><use href="#i-message"/></svg><span>反馈</span>
-</button>
+<!-- AG 助手（原「反馈」悬浮按钮升级版：点点有回应，直接带到留言页） -->
+<div class="ag-assist" id="agAssist">
+  <section class="ag-assist__panel" id="agAssistPanel" role="dialog" aria-label="AG 助手" aria-hidden="true">
+    <header class="ag-assist__head">
+      <div class="ag-assist__avatar" aria-hidden="true"><svg class="ico"><use href="#i-robot"/></svg></div>
+      <div class="ag-assist__meta">
+        <div class="ag-assist__name">AG 助手</div>
+        <div class="ag-assist__sub"><span class="ag-assist__live"></span>常见问题秒回 · 需要人工可直接留言</div>
+      </div>
+      <button class="ag-assist__close" type="button" onclick="agAssistClose()" aria-label="关闭">&times;</button>
+    </header>
+    <div class="ag-assist__body" id="agAssistBody"></div>
+    <div class="ag-assist__chips">
+      <button class="ag-chip" type="button" onclick="agAssistAsk('sign')">签到没成功</button>
+      <button class="ag-chip" type="button" onclick="agAssistAsk('notify')">收不到通知</button>
+      <button class="ag-chip" type="button" onclick="agAssistAsk('plan')">会员 / 套餐</button>
+      <button class="ag-chip" type="button" onclick="agAssistAsk('other')">其他问题</button>
+    </div>
+    <p class="ag-assist__note">答复是常见问题引导；要人工处理点「去留言」，管理员会回复你。</p>
+    <form class="ag-assist__foot" onsubmit="agAssistSend(event)">
+      <input class="ag-assist__input" id="agAssistInput" type="text" maxlength="80" placeholder="简单说下你的问题…" autocomplete="off" aria-label="问题描述">
+      <button class="ag-assist__send" type="submit" aria-label="发送"><svg class="ico" style="width:16px;height:16px;"><use href="#i-chevron-right"/></svg></button>
+    </form>
+  </section>
+  <button class="ag-assist__fab" id="agAssistFab" type="button" onclick="agAssistToggle()" aria-label="打开 AG 助手" aria-expanded="false" aria-controls="agAssistPanel">
+    <span class="ag-assist__dot" id="agAssistDot"></span>
+    <svg class="ico"><use href="#i-robot"/></svg>
+  </button>
+</div>
 
 <!-- ================= Sponsor Modal ================= -->
 <div class="modal-mask" id="sponsorModal">
@@ -1576,6 +1727,9 @@ function goPage(page) {
   if (!page) return;
   const target = document.getElementById('page-' + page);
   if (!target) return;
+
+  // 已经在留言页时收起右下角助手，避免挡住表单
+  document.body.classList.toggle('on-feedback-page', page === 'feedback');
 
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p === target));
   document.querySelectorAll('.side-item[data-nav]').forEach(el => {
@@ -2835,6 +2989,195 @@ function closeFeedbackModal() {
   if (modal) modal.classList.remove('show');
   document.body.style.overflow = '';
 }
+
+/* ============================================================
+   AG 助手（纯前端引导）
+   - 不请求任何模型接口：答复是写死的常见问题文案
+   - 每条答复带按钮，跳到对应页面，或跳到留言页并预填类型/原文
+   ============================================================ */
+var AG_ASSIST_REPLIES = {
+  greet: '你好，我是 AG 助手 👋 先看看是哪类问题：点下面的标签，或者直接把问题写在输入框里发给我。',
+  sign: '签到窗口是 21:20–22:50；自动签到由服务器在 21:35 统一执行，失败会在 22:00 和 22:40 各补签一次。如果「签到日志」里仍显示失败，可以带上那句失败原因留言，方便定位。',
+  notify: '通知有两条通道：微信（WxPusher）和邮箱。微信已暂停直接下发，需要装 WxPusher APP 并登录绑定；邮箱要先在「邮箱」页收验证码完成验证。两边都没绑，就收不到任何签到结果。',
+  plan: '套餐和权益都从服务端实时读取，「赞助支持」页上的价格就是当前生效价。权益按学号对应的毕业日封顶；赞助完全自愿，不影响正常签到。',
+  other: '把问题写在下面发给我，我会把原话带到留言页；也可以直接点「去留言」自己填。'
+};
+var agAssistGreeted = false;
+var agAssistBusy = false;
+var agAssistPending = '';
+
+function agAssistOpen() {
+  var wrap = document.getElementById('agAssist');
+  var panel = document.getElementById('agAssistPanel');
+  var fab = document.getElementById('agAssistFab');
+  if (!wrap || !panel) return;
+  wrap.classList.add('is-open');
+  panel.classList.add('is-open');
+  panel.setAttribute('aria-hidden', 'false');
+  if (fab) fab.setAttribute('aria-expanded', 'true');
+  var dot = document.getElementById('agAssistDot');
+  if (dot) dot.remove();
+  try { localStorage.setItem('ag_assist_seen', '1'); } catch (e) {}
+  if (!agAssistGreeted) { agAssistGreeted = true; agAssistSay(AG_ASSIST_REPLIES.greet); }
+  // 触屏设备不自动聚焦，避免一点开就弹键盘把面板顶掉
+  var touchOnly = false;
+  try { touchOnly = window.matchMedia('(hover: none)').matches; } catch (e) {}
+  if (!touchOnly) {
+    setTimeout(function () {
+      var input = document.getElementById('agAssistInput');
+      if (input) input.focus();
+    }, 180);
+  }
+}
+
+function agAssistClose() {
+  var wrap = document.getElementById('agAssist');
+  var panel = document.getElementById('agAssistPanel');
+  var fab = document.getElementById('agAssistFab');
+  if (!wrap || !panel) return;
+  wrap.classList.remove('is-open');
+  panel.classList.remove('is-open');
+  panel.setAttribute('aria-hidden', 'true');
+  if (fab) fab.setAttribute('aria-expanded', 'false');
+}
+
+function agAssistToggle() {
+  var wrap = document.getElementById('agAssist');
+  if (!wrap) return;
+  if (wrap.classList.contains('is-open')) agAssistClose(); else agAssistOpen();
+}
+
+function agAssistScroll() {
+  var body = document.getElementById('agAssistBody');
+  if (body) body.scrollTop = body.scrollHeight;
+}
+
+/* 机器人气泡：text 是可信的静态文案，cta 是按钮 HTML */
+function agAssistSay(text, cta) {
+  var body = document.getElementById('agAssistBody');
+  if (!body) return;
+  var row = document.createElement('div');
+  row.className = 'ag-msg';
+  var bubble = document.createElement('div');
+  bubble.className = 'ag-bubble';
+  bubble.innerHTML = text + (cta ? '<div class="ag-msg__cta">' + cta + '</div>' : '');
+  row.appendChild(bubble);
+  body.appendChild(row);
+  agAssistScroll();
+}
+
+/* 用户气泡：一律 textContent，避免用户输入被当成 HTML */
+function agAssistEcho(text) {
+  var body = document.getElementById('agAssistBody');
+  if (!body) return;
+  var row = document.createElement('div');
+  row.className = 'ag-msg ag-msg--me';
+  var bubble = document.createElement('div');
+  bubble.className = 'ag-bubble';
+  bubble.textContent = text;
+  row.appendChild(bubble);
+  body.appendChild(row);
+  agAssistScroll();
+}
+
+function agAssistThinking(cb) {
+  var body = document.getElementById('agAssistBody');
+  if (!body) { cb(); return; }
+  var row = document.createElement('div');
+  row.className = 'ag-msg';
+  var bubble = document.createElement('div');
+  bubble.className = 'ag-bubble';
+  bubble.innerHTML = '<div class="ag-typing"><i></i><i></i><i></i></div>';
+  row.appendChild(bubble);
+  body.appendChild(row);
+  agAssistScroll();
+  setTimeout(function () { row.remove(); cb(); }, 520);
+}
+
+function agAssistAsk(key) {
+  if (agAssistBusy) return;
+  agAssistBusy = true;
+  var labels = { sign: '签到没成功', notify: '收不到通知', plan: '会员 / 套餐', other: '其他问题' };
+  agAssistEcho(labels[key] || '其他问题');
+  agAssistThinking(function () {
+    var cta = {
+      sign: '<button class="ag-msg__btn" type="button" onclick="agAssistJump(\'logs\')">查签到日志</button>'
+          + '<button class="ag-msg__btn ag-msg__btn--solid" type="button" onclick="agAssistToFeedback(\'bug\',\'签到失败\')">去留言</button>',
+      notify: '<button class="ag-msg__btn ag-msg__btn--solid" type="button" onclick="agAssistJump(\'subscriptions\')">去绑微信</button>'
+          + '<button class="ag-msg__btn" type="button" onclick="agAssistJump(\'email\')">去绑邮箱</button>',
+      plan: '<button class="ag-msg__btn ag-msg__btn--solid" type="button" onclick="agAssistJump(\'buy\')">看套餐</button>'
+          + '<button class="ag-msg__btn" type="button" onclick="agAssistJump(\'profile\')">我的权益</button>',
+      other: '<button class="ag-msg__btn ag-msg__btn--solid" type="button" onclick="agAssistToFeedback(\'other\',\'\')">去留言</button>'
+    }[key];
+    agAssistSay(AG_ASSIST_REPLIES[key] || AG_ASSIST_REPLIES.other, cta);
+    agAssistBusy = false;
+  });
+}
+
+function agAssistJump(page) {
+  agAssistClose();
+  goPage(page);
+}
+
+function agAssistToFeedback(type, title, content) {
+  var sel = document.getElementById('feedbackType');
+  var titleEl = document.getElementById('feedbackTitle');
+  var contentEl = document.getElementById('feedbackContent');
+  if (sel && type) sel.value = type;
+  if (titleEl && title) titleEl.value = title;
+  if (contentEl && content) contentEl.value = content;
+  agAssistClose();
+  goPage('feedback');
+  showToast('已打开留言页，补个标题就能提交', 'success');
+  setTimeout(function () {
+    var target = contentEl || titleEl;
+    if (!target) return;
+    target.focus();
+    if (contentEl && contentEl.value) {
+      try { contentEl.setSelectionRange(contentEl.value.length, contentEl.value.length); } catch (e) {}
+    }
+  }, 220);
+}
+
+function agAssistUsePending() {
+  var text = agAssistPending || '';
+  var type = /签到|失败|漏签|没签|打卡/.test(text) ? 'bug'
+           : /通知|邮件|邮箱|微信|推送/.test(text) ? 'question'
+           : 'other';
+  agAssistToFeedback(type, '', text);
+}
+
+function agAssistSend(ev) {
+  if (ev) ev.preventDefault();
+  var input = document.getElementById('agAssistInput');
+  var text = input ? input.value.trim() : '';
+  if (!text) return;
+  if (input) input.value = '';
+  agAssistEcho(text);
+  agAssistPending = text;
+  agAssistBusy = true;
+  agAssistThinking(function () {
+    agAssistSay('收到，我把这段原话带到留言页，补个标题就能提交。',
+      '<button class="ag-msg__btn ag-msg__btn--solid" type="button" onclick="agAssistUsePending()">打开留言页</button>');
+    agAssistBusy = false;
+  });
+}
+
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') agAssistClose();
+});
+document.addEventListener('click', function (e) {
+  var wrap = document.getElementById('agAssist');
+  if (!wrap || !wrap.classList.contains('is-open')) return;
+  if (e.target instanceof Node && wrap.contains(e.target)) return;
+  agAssistClose();
+});
+try {
+  if (localStorage.getItem('ag_assist_seen')) {
+    var dotSeen = document.getElementById('agAssistDot');
+    if (dotSeen) dotSeen.remove();
+  }
+} catch (e) {}
 
 /* ============================================================
    Sponsor
