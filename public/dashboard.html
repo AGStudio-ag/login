@@ -143,10 +143,13 @@ a{color:inherit;text-decoration:none}
 }
 .topbar-left{display:flex;align-items:center;gap:12px;min-width:0}
 .brand-mark{
-  width: 32px; height: 32px; border-radius: var(--radius-sm);
-  background: var(--text-primary); color: var(--bg);
-  display: flex; align-items: center; justify-content: center; font-size: 18px; flex: 0 0 auto;
+  width: 34px; height: 34px; border-radius: 10px;
+  background: linear-gradient(140deg, #2563eb 0%, #4f46e5 62%, #7c3aed 100%);
+  color: #fff;
+  display: flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  box-shadow: 0 6px 16px -6px rgba(37,99,235,.55), inset 0 1px 0 rgba(255,255,255,.22);
 }
+.brand-mark .ico{ width: 21px; height: 21px; fill: currentColor; stroke: none; }
 .topbar-title h1{ font-size: 14px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; }
 .topbar-title p{ font-size: 12px; color: var(--text-tertiary); margin-top: 2px; }
 .topbar-right{display:flex;align-items:center;gap:var(--s-3)}
@@ -279,10 +282,51 @@ a{color:inherit;text-decoration:none}
    Hero
    ============================================================ */
 .hero{
-  background: #09090b; color: #fff; border-radius: var(--radius-lg);
+  background:
+    radial-gradient(120% 120% at 88% 6%, rgba(79,70,229,.30) 0%, rgba(79,70,229,0) 56%),
+    radial-gradient(90% 90% at 0% 100%, rgba(37,99,235,.24) 0%, rgba(37,99,235,0) 62%),
+    #09090b;
+  color: #fff; border-radius: var(--radius-lg);
   padding: var(--s-6); margin-bottom: var(--s-5); display: flex; justify-content: space-between;
   align-items: flex-end; gap: var(--s-5); flex-wrap: wrap; border: 1px solid #27272a; position: relative; overflow: hidden;
 }
+/* 网格纹理 + 品牌水印：只做氛围，不承载任何信息 */
+.hero::before{
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background-image:
+    linear-gradient(rgba(255,255,255,.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.055) 1px, transparent 1px);
+  background-size: 28px 28px;
+  -webkit-mask-image: radial-gradient(120% 110% at 72% 0%, #000 26%, transparent 76%);
+  mask-image: radial-gradient(120% 110% at 72% 0%, #000 26%, transparent 76%);
+}
+.hero .hero-mark{
+  position:absolute; right:-22px; bottom:-30px; width:158px; height:158px; z-index:0;
+  fill: #fff; stroke: none; opacity:.075; pointer-events:none;
+}
+
+/* hero 里的自动签到状态条（内容由 loadActiveSubs 渲染，这里只做深色适配） */
+.hero-auto{
+  display: flex; align-items: center; gap: 12px;
+  margin-top: 14px; padding-top: 12px;
+  border-top: 1px solid rgba(255,255,255,.1);
+}
+.hero-auto #activeSignBox{ flex: 1; min-width: 0; }
+.hero-auto .row{ padding: 0; border: 0; gap: 10px; }
+.hero-auto .row-title{ font-size: 13px; font-weight: 500; color: rgba(255,255,255,.92); }
+.hero-auto .row-sub{ font-size: 12px; color: rgba(255,255,255,.58); margin-top: 2px; }
+.hero-auto .row-sub .ico{ color: #93c5fd !important; font-size: 12px; }
+.hero-auto .badge-success{ background: rgba(16,185,129,.16); color: #6ee7b7; border-color: rgba(16,185,129,.34); }
+.hero-auto .empty{ text-align: left; padding: 0; color: rgba(255,255,255,.62); font-size: 12.5px; line-height: 1.5; }
+.hero-auto .loading{ text-align: left; padding: 0; color: rgba(255,255,255,.45); font-size: 12.5px; }
+.hero-auto__link{
+  display: inline-flex; align-items: center; gap: 2px; flex: none;
+  padding: 5px 8px; border: 0; border-radius: var(--radius-sm); cursor: pointer;
+  font-size: 12px; color: rgba(255,255,255,.74); background: rgba(255,255,255,.06);
+  transition: background .15s ease, color .15s ease;
+}
+.hero-auto__link:hover{ background: rgba(255,255,255,.12); color: #fff; }
+.hero-auto__link .ico{ font-size: 11px; }
 .hero::before {
   content: ""; position: absolute; inset: 0;
   background-image: linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px);
@@ -304,8 +348,132 @@ body.dark .hero{ background: #111; border-color: #333; }
    ============================================================ */
 .stats{ display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s-4); margin-bottom: var(--s-5); }
 .stat{ background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--s-4); box-shadow: var(--shadow-sm); display: flex; flex-direction: column; gap: 8px; }
-.stat-num{ font-family: var(--mono); font-size: 28px; font-weight: 600; letter-spacing: -0.04em; line-height: 1; color: var(--text-primary); }
+.stat-num{ font-family: var(--mono); font-size: 28px; font-weight: 600; letter-spacing: -0.04em; line-height: 1; color: var(--text-primary); font-variant-numeric: tabular-nums; }
 .stat-label{ font-size: 12px; font-weight: 500; color: var(--text-secondary); }
+
+/* ============================================================
+   首页信息架构 · 主列 / 次列 / 更多（无 JS，纯结构 + CSS）
+   ============================================================ */
+.home-grid{ display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.home-col > .card{ margin-bottom: var(--s-4); }
+@media (min-width: 900px){
+  .home-grid{ grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 0 var(--s-4); }
+}
+.card--slim{ padding: 16px 18px; }
+
+/* hero 内的今日节奏 */
+.hero-timeline{ display: flex; align-items: center; gap: 8px; margin-top: 14px; flex-wrap: wrap; font-size: 11.5px; color: rgba(255,255,255,.62); letter-spacing: .01em; }
+.hero-timeline__item{ display: flex; align-items: center; gap: 6px; }
+.hero-timeline__dot{ width: 5px; height: 5px; border-radius: 50%; background: rgba(255,255,255,.42); }
+.hero-timeline__sep{ width: 12px; height: 1px; background: rgba(255,255,255,.16); }
+
+/* 统计：四张卡 → 一张卡里四列 */
+.stat-row{ display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-3); }
+.stat-row .stat{ background: none; border: 0; box-shadow: none; padding: 0; gap: 6px; }
+.stat-row .stat-num{ font-size: 20px; }
+.stat-row .stat--main .stat-num{ font-size: 26px; color: var(--blue); }
+.stat-row .stat-label{ font-size: 11px; color: var(--text-tertiary); }
+@media (max-width: 520px){
+  .stat-row{ grid-template-columns: repeat(2, minmax(0,1fr)); row-gap: var(--s-4); }
+}
+
+/* 更多服务：原生 details 折叠，不写一行 JS */
+.more-services{ margin: var(--s-2) 0 var(--s-5); }
+.more-services > summary{
+  list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 14px 18px; border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: var(--surface); box-shadow: var(--shadow-sm);
+  transition: background .18s ease, border-color .18s ease;
+}
+.more-services > summary::-webkit-details-marker{ display: none; }
+.more-services > summary:hover{ background: var(--surface-hover); border-color: var(--border-dark); }
+.more-services > summary:focus-visible{ outline: 2px solid var(--blue); outline-offset: 2px; }
+.more-services__title{ font-size: 14px; font-weight: 600; color: var(--text-primary); }
+.more-services__hint{ font-size: 12px; color: var(--text-tertiary); }
+.more-services__chev{ margin-left: auto; font-size: 14px; color: var(--text-tertiary); transition: transform .2s ease; }
+.more-services[open] .more-services__chev{ transform: rotate(90deg); }
+.more-services__body{ padding-top: var(--s-4); }
+.more-services__body > *:last-child{ margin-bottom: 0; }
+
+/* 增长 / 社群入口：邀请 banner + 社群入口行 */
+.home-band{ display: flex; flex-direction: column; gap: var(--s-3); margin-bottom: var(--s-5); }
+
+.invite-hero{
+  position: relative; overflow: hidden; padding: 18px 20px 16px; border-radius: var(--radius-lg);
+  border: 1px solid rgba(245,158,11,.26);
+  background:
+    radial-gradient(120% 150% at 100% 0%, rgba(251,191,36,.24) 0%, rgba(251,191,36,0) 58%),
+    linear-gradient(180deg, #fffdf7, #ffffff);
+  box-shadow: 0 10px 26px -22px rgba(180,120,20,.45);
+}
+body.dark .invite-hero{
+  border-color: rgba(245,158,11,.28);
+  background:
+    radial-gradient(120% 150% at 100% 0%, rgba(251,191,36,.12) 0%, rgba(251,191,36,0) 60%),
+    linear-gradient(180deg, #100c05, #0a0a0a);
+}
+.invite-hero__main{ display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.invite-hero__tile{
+  width: 44px; height: 44px; border-radius: 12px; flex: none; font-size: 21px;
+  display: flex; align-items: center; justify-content: center; color: #fff;
+  background: linear-gradient(135deg, #fbbf24, #f59e0b);
+  box-shadow: 0 8px 16px -10px rgba(245,158,11,.9);
+}
+.invite-hero__tile .ico{ fill: none; stroke: currentColor; }
+.invite-hero__text{ flex: 1; min-width: 0; }
+.invite-hero__title{
+  margin: 0; font-size: 16px; font-weight: 650; letter-spacing: -.015em; line-height: 1.3;
+  color: var(--text-primary); display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+}
+.invite-hero__pill{
+  font-size: 10px; font-weight: 600; letter-spacing: .04em; padding: 2px 8px; border-radius: 999px;
+  color: #b45309; background: #fef3c7; border: 1px solid #fde68a;
+}
+body.dark .invite-hero__pill{ color: #fbbf24; background: rgba(251,191,36,.12); border-color: rgba(251,191,36,.32); }
+.invite-hero__desc{ margin: 5px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--text-secondary); }
+.invite-hero__row{
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin-top: 14px; padding-top: 13px; border-top: 1px dashed rgba(245,158,11,.32);
+}
+.invite-hero__input{
+  flex: 1 1 220px; min-width: 0; padding: 8px 12px; border: 1px solid var(--border);
+  border-radius: var(--radius-sm); background: #fff; color: var(--text-secondary);
+  font-size: 12px; font-family: var(--mono); box-shadow: none;
+}
+body.dark .invite-hero__input{ background: var(--surface-hover); color: var(--text-secondary); }
+.invite-hero__code{ font-size: 11px; font-family: var(--mono); color: var(--text-tertiary); white-space: nowrap; }
+.invite-hero__code b{ color: var(--text-primary); letter-spacing: .08em; }
+
+.channel-row{
+  display: flex; align-items: center; gap: 12px; padding: 12px 16px; text-decoration: none;
+  border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface);
+  box-shadow: var(--shadow-sm); transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+@media (hover: hover) and (pointer: fine){
+  .channel-row:hover{ transform: translateY(-1px); border-color: var(--border-dark); box-shadow: 0 10px 26px -18px rgba(15,23,42,.28); }
+}
+.channel-row__tile{
+  width: 34px; height: 34px; border-radius: 9px; flex: none; font-size: 17px;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--blue); background: var(--blue-subtle); border: 1px solid #dbeafe;
+}
+body.dark .channel-row__tile{ background: rgba(37,99,235,.12); border-color: rgba(37,99,235,.28); }
+.channel-row__text{ flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.channel-row__title{ font-size: 13.5px; font-weight: 600; color: var(--text-primary); }
+.channel-row__desc{ font-size: 11.5px; color: var(--text-tertiary); }
+.channel-row__cta{ display: flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 500; color: var(--blue); white-space: nowrap; }
+.channel-row__cta .ico{ font-size: 12px; }
+
+/* 交互手感：桌面端卡片轻微抬升，触屏不动 */
+@media (hover: hover) and (pointer: fine){
+  .card{ transition: box-shadow .22s ease, border-color .22s ease, transform .22s ease; }
+  .card:hover{ transform: translateY(-1px); box-shadow: 0 10px 26px -18px rgba(15,23,42,.28); border-color: var(--border-dark); }
+}
+
+/* 切页入场：轻微上浮，尊重 reduced-motion */
+.page.active{ animation: agPageIn .28s cubic-bezier(.22,1,.36,1); }
+@keyframes agPageIn{ from{ opacity:0; transform: translateY(6px); } to{ opacity:1; transform: none; } }
+@media (prefers-reduced-motion: reduce){ .page.active{ animation:none; } }
 
 /* ============================================================
    Tour · 新手漫游引导
@@ -352,18 +520,138 @@ body.dark .tour-pop{ box-shadow:0 16px 48px -12px rgba(0,0,0,.85); }
   .tour-spot, .tour-pop, .tour-dot{ transition:none; }
 }
 
-/* 悬浮反馈按钮 */
-.feedback-fab{
-  position:fixed; right:18px; bottom:26px; z-index:70;
-  width:54px; height:54px; border-radius:50%; border:none;
-  background:var(--blue); color:#fff; font-size:11px; line-height:1.15;
-  box-shadow:0 8px 22px rgba(15,23,42,.28); cursor:pointer;
-  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
-  opacity:.95; transition:transform .15s, opacity .15s;
+/* ============================================================
+   AG 助手（替代原「反馈」悬浮按钮）
+   纯前端引导：固定文案 + 一键直达留言页，不请求任何模型接口
+   ============================================================ */
+.ag-assist{ position:fixed; right:18px; bottom:26px; z-index:71; display:flex; flex-direction:column; align-items:flex-end; gap:14px; transition:opacity .2s ease, transform .2s ease; }
+/* 已经停在留言页时收起助手，别挡住表单 */
+body.on-feedback-page .ag-assist{ opacity:0; pointer-events:none; transform:translateY(8px); }
+
+.ag-assist__fab{
+  position:relative; width:56px; height:56px; border-radius:50%; border:none; padding:0;
+  background:linear-gradient(140deg,#2563eb 0%,#4f46e5 58%,#7c3aed 100%);
+  color:#fff; cursor:pointer; display:flex; align-items:center; justify-content:center;
+  box-shadow:0 10px 24px -8px rgba(37,99,235,.6), 0 2px 6px rgba(15,23,42,.18);
+  transition:transform .18s cubic-bezier(.22,1,.36,1), box-shadow .18s;
 }
-.feedback-fab:hover{ transform:translateY(-2px); opacity:1; }
-.feedback-fab .ico{ font-size:18px; }
-.feedback-fab span{ font-weight:600; }
+.ag-assist__fab .ico{ width:26px; height:26px; fill:currentColor; stroke:none; }
+.ag-assist__fab:hover{ transform:translateY(-2px) scale(1.03); }
+.ag-assist__fab:active{ transform:scale(.96); }
+.ag-assist__fab:focus-visible{ outline:2px solid var(--blue); outline-offset:3px; }
+/* 空闲时呼吸光圈，打开面板后停掉，避免两处动效打架 */
+.ag-assist__fab::after{
+  content:""; position:absolute; inset:-6px; border-radius:50%;
+  border:1px solid rgba(37,99,235,.35); opacity:0; pointer-events:none;
+  animation:agAssistRing 3.2s ease-out infinite;
+}
+@keyframes agAssistRing{
+  0%{ transform:scale(.86); opacity:.45; }
+  70%{ transform:scale(1.18); opacity:0; }
+  100%{ opacity:0; }
+}
+.ag-assist.is-open .ag-assist__fab::after{ animation:none; opacity:0; }
+/* 首次进入的小提示点，打开一次后消失 */
+.ag-assist__dot{
+  position:absolute; top:3px; right:3px; width:12px; height:12px; border-radius:50%;
+  background:var(--amber); border:2px solid var(--bg);
+}
+
+.ag-assist__panel{
+  width:336px; max-width:calc(100vw - 28px);
+  background:var(--surface); border:1px solid var(--border); border-radius:16px;
+  box-shadow:0 24px 60px -20px rgba(15,23,42,.45), 0 4px 12px rgba(15,23,42,.08);
+  overflow:hidden; transform-origin:bottom right;
+  opacity:0; transform:translateY(10px) scale(.97); pointer-events:none;
+  transition:opacity .2s ease, transform .24s cubic-bezier(.22,1,.36,1);
+}
+.ag-assist__panel.is-open{ opacity:1; transform:none; pointer-events:auto; }
+
+.ag-assist__head{
+  display:flex; align-items:center; gap:10px; padding:12px 14px;
+  background:linear-gradient(135deg,#f5f8ff,#f8f5ff); border-bottom:1px solid var(--border);
+}
+body.dark .ag-assist__head{ background:linear-gradient(135deg,#101426,#151029); }
+.ag-assist__avatar{
+  width:34px; height:34px; border-radius:11px; flex:none; color:#fff;
+  background:linear-gradient(140deg,#2563eb,#7c3aed);
+  display:flex; align-items:center; justify-content:center;
+  box-shadow:0 4px 10px -3px rgba(79,70,229,.55);
+}
+.ag-assist__avatar .ico{ width:20px; height:20px; fill:currentColor; stroke:none; }
+.ag-assist__meta{ flex:1; min-width:0; }
+.ag-assist__name{ font-size:13px; font-weight:600; color:var(--text-primary); letter-spacing:.01em; }
+.ag-assist__sub{ font-size:11px; color:var(--text-tertiary); margin-top:2px; display:flex; align-items:center; gap:5px; }
+.ag-assist__live{ width:5px; height:5px; border-radius:50%; background:var(--green); box-shadow:0 0 0 3px rgba(16,185,129,.16); }
+.ag-assist__close{
+  width:26px; height:26px; flex:none; border:none; background:transparent; border-radius:8px;
+  color:var(--text-tertiary); cursor:pointer; font-size:17px; line-height:1;
+  display:flex; align-items:center; justify-content:center;
+}
+.ag-assist__close:hover{ background:var(--surface-hover); color:var(--text-primary); }
+
+.ag-assist__body{
+  padding:14px; display:flex; flex-direction:column; gap:10px;
+  max-height:min(44vh,320px); overflow-y:auto; overscroll-behavior:contain;
+}
+.ag-msg{ display:flex; align-items:flex-start; gap:8px; }
+.ag-msg--me{ justify-content:flex-end; }
+.ag-bubble{
+  max-width:86%; padding:9px 12px; border-radius:12px 12px 12px 4px;
+  background:var(--surface-hover); border:1px solid var(--border);
+  font-size:13px; line-height:1.66; color:var(--text-primary); overflow-wrap:break-word;
+}
+.ag-msg--me .ag-bubble{
+  background:linear-gradient(135deg,#2563eb,#4f46e5); border:none; color:#fff;
+  border-radius:12px 12px 4px 12px;
+}
+.ag-msg__cta{ display:flex; flex-wrap:wrap; gap:8px; margin-top:9px; }
+.ag-msg__btn{
+  font-size:12px; font-weight:600; padding:6px 12px; border-radius:8px; cursor:pointer;
+  border:1px solid var(--blue); color:var(--blue); background:transparent; transition:.16s;
+}
+.ag-msg__btn:hover{ background:var(--blue-subtle); }
+.ag-msg__btn--solid{ background:var(--blue); color:#fff; }
+.ag-msg__btn--solid:hover{ filter:brightness(1.05); background:var(--blue); }
+
+.ag-typing{ display:flex; align-items:center; gap:4px; padding:11px 12px; }
+.ag-typing i{ width:6px; height:6px; border-radius:50%; background:var(--text-tertiary); animation:agTyping 1.2s infinite; }
+.ag-typing i:nth-child(2){ animation-delay:.15s; }
+.ag-typing i:nth-child(3){ animation-delay:.3s; }
+@keyframes agTyping{
+  0%,60%,100%{ opacity:.25; transform:translateY(0); }
+  30%{ opacity:1; transform:translateY(-2px); }
+}
+
+.ag-assist__chips{ display:flex; flex-wrap:wrap; gap:8px; padding:0 14px 10px; }
+.ag-chip{
+  border:1px solid var(--border); background:var(--surface); color:var(--text-secondary);
+  font-size:12px; font-weight:500; padding:7px 11px; border-radius:999px; cursor:pointer; transition:.16s;
+}
+.ag-chip:hover{ border-color:var(--blue); color:var(--blue); background:var(--blue-subtle); }
+.ag-assist__note{ margin:0; padding:0 14px 11px; font-size:11px; line-height:1.6; color:var(--text-tertiary); }
+
+.ag-assist__foot{
+  display:flex; align-items:center; gap:8px; padding:10px 12px;
+  border-top:1px solid var(--border); background:var(--surface);
+}
+.ag-assist__input{
+  flex:1; min-width:0; border:1px solid var(--border); background:var(--surface-hover);
+  border-radius:10px; padding:9px 12px; font-size:13px; color:var(--text-primary); outline:none;
+  transition:border-color .16s, background .16s;
+}
+.ag-assist__input::placeholder{ color:var(--text-tertiary); }
+.ag-assist__input:focus{ border-color:var(--blue); background:var(--surface); }
+.ag-assist__send{
+  width:34px; height:34px; flex:none; border:none; border-radius:10px; cursor:pointer;
+  background:var(--blue); color:#fff; display:flex; align-items:center; justify-content:center;
+}
+.ag-assist__send:disabled{ opacity:.4; cursor:default; }
+
+@media (prefers-reduced-motion: reduce){
+  .ag-assist__fab::after, .ag-typing i{ animation:none; }
+  .ag-assist__panel{ transition:none; }
+}
 
 .qq-tile{
   width:36px; height:36px; border-radius:var(--radius-sm); flex:none;
@@ -637,25 +925,31 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
   
   .tab-item.tab-sponsor{ z-index:2; }
   .tab-sponsor-icon{
-    width:44px; height:44px; border-radius:50%; display:flex; align-items:center; justify-content:center;
-    background: linear-gradient(135deg, #f43f5e, #fb923c); color: #fff; font-size:20px; margin-top:-18px;
-    border:4px solid var(--bg); box-shadow:0 4px 12px rgba(244,63,94,0.4); transition: transform .15s;
+    width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    background: linear-gradient(135deg, #fb7185, #e5536b); color: #fff; font-size:18px; margin-top:-15px;
+    border:3px solid var(--bg); box-shadow:0 3px 9px rgba(229,83,107,0.26); transition: transform .15s;
   }
   .tab-sponsor-icon .ico { fill: currentColor; stroke: none; }
   .tab-item.tab-sponsor.active .tab-sponsor-icon{ transform: translateY(-2px); }
 
-  /* 手机上悬浮"反馈"按钮要浮在底部导航之上，否则被 tabbar 盖住看不见 */
-  .feedback-fab{
+  /* 手机上 AG 助手要浮在底部导航之上，否则被 tabbar 盖住看不见 */
+  .ag-assist{
     right:14px;
     bottom:calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 14px);
-    width:60px; height:60px; font-size:12px; z-index:950;
-    background:linear-gradient(135deg,#3b6df0,#5b8cff);
-    box-shadow:0 10px 26px rgba(59,109,240,.45);
-    animation:fabPulse 2.6s ease-in-out infinite;
+    z-index:950;
   }
-  @keyframes fabPulse{
-    0%,100%{ box-shadow: 0 10px 26px rgba(59,109,240,.45); }
-    50%{ box-shadow: 0 10px 26px rgba(59,109,240,.45), 0 0 0 10px rgba(59,109,240,.16); }
+  .ag-assist__fab{
+    width:58px; height:58px;
+    box-shadow:0 12px 28px -8px rgba(59,109,240,.55), 0 2px 6px rgba(15,23,42,.2);
+  }
+  .ag-assist__panel{
+    width:min(92vw,340px); border-radius:14px;
+  }
+  .ag-assist__body{ max-height:38vh; }
+  @keyframes agAssistRing{
+    0%{ transform:scale(.86); opacity:.5; }
+    70%{ transform:scale(1.16); opacity:0; }
+    100%{ opacity:0; }
   }
 }
 .feedback-help { background: var(--surface-hover); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px; margin-bottom: 18px; overflow-wrap: break-word; font-size: 13px; line-height: 1.8; color: var(--text-secondary); }
@@ -688,6 +982,8 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
   <symbol id="i-heart-fill" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></symbol>
   
   <symbol id="i-robot" viewBox="0 0 24 24"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></symbol>
+  <!-- 品牌标记：沿用站点图标（favicon / ag-logo）的 AG 字形，裁到字形边界，填色由 CSS 控制 -->
+  <symbol id="i-ag" viewBox="8 5 177 180"><path fill-rule="evenodd" d="M 48.500 21.402 C 37.958 24.745, 29.839 31.556, 25.245 40.911 L 22.500 46.500 22.222 94.138 C 21.952 140.429, 22.004 141.935, 24.043 147.385 C 26.954 155.167, 34.210 162.828, 42.704 167.090 L 49.500 170.500 96.500 170.500 L 143.500 170.500 149.478 167.569 C 161.220 161.813, 168.356 151.831, 170.190 138.596 C 170.733 134.675, 170.988 113.571, 170.775 90.078 C 170.428 51.861, 170.241 48.113, 168.470 43.714 C 164.267 33.280, 154.919 24.538, 144.725 21.511 C 137.885 19.480, 54.859 19.386, 48.500 21.402 M 74.197 53.513 C 71.278 54.781, 69.959 56.896, 62.842 71.724 C 53.803 90.556, 48.274 102.206, 43.506 112.462 L 40.270 119.425 42.609 121.264 C 44.651 122.870, 44.869 123.677, 44.329 127.617 L 43.710 132.129 48.092 131.815 C 53.256 131.444, 52.065 133.261, 67.034 102.931 C 79.334 78.010, 79.269 78.047, 85.530 92.174 C 91.489 105.620, 91.591 106.033, 89.125 106.678 C 87.040 107.223, 83 113.009, 83 115.450 C 83 116.185, 82.306 117.052, 81.457 117.378 C 79.566 118.104, 80.557 120.276, 84.669 124.415 C 102.327 142.189, 133.842 136.796, 145.519 114 C 147.703 109.736, 149.972 101.486, 149.988 97.750 L 150 95 133.437 95 L 116.873 95 119.687 100.250 C 121.836 104.262, 123.267 105.726, 125.750 106.457 C 127.537 106.983, 129 107.830, 129 108.339 C 129 110.218, 121.822 115.955, 118.220 116.956 C 110.101 119.210, 99.574 116.809, 97.071 112.132 C 96.088 110.296, 96.332 110.028, 99.545 109.426 C 101.505 109.058, 105.335 109.052, 108.055 109.413 C 110.775 109.774, 113 109.822, 113 109.521 C 113 109.219, 109.592 101.666, 105.427 92.736 C 101.262 83.806, 96.424 73.353, 94.677 69.506 C 90.051 59.323, 86.473 54.361, 82.844 53.096 C 78.899 51.720, 78.252 51.752, 74.197 53.513 M 102.517 57.133 C 100.327 57.646, 98.236 58.388, 97.871 58.783 C 97.506 59.177, 98.244 62.650, 99.510 66.500 L 101.813 73.500 108.221 73.159 C 115.241 72.786, 119.743 74.176, 125.344 78.449 C 128.367 80.754, 129.570 81, 137.844 81 C 142.880 81, 147 80.613, 147 80.140 C 147 78.716, 142.047 71.752, 138.153 67.700 C 129.184 58.369, 115.091 54.190, 102.517 57.133"/></symbol>
   <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></symbol>
   <symbol id="i-star" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></symbol>
   <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
@@ -725,7 +1021,7 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
 <div class="app">
   <aside class="sidebar">
     <div class="sidebar-brand">
-      <div class="brand-mark"><svg class="ico"><use href="#i-robot"/></svg></div>
+      <div class="brand-mark"><svg class="ico"><use href="#i-ag"/></svg></div>
       <div>
         <strong>AG 智能考勤</strong>
         <small>控制面板</small>
@@ -755,7 +1051,7 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
   <div class="main">
     <header class="topbar">
       <div class="topbar-left">
-        <div class="brand-mark"><svg class="ico"><use href="#i-robot"/></svg></div>
+        <div class="brand-mark"><svg class="ico"><use href="#i-ag"/></svg></div>
         <div class="topbar-title">
           <h1>控制面板</h1>
           <p id="topbarSub">AG 智能考勤</p>
@@ -793,6 +1089,17 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
             <p class="hero-kicker">AG Attendance · Today</p>
             <h2>你好，<span id="welcomeName">同学</span></h2>
             <p class="hero-status" id="welcomeStatus">正在读取今日签到状态…</p>
+            <div class="hero-timeline">
+              <span class="hero-timeline__item"><span class="hero-timeline__dot"></span>21:30 开窗</span>
+              <span class="hero-timeline__sep"></span>
+              <span class="hero-timeline__item"><span class="hero-timeline__dot"></span>21:35 自动签到</span>
+              <span class="hero-timeline__sep"></span>
+              <span class="hero-timeline__item"><span class="hero-timeline__dot"></span>22:50 关窗</span>
+            </div>
+            <div class="hero-auto">
+              <div id="activeSignBox"><p class="loading">加载中…</p></div>
+              <button class="hero-auto__link" onclick="goPage('subscriptions')">设置 <svg class="ico"><use href="#i-chevron-right"/></svg></button>
+            </div>
           </div>
           <div class="hero-actions">
             <button class="btn btn-primary" onclick="quickSign()" id="quickSignBtn">
@@ -802,100 +1109,116 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
               <svg class="ico"><use href="#i-list"/></svg> 查看记录
             </button>
           </div>
+          <svg class="hero-mark" aria-hidden="true"><use href="#i-ag"/></svg>
         </div>
 
-        <div class="card" style="padding:18px 20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-          <div style="display:flex; align-items:center; gap:12px; min-width:0;">
-            <svg class="ico" style="color:var(--amber); font-size:18px; flex:none;"><use href="#i-star"/></svg>
-            <div style="min-width:0;">
-              <p style="font-size:14px; font-weight:600; margin:0;" id="sponsorCardTitle">开通会员，更省心</p>
-              <p style="font-size:12px; color:var(--text-secondary); margin:2px 0 0;" id="sponsorCardDesc">会员每天 21:35 自动签到，可自定义签到时间，有效期至毕业。</p>
+        <!-- 增长 / 社群入口：紧贴首屏，外显不折叠 -->
+        <div class="home-band">
+          <div class="invite-hero">
+            <div class="invite-hero__main">
+              <div class="invite-hero__tile"><svg class="ico"><use href="#i-gift"/></svg></div>
+              <div class="invite-hero__text">
+                <p class="invite-hero__title">邀请同学，双方都有奖励 <span class="invite-hero__pill">邀请有礼</span></p>
+                <p class="invite-hero__desc">把专属链接发给同学，对方注册成功后你们各得一份奖励。</p>
+              </div>
+              <button class="btn btn-primary btn-sm" onclick="shareInvite()"><svg class="ico"><use href="#i-share"/></svg> 立即邀请</button>
+            </div>
+            <div class="invite-hero__row">
+              <input id="shareLink" readonly class="invite-hero__input" aria-label="专属邀请链接">
+              <button class="btn btn-ghost btn-sm" onclick="copyShareLink()"><svg class="ico"><use href="#i-copy"/></svg> 复制</button>
+              <span class="invite-hero__code">邀请码 <b id="shareCode">----</b></span>
             </div>
           </div>
-          <div style="display:flex; gap:8px; flex:none;">
-            <button class="btn btn-secondary btn-sm" onclick="goPage('buy')" id="sponsorCardBtn">去开通</button>
-          </div>
+
+          <a class="channel-row" href="https://pd.qq.com/s/9fkh0w8xw" target="_blank" rel="noopener">
+            <span class="channel-row__tile"><svg class="ico" style="stroke-width:2;"><use href="#i-qq"/></svg></span>
+            <span class="channel-row__text">
+              <span class="channel-row__title">加入 QQ 频道</span>
+              <span class="channel-row__desc">签到提醒 · 公告 · 同学交流</span>
+            </span>
+            <span class="channel-row__cta">进入 <svg class="ico"><use href="#i-chevron-right"/></svg></span>
+          </a>
         </div>
 
-        <div class="card" id="checkinCard" style="padding:18px 20px;">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;">
-            <div style="min-width:0;">
-              <h2 class="card-heading" style="margin-bottom:4px"><svg class="ico" style="color:var(--green);"><use href="#i-calendar"/></svg> 每日打卡</h2>
-              <p style="font-size:13px;color:var(--text-secondary);margin:0;">每天打卡 +1 次手动签到机会，连续 7 天额外 +2 次（最多累积 99 次）。会员无需次数，可直接签到。</p>
+        <div class="home-grid">
+          <!-- 主列：今天要做的事 -->
+          <div class="home-col">
+            <div class="card card--slim">
+              <h2 class="card-heading" style="margin-bottom:10px"><svg class="ico" style="color:var(--amber);"><use href="#i-bolt"/></svg> 签到状态</h2>
+              <p id="signResult" style="font-size:14px;color:var(--text-secondary);margin:0;">点击上方「立即签到」开始</p>
+              <p style="font-size:12px;color:var(--text-tertiary);margin-top:10px;margin-bottom:0;">免费，不需要会员。结果会记录在「记录」页面。</p>
             </div>
-            <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;">
-              <div style="text-align:center;"><div style="font-size:20px;font-weight:700" id="creditsCount">0</div><div style="font-size:11px;color:var(--text-secondary)">可用次数</div></div>
-              <div style="text-align:center;"><div style="font-size:20px;font-weight:700" id="streakCount">0</div><div style="font-size:11px;color:var(--text-secondary)">连续打卡(天)</div></div>
-              <button class="btn btn-primary" id="checkinBtn" onclick="doCheckin()">立即打卡</button>
+
+            <div class="card card--slim" id="checkinCard">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;">
+                <div style="min-width:0;">
+                  <h2 class="card-heading" style="margin-bottom:4px"><svg class="ico" style="color:var(--green);"><use href="#i-calendar"/></svg> 每日打卡</h2>
+                  <p style="font-size:13px;color:var(--text-secondary);margin:0;">每天打卡 +1 次手动签到机会，连续 7 天额外 +2 次（最多累积 99 次）。会员无需次数，可直接签到。</p>
+                </div>
+                <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;">
+                  <div style="text-align:center;"><div style="font-size:20px;font-weight:700" id="creditsCount">0</div><div style="font-size:11px;color:var(--text-secondary)">可用次数</div></div>
+                  <div style="text-align:center;"><div style="font-size:20px;font-weight:700" id="streakCount">0</div><div style="font-size:11px;color:var(--text-secondary)">连续打卡(天)</div></div>
+                  <button class="btn btn-primary" id="checkinBtn" onclick="doCheckin()">立即打卡</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 次列：账号、数据、自动化 -->
+          <div class="home-col">
+            <div class="card card--slim" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+              <div style="display:flex; align-items:center; gap:12px; min-width:0;">
+                <svg class="ico" style="color:var(--amber); font-size:18px; flex:none;"><use href="#i-star"/></svg>
+                <div style="min-width:0;">
+                  <p style="font-size:14px; font-weight:600; margin:0;" id="sponsorCardTitle">开通会员，更省心</p>
+                  <p style="font-size:12px; color:var(--text-secondary); margin:2px 0 0;" id="sponsorCardDesc">会员每天 21:35 自动签到，可自定义签到时间，有效期至毕业。</p>
+                </div>
+              </div>
+              <div style="display:flex; gap:8px; flex:none;">
+                <button class="btn btn-secondary btn-sm" onclick="goPage('buy')" id="sponsorCardBtn">去开通</button>
+              </div>
+            </div>
+
+            <div class="card card--slim">
+              <div class="card-heading" style="margin-bottom:14px; font-size:13px; color:var(--text-secondary);"><svg class="ico" style="color:var(--blue);"><use href="#i-history"/></svg> 签到统计</div>
+              <div class="stat-row">
+                <div class="stat stat--main"><div class="stat-num" id="statTotalSigns">0</div><div class="stat-label">累计签到</div></div>
+                <div class="stat"><div class="stat-num" id="statSuccessSigns">0</div><div class="stat-label">成功次数</div></div>
+                <div class="stat"><div class="stat-num" id="statTodaySigns">0</div><div class="stat-label">今日签到</div></div>
+                <div class="stat"><div class="stat-num" id="statActiveSubs">0</div><div class="stat-label">自动签到</div></div>
+              </div>
             </div>
           </div>
         </div>
 
-        <div class="card" id="kaoyanCard" style="padding:18px 20px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
-            <div style="min-width:0;">
-              <h2 class="card-heading" style="margin-bottom:4px"><svg class="ico" style="color:var(--purple);"><use href="#i-star"/></svg> 考研意向预约</h2>
-              <p style="font-size:13px;color:var(--text-secondary);margin:0;">正在筹备考研项目。有意向的同学点一下预约，我们上线时会第一时间通知你。</p>
+        <details class="more-services">
+          <summary>
+            <span class="more-services__title">更多服务</span>
+            <span class="more-services__hint">考研预约 · 意见反馈</span>
+            <svg class="ico more-services__chev"><use href="#i-chevron-right"/></svg>
+          </summary>
+          <div class="more-services__body">
+            <div class="card card--slim" id="kaoyanCard">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
+                <div style="min-width:0;">
+                  <h2 class="card-heading" style="margin-bottom:4px"><svg class="ico" style="color:var(--purple);"><use href="#i-star"/></svg> 考研意向预约</h2>
+                  <p style="font-size:13px;color:var(--text-secondary);margin:0;">正在筹备考研项目。有意向的同学点一下预约，我们上线时会第一时间通知你。</p>
+                </div>
+                <button class="btn btn-primary" id="kaoyanBtn" onclick="reserveKaoyan()">我要考研</button>
+              </div>
             </div>
-            <button class="btn btn-primary" id="kaoyanBtn" onclick="reserveKaoyan()">我要考研</button>
-          </div>
-        </div>
 
-        <div class="card" style="padding:18px 20px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
-            <div style="min-width:0;">
-              <h2 class="card-heading" style="margin-bottom:4px"><svg class="ico" style="color:var(--blue);"><use href="#i-message"/></svg> 意见反馈</h2>
-              <p style="font-size:13px;color:var(--text-secondary);margin:0;">功能建议、BUG 反馈、投诉都可以在这里提，管理员会尽快处理并回复。</p>
+            <div class="card card--slim">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
+                <div style="min-width:0;">
+                  <h2 class="card-heading" style="margin-bottom:4px"><svg class="ico" style="color:var(--blue);"><use href="#i-message"/></svg> 意见反馈</h2>
+                  <p style="font-size:13px;color:var(--text-secondary);margin:0;">功能建议、BUG 反馈、投诉都可以在这里提，管理员会尽快处理并回复。</p>
+                </div>
+                <button class="btn btn-secondary btn-sm" onclick="goPage('feedback')" style="flex:none;">写留言</button>
+              </div>
             </div>
-            <button class="btn btn-secondary btn-sm" onclick="goPage('feedback')" style="flex:none;">写留言</button>
           </div>
-        </div>
-
-        <div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:16px">
-            <div>
-              <h2 class="card-heading" style="margin-bottom:4px"><svg class="ico" style="color:var(--amber);"><use href="#i-share"/></svg> 邀请同学</h2>
-              <p style="font-size:13px;color:var(--text-secondary);margin:0">分享专属链接，邀请成功后双方都有奖励。</p>
-            </div>
-            <button class="btn btn-secondary btn-sm" onclick="shareInvite()"><svg class="ico"><use href="#i-share"/></svg> 分享</button>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <input id="shareLink" readonly style="flex:1;min-width:170px;padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text-secondary);font-size:13px;box-shadow:none;">
-            <button class="btn btn-ghost" onclick="copyShareLink()"><svg class="ico"><use href="#i-copy"/></svg> 复制</button>
-          </div>
-          <p style="margin-top:12px;font-size:12px;color:var(--text-tertiary);font-family:var(--mono);">
-            邀请码 <b id="shareCode" style="color:var(--text-primary);">----</b>
-          </p>
-        </div>
-
-        <a class="card" href="https://pd.qq.com/s/9fkh0w8xw" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:16px;padding:16px;text-decoration:none;transition:all .15s;">
-          <div class="qq-tile">
-            <svg class="ico" style="stroke-width:2;"><use href="#i-qq"/></svg>
-          </div>
-          <div style="flex:1;min-width:0">
-            <div style="font-size:14px;font-weight:500;color:var(--text-primary);">加入 QQ 频道</div>
-            <div style="font-size:12px;color:var(--text-tertiary);margin-top:2px">反馈 · 交流 · 签到提醒</div>
-          </div>
-          <svg class="ico" style="color:var(--text-tertiary);font-size:16px;"><use href="#i-chevron-right"/></svg>
-        </a>
-
-        <div class="stats">
-          <div class="stat"><div class="stat-num" id="statTotalSigns">0</div><div class="stat-label">累计签到</div></div>
-          <div class="stat"><div class="stat-num" id="statSuccessSigns">0</div><div class="stat-label">成功次数</div></div>
-          <div class="stat"><div class="stat-num" id="statTodaySigns">0</div><div class="stat-label">今日签到</div></div>
-          <div class="stat"><div class="stat-num" id="statActiveSubs">0</div><div class="stat-label">自动签到</div></div>
-        </div>
-
-        <div class="card">
-          <h2 class="card-heading"><svg class="ico" style="color:var(--amber);"><use href="#i-bolt"/></svg> 签到状态</h2>
-          <p id="signResult" style="font-size:14px;color:var(--text-secondary);">点击上方「立即签到」开始</p>
-          <p style="font-size:12px;color:var(--text-tertiary);margin-top:12px;">免费，不需要会员。结果会记录在「记录」页面。</p>
-        </div>
-
-        <div class="card">
-          <h2 class="card-heading"><svg class="ico" style="color:var(--blue);"><use href="#i-calendar"/></svg> 自动签到状态</h2>
-          <div id="activeSignBox"><p class="loading">加载中…</p></div>
-        </div>
+        </details>
       </div>
 
       <!-- ================= 自动签到 ================= -->
@@ -934,7 +1257,7 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
           <div class="field" style="margin-top:16px">
             <label>签到时间</label>
             <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
-              <input type="time" id="autoSignTime" value="21:35" min="21:20" max="22:50" style="max-width:140px; box-shadow:none;">
+              <input type="time" id="autoSignTime" value="21:35" min="21:30" max="22:50" style="max-width:140px; box-shadow:none;">
               <span id="signTimeHint" style="font-size:12px;color:var(--text-tertiary);"></span>
             </div>
           </div>
@@ -1331,10 +1654,35 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
   </button>
 </nav>
 
-<!-- 悬浮反馈按钮 -->
-<button id="feedbackFab" class="feedback-fab" onclick="goPage('feedback')" title="意见反馈" aria-label="意见反馈">
-  <svg class="ico"><use href="#i-message"/></svg><span>反馈</span>
-</button>
+<!-- AG 助手（原「反馈」悬浮按钮升级版：点点有回应，直接带到留言页） -->
+<div class="ag-assist" id="agAssist">
+  <section class="ag-assist__panel" id="agAssistPanel" role="dialog" aria-label="AG 助手" aria-hidden="true">
+    <header class="ag-assist__head">
+      <div class="ag-assist__avatar" aria-hidden="true"><svg class="ico"><use href="#i-ag"/></svg></div>
+      <div class="ag-assist__meta">
+        <div class="ag-assist__name">AG 助手</div>
+        <div class="ag-assist__sub"><span class="ag-assist__live"></span>常见问题秒回 · 需要人工可直接留言</div>
+      </div>
+      <button class="ag-assist__close" type="button" onclick="agAssistClose()" aria-label="关闭">&times;</button>
+    </header>
+    <div class="ag-assist__body" id="agAssistBody"></div>
+    <div class="ag-assist__chips">
+      <button class="ag-chip" type="button" onclick="agAssistAsk('sign')">签到没成功</button>
+      <button class="ag-chip" type="button" onclick="agAssistAsk('notify')">收不到通知</button>
+      <button class="ag-chip" type="button" onclick="agAssistAsk('plan')">会员 / 套餐</button>
+      <button class="ag-chip" type="button" onclick="agAssistAsk('other')">其他问题</button>
+    </div>
+    <p class="ag-assist__note">答复是常见问题引导；要人工处理点「去留言」，管理员会回复你。</p>
+    <form class="ag-assist__foot" onsubmit="agAssistSend(event)">
+      <input class="ag-assist__input" id="agAssistInput" type="text" maxlength="80" placeholder="简单说下你的问题…" autocomplete="off" aria-label="问题描述">
+      <button class="ag-assist__send" type="submit" aria-label="发送"><svg class="ico" style="width:16px;height:16px;"><use href="#i-chevron-right"/></svg></button>
+    </form>
+  </section>
+  <button class="ag-assist__fab" id="agAssistFab" type="button" onclick="agAssistToggle()" aria-label="打开 AG 助手" aria-expanded="false" aria-controls="agAssistPanel">
+    <span class="ag-assist__dot" id="agAssistDot"></span>
+    <svg class="ico" aria-hidden="true"><use href="#i-ag"/></svg>
+  </button>
+</div>
 
 <!-- ================= Sponsor Modal ================= -->
 <div class="modal-mask" id="sponsorModal">
@@ -1521,36 +1869,77 @@ function escapeAttr(s) {
     .replace(/`/g, '&#96;');
 }
 
+/* ---------- API 层：内存缓存 + 请求去重 + stale-while-revalidate ----------
+   目标：二次进入同页 <50ms 出内容；失败/用户态数据不缓存；写后清缓存。 */
+const _apiCache = new Map();      // key -> { data, at, user }
+const _apiPending = new Map();    // key -> Promise（并发去重）
+const API_CACHE_TTL = 30000;      // 30 秒内视为新鲜
+const API_CACHE_STALE = 10 * 60 * 1000; // 10 分钟内可先返回旧值再后台刷新
+function _apiUserKey() {
+  const t = localStorage.getItem('token') || '';
+  try { return t.split('.')[1] ? JSON.parse(atob(t.split('.')[1])).userId || t.slice(-12) : t.slice(-12); }
+  catch { return t.slice(-12); }
+}
+function _cacheKey(url, opts) { return (opts && opts.method ? opts.method.toUpperCase() : 'GET') + ' ' + url + '|' + _apiUserKey(); }
+function _clearApiCache(prefix) {
+  if (!prefix) { _apiCache.clear(); return; }
+  for (const k of [..._apiCache.keys()]) if (k.includes(prefix)) _apiCache.delete(k);
+}
+
 async function api(url, opts) {
   opts = opts || {};
-  opts.headers = opts.headers || {};
-  opts.headers['Authorization'] = 'Bearer ' + (localStorage.getItem('token') || '');
-  if (opts.body && typeof opts.body === 'object') {
-    opts.body = JSON.stringify(opts.body);
-    opts.headers['Content-Type'] = 'application/json';
+  const method = (opts.method || 'GET').toUpperCase();
+  const key = _cacheKey(url, opts);
+  const isGet = method === 'GET' || method === 'HEAD';
+
+  // 1) 新鲜缓存：直接返回，0ms
+  const hit = _apiCache.get(key);
+  if (isGet && hit && hit.user === _apiUserKey() && Date.now() - hit.at < API_CACHE_TTL) {
+    return hit.data;
   }
-  const res = await fetch(API_BASE + url, opts);
-  if (res.status === 401) {
-    logout();
-    throw new Error('登录已过期');
-  }
-  
-  // 细化错误信息提取
-  if (!res.ok) {
-    let errorMsg = 'HTTP ' + res.status;
+
+  // 2) 并发去重：相同请求只发一次
+  if (_apiPending.has(key)) return _apiPending.get(key);
+
+  const doFetch = (async () => {
     try {
-      const errData = await res.json();
-      if (errData && errData.message) {
-        errorMsg = errData.message;
+      const headers = Object.assign({}, opts.headers || {});
+      headers['Authorization'] = 'Bearer ' + (localStorage.getItem('token') || '');
+      let body = opts.body;
+      if (body && typeof body === 'object' && !(body instanceof FormData)) {
+        body = JSON.stringify(body);
+        headers['Content-Type'] = 'application/json';
       }
-    } catch (e) {}
-    throw new Error(errorMsg);
+      const res = await fetch(API_BASE + url, Object.assign({}, opts, { headers, body }));
+      if (res.status === 401) { logout(); throw new Error('登录已过期'); }
+      if (!res.ok) {
+        let errorMsg = 'HTTP ' + res.status;
+        try { const e = await res.json(); if (e && e.message) errorMsg = e.message; } catch (_) {}
+        const err = new Error(errorMsg); err.status = res.status; throw err;
+      }
+      const data = await res.json();
+      // 3) 写操作成功后清缓存（含所有同用户 GET 缓存的该资源前缀）
+      if (!isGet) _clearApiCache();
+      // 4) 只缓存成功的 GET
+      if (isGet) _apiCache.set(key, { data, at: Date.now(), user: _apiUserKey() });
+      return data;
+    } finally {
+      _apiPending.delete(key);
+    }
+  })();
+
+  // 5) stale-while-revalidate：有旧数据先返回旧的，后台刷新
+  if (isGet && hit && hit.user === _apiUserKey() && Date.now() - hit.at < API_CACHE_STALE) {
+    doFetch().catch(() => {}); // 后台刷新，失败静默
+    return hit.data;
   }
-  
-  return res.json();
+  _apiPending.set(key, doFetch);
+  return doFetch;
 }
 
 function logout() {
+  _apiCache.clear();
+  _apiPending.clear();
   localStorage.removeItem('token');
   localStorage.removeItem('user');
   localStorage.removeItem('attendancePassword');
@@ -1577,6 +1966,9 @@ function goPage(page) {
   const target = document.getElementById('page-' + page);
   if (!target) return;
 
+  // 已经在留言页时收起右下角助手，避免挡住表单
+  document.body.classList.toggle('on-feedback-page', page === 'feedback');
+
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p === target));
   document.querySelectorAll('.side-item[data-nav]').forEach(el => {
     el.classList.toggle('active', el.dataset.nav === page);
@@ -1591,8 +1983,19 @@ function goPage(page) {
   if (loader) { try { loader(); } catch (e) { console.warn('[AG] 页面加载失败:', page, e); } }
 }
 
+// hover / touch 预取：鼠标移入或手指按下时提前加载该页数据，点击时缓存已热
+function prefetchPage(page) {
+  const loader = PAGE_LOADERS[page];
+  if (!loader) return;
+  try { loader(); } catch (_) {}
+}
 document.querySelectorAll('[data-nav]').forEach(el => {
   if (el.tagName === 'A') return;
+  let prefetched = false;
+  const warm = () => { if (!prefetched) { prefetched = true; prefetchPage(el.dataset.nav); } };
+  el.addEventListener('mouseenter', warm);
+  el.addEventListener('touchstart', warm, { passive: true });
+  el.addEventListener('focus', warm);
   el.addEventListener('click', () => goPage(el.dataset.nav));
 });
 
@@ -2043,7 +2446,7 @@ async function loadActiveSubs() {
     };
 
     if (!s.enabled) {
-      box.innerHTML = '<p class="empty" style="text-align:left;padding:0;">自动签到未开启。请前往「自动签到」页面选择日期并保存。</p>';
+      box.innerHTML = '<p class="empty">自动签到未开启</p>';
     } else {
       const dayText = autoSignState.customDays.length ? autoSignState.customDays.map(d => DAY_NAMES[d]).join('、') : '未选择';
       box.innerHTML = `<div class="row">
@@ -2067,8 +2470,8 @@ async function quickSign() {
   // ========== 前端签到时间检测 ==========
   const now = new Date();
   const currentMins = now.getHours() * 60 + now.getMinutes();
-  // 学校晚寝签到窗口：21:20 开始，22:50 结束（与服务端 SIGN_WINDOW 保持一致）
-  const startMins = 21 * 60 + 20; // 21:20 (1280分钟)
+  // 学校晚寝签到窗口：21:30 开始，22:50 结束（前端按学校最新开窗时间显示）
+  const startMins = 21 * 60 + 30; // 21:30 (1290分钟)
   const endMins = 22 * 60 + 50;   // 22:50 (1370分钟)
 
   const isSignTime = currentMins >= startMins && currentMins <= endMins;
@@ -2078,8 +2481,8 @@ async function quickSign() {
     if (btnIcon) btnIcon.innerHTML = '<use href="#i-times"/>';
     if (btnLabel) btnLabel.textContent = '不在时段';
     if (status) { status.textContent = '❌ 未到签到时间'; status.style.color = 'var(--red)'; }
-    if (result) result.innerHTML = '<span style="color:var(--red);font-weight:600;">❌ 当前不在签到时间范围内（每天 21:20 - 22:50）</span>';
-    showToast('当前不在签到时间（21:20 - 22:50）', 'error');
+    if (result) result.innerHTML = '<span style="color:var(--red);font-weight:600;">❌ 当前不在签到时间范围内（每天 21:30 - 22:50）</span>';
+    showToast('当前不在签到时间（21:30 - 22:50）', 'error');
 
     setTimeout(() => {
       btn.classList.remove('is-error');
@@ -2193,9 +2596,9 @@ function updateSignTimeUI(setting) {
   const custom = canCustomSignTime();
   const time = (setting && setting.signTime) || '21:35';
 
-  if (input) { input.value = time; input.disabled = !custom; input.min = '21:20'; input.max = '22:50'; }
+  if (input) { input.value = time; input.disabled = !custom; input.min = '21:30'; input.max = '22:50'; }
   if (hint) hint.textContent = custom
-    ? `当前套餐：${currentPlanName()} · 可自定义签到时间（21:20–22:50）`
+    ? `当前套餐：${currentPlanName()} · 可自定义签到时间（21:30–22:50）`
     : '当前套餐不支持自定义签到时间，固定 21:35';
   if (display) display.textContent = time;
   if (label) label.textContent = custom ? '自定义时间' : '统一时间';
@@ -2835,6 +3238,195 @@ function closeFeedbackModal() {
   if (modal) modal.classList.remove('show');
   document.body.style.overflow = '';
 }
+
+/* ============================================================
+   AG 助手（纯前端引导）
+   - 不请求任何模型接口：答复是写死的常见问题文案
+   - 每条答复带按钮，跳到对应页面，或跳到留言页并预填类型/原文
+   ============================================================ */
+var AG_ASSIST_REPLIES = {
+  greet: '你好，我是 AG 助手 👋 先看看是哪类问题：点下面的标签，或者直接把问题写在输入框里发给我。',
+  sign: '签到窗口是 21:30–22:50；自动签到由服务器在 21:35 统一执行，失败会在 22:00 和 22:40 各补签一次。如果「签到日志」里仍显示失败，可以带上那句失败原因留言，方便定位。',
+  notify: '通知有两条通道：微信（WxPusher）和邮箱。微信已暂停直接下发，需要装 WxPusher APP 并登录绑定；邮箱要先在「邮箱」页收验证码完成验证。两边都没绑，就收不到任何签到结果。',
+  plan: '套餐和权益都从服务端实时读取，「赞助支持」页上的价格就是当前生效价。权益按学号对应的毕业日封顶；赞助完全自愿，不影响正常签到。',
+  other: '把问题写在下面发给我，我会把原话带到留言页；也可以直接点「去留言」自己填。'
+};
+var agAssistGreeted = false;
+var agAssistBusy = false;
+var agAssistPending = '';
+
+function agAssistOpen() {
+  var wrap = document.getElementById('agAssist');
+  var panel = document.getElementById('agAssistPanel');
+  var fab = document.getElementById('agAssistFab');
+  if (!wrap || !panel) return;
+  wrap.classList.add('is-open');
+  panel.classList.add('is-open');
+  panel.setAttribute('aria-hidden', 'false');
+  if (fab) fab.setAttribute('aria-expanded', 'true');
+  var dot = document.getElementById('agAssistDot');
+  if (dot) dot.remove();
+  try { localStorage.setItem('ag_assist_seen', '1'); } catch (e) {}
+  if (!agAssistGreeted) { agAssistGreeted = true; agAssistSay(AG_ASSIST_REPLIES.greet); }
+  // 触屏设备不自动聚焦，避免一点开就弹键盘把面板顶掉
+  var touchOnly = false;
+  try { touchOnly = window.matchMedia('(hover: none)').matches; } catch (e) {}
+  if (!touchOnly) {
+    setTimeout(function () {
+      var input = document.getElementById('agAssistInput');
+      if (input) input.focus();
+    }, 180);
+  }
+}
+
+function agAssistClose() {
+  var wrap = document.getElementById('agAssist');
+  var panel = document.getElementById('agAssistPanel');
+  var fab = document.getElementById('agAssistFab');
+  if (!wrap || !panel) return;
+  wrap.classList.remove('is-open');
+  panel.classList.remove('is-open');
+  panel.setAttribute('aria-hidden', 'true');
+  if (fab) fab.setAttribute('aria-expanded', 'false');
+}
+
+function agAssistToggle() {
+  var wrap = document.getElementById('agAssist');
+  if (!wrap) return;
+  if (wrap.classList.contains('is-open')) agAssistClose(); else agAssistOpen();
+}
+
+function agAssistScroll() {
+  var body = document.getElementById('agAssistBody');
+  if (body) body.scrollTop = body.scrollHeight;
+}
+
+/* 机器人气泡：text 是可信的静态文案，cta 是按钮 HTML */
+function agAssistSay(text, cta) {
+  var body = document.getElementById('agAssistBody');
+  if (!body) return;
+  var row = document.createElement('div');
+  row.className = 'ag-msg';
+  var bubble = document.createElement('div');
+  bubble.className = 'ag-bubble';
+  bubble.innerHTML = text + (cta ? '<div class="ag-msg__cta">' + cta + '</div>' : '');
+  row.appendChild(bubble);
+  body.appendChild(row);
+  agAssistScroll();
+}
+
+/* 用户气泡：一律 textContent，避免用户输入被当成 HTML */
+function agAssistEcho(text) {
+  var body = document.getElementById('agAssistBody');
+  if (!body) return;
+  var row = document.createElement('div');
+  row.className = 'ag-msg ag-msg--me';
+  var bubble = document.createElement('div');
+  bubble.className = 'ag-bubble';
+  bubble.textContent = text;
+  row.appendChild(bubble);
+  body.appendChild(row);
+  agAssistScroll();
+}
+
+function agAssistThinking(cb) {
+  var body = document.getElementById('agAssistBody');
+  if (!body) { cb(); return; }
+  var row = document.createElement('div');
+  row.className = 'ag-msg';
+  var bubble = document.createElement('div');
+  bubble.className = 'ag-bubble';
+  bubble.innerHTML = '<div class="ag-typing"><i></i><i></i><i></i></div>';
+  row.appendChild(bubble);
+  body.appendChild(row);
+  agAssistScroll();
+  setTimeout(function () { row.remove(); cb(); }, 520);
+}
+
+function agAssistAsk(key) {
+  if (agAssistBusy) return;
+  agAssistBusy = true;
+  var labels = { sign: '签到没成功', notify: '收不到通知', plan: '会员 / 套餐', other: '其他问题' };
+  agAssistEcho(labels[key] || '其他问题');
+  agAssistThinking(function () {
+    var cta = {
+      sign: '<button class="ag-msg__btn" type="button" onclick="agAssistJump(\'logs\')">查签到日志</button>'
+          + '<button class="ag-msg__btn ag-msg__btn--solid" type="button" onclick="agAssistToFeedback(\'bug\',\'签到失败\')">去留言</button>',
+      notify: '<button class="ag-msg__btn ag-msg__btn--solid" type="button" onclick="agAssistJump(\'subscriptions\')">去绑微信</button>'
+          + '<button class="ag-msg__btn" type="button" onclick="agAssistJump(\'email\')">去绑邮箱</button>',
+      plan: '<button class="ag-msg__btn ag-msg__btn--solid" type="button" onclick="agAssistJump(\'buy\')">看套餐</button>'
+          + '<button class="ag-msg__btn" type="button" onclick="agAssistJump(\'profile\')">我的权益</button>',
+      other: '<button class="ag-msg__btn ag-msg__btn--solid" type="button" onclick="agAssistToFeedback(\'other\',\'\')">去留言</button>'
+    }[key];
+    agAssistSay(AG_ASSIST_REPLIES[key] || AG_ASSIST_REPLIES.other, cta);
+    agAssistBusy = false;
+  });
+}
+
+function agAssistJump(page) {
+  agAssistClose();
+  goPage(page);
+}
+
+function agAssistToFeedback(type, title, content) {
+  var sel = document.getElementById('feedbackType');
+  var titleEl = document.getElementById('feedbackTitle');
+  var contentEl = document.getElementById('feedbackContent');
+  if (sel && type) sel.value = type;
+  if (titleEl && title) titleEl.value = title;
+  if (contentEl && content) contentEl.value = content;
+  agAssistClose();
+  goPage('feedback');
+  showToast('已打开留言页，补个标题就能提交', 'success');
+  setTimeout(function () {
+    var target = contentEl || titleEl;
+    if (!target) return;
+    target.focus();
+    if (contentEl && contentEl.value) {
+      try { contentEl.setSelectionRange(contentEl.value.length, contentEl.value.length); } catch (e) {}
+    }
+  }, 220);
+}
+
+function agAssistUsePending() {
+  var text = agAssistPending || '';
+  var type = /签到|失败|漏签|没签|打卡/.test(text) ? 'bug'
+           : /通知|邮件|邮箱|微信|推送/.test(text) ? 'question'
+           : 'other';
+  agAssistToFeedback(type, '', text);
+}
+
+function agAssistSend(ev) {
+  if (ev) ev.preventDefault();
+  var input = document.getElementById('agAssistInput');
+  var text = input ? input.value.trim() : '';
+  if (!text) return;
+  if (input) input.value = '';
+  agAssistEcho(text);
+  agAssistPending = text;
+  agAssistBusy = true;
+  agAssistThinking(function () {
+    agAssistSay('收到，我把这段原话带到留言页，补个标题就能提交。',
+      '<button class="ag-msg__btn ag-msg__btn--solid" type="button" onclick="agAssistUsePending()">打开留言页</button>');
+    agAssistBusy = false;
+  });
+}
+
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') agAssistClose();
+});
+document.addEventListener('click', function (e) {
+  var wrap = document.getElementById('agAssist');
+  if (!wrap || !wrap.classList.contains('is-open')) return;
+  if (e.target instanceof Node && wrap.contains(e.target)) return;
+  agAssistClose();
+});
+try {
+  if (localStorage.getItem('ag_assist_seen')) {
+    var dotSeen = document.getElementById('agAssistDot');
+    if (dotSeen) dotSeen.remove();
+  }
+} catch (e) {}
 
 /* ============================================================
    Sponsor
