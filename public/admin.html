@@ -193,6 +193,12 @@
         <div class="menu-item" data-page="sign-mgmt">
           <i class="fas fa-clipboard-check"></i> 签到管理
         </div>
+        <div class="menu-item" data-page="server">
+          <i class="fas fa-server"></i> 服务器资源
+        </div>
+        <div class="menu-item" data-page="visitors">
+          <i class="fas fa-eye"></i> 访客监控
+        </div>
         <div class="menu-item" data-page="settings">
           <i class="fas fa-cog"></i> 系统设置
         </div>
@@ -532,6 +538,128 @@
           <button class="btn" style="margin-left:8px;background:#f0f2f6;color:#334155;border:1px solid #e2e8f0;" onclick="runRenewalCheck()" id="btnRenewalCheck"><i class="fas fa-bell"></i> 立即检查续费提醒</button>
           <button class="btn" style="margin-left:8px;background:#f0f2f6;color:#334155;border:1px solid #e2e8f0;" onclick="runRetryMissing()" id="btnRetryMissing"><i class="fas fa-redo"></i> 立即补签未成功用户</button>
           <span id="mailToolResult" style="margin-left:12px;color:#666;"></span>
+        </div>
+      </div>
+
+      <!-- ===== 服务器资源 ===== -->
+      <div id="page-server" class="hidden">
+        <div class="content-card">
+          <div class="card-header">
+            <h3><i class="fas fa-server"></i> 腾讯云轻量服务器</h3>
+            <button class="btn btn-sm btn-secondary" onclick="refreshServerMetrics()" id="btnRefreshMetrics" style="margin-left:auto;">
+              <i class="fas fa-sync-alt"></i> 刷新
+            </button>
+          </div>
+          <div id="serverStatus" style="font-size:13px;color:#888;">加载中...</div>
+        </div>
+
+        <div class="stats-grid" id="serverStatCards">
+          <div class="stat-card"><div class="stat-value" id="svcCpu">--</div><div class="stat-label">CPU 使用率</div></div>
+          <div class="stat-card"><div class="stat-value" id="svcMem">--</div><div class="stat-label">内存已用</div></div>
+          <div class="stat-card"><div class="stat-value" id="svcDisk">--</div><div class="stat-label">磁盘已用</div></div>
+          <div class="stat-card"><div class="stat-value" id="svcTraffic">--</div><div class="stat-label">本月流量</div></div>
+        </div>
+
+        <div class="content-card">
+          <div class="card-header"><h3><i class="fas fa-chart-area"></i> 资源用量</h3></div>
+          <div id="serverBars">
+            <div style="margin-bottom:16px;">
+              <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;">
+                <span>内存</span><span id="memPctLabel">--</span>
+              </div>
+              <div class="heat-bar" style="height:12px;"><div class="heat-fill" id="memBar" style="width:0;background:#667eea;"></div></div>
+            </div>
+            <div style="margin-bottom:16px;">
+              <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;">
+                <span>磁盘</span><span id="diskPctLabel">--</span>
+              </div>
+              <div class="heat-bar" style="height:12px;"><div class="heat-fill" id="diskBar" style="width:0;background:#f39c12;"></div></div>
+            </div>
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;">
+                <span>月流量包</span><span id="trafficPctLabel">--</span>
+              </div>
+              <div class="heat-bar" style="height:12px;"><div class="heat-fill" id="trafficBar" style="width:0;background:#27ae60;"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="content-card">
+          <div class="card-header"><h3><i class="fas fa-info-circle"></i> 实例详情</h3></div>
+          <div id="serverDetail" style="font-size:13px;line-height:2;color:#555;">加载中...</div>
+        </div>
+
+        <div class="content-card">
+          <div class="card-header"><h3><i class="fas fa-chart-line"></i> CPU 使用率（近 2 小时）</h3></div>
+          <div id="cpuChart" style="height:120px;display:flex;align-items:flex-end;gap:2px;padding:10px 0;">加载中...</div>
+        </div>
+
+        <div class="content-card">
+          <div class="card-header">
+            <h3><i class="fas fa-receipt"></i> 费用追踪</h3>
+            <span id="billAlert" style="margin-left:auto;font-size:12px;padding:4px 10px;border-radius:12px;"></span>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:8px;">
+            <span>本月费用 <strong id="billThisMonth" style="font-size:18px;color:#2c3e50;">--</strong></span>
+            <span style="color:#888;">预算 ¥<span id="billBudget">50</span> · 已用 <span id="billPct">--</span></span>
+          </div>
+          <div class="heat-bar" style="height:12px;"><div class="heat-fill" id="billBar" style="width:0;background:#27ae60;"></div></div>
+          <div style="margin-top:16px;font-size:13px;">
+            <strong style="color:#555;">近 6 个月趋势：</strong>
+            <div id="billTrend" style="display:flex;align-items:flex-end;gap:6px;height:90px;margin-top:10px;">加载中...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== 访客监控 ===== -->
+      <div id="page-visitors" class="hidden">
+        <div class="stats-grid" id="visitorStatCards">
+          <div class="stat-card"><div class="stat-value" id="visTodayReq">--</div><div class="stat-label">今日请求</div></div>
+          <div class="stat-card"><div class="stat-value" id="visTodayIp">--</div><div class="stat-label">今日独立 IP</div></div>
+          <div class="stat-card"><div class="stat-value" id="visMobile">--</div><div class="stat-label">手机访问</div></div>
+          <div class="stat-card"><div class="stat-value" id="visLast">--</div><div class="stat-label">最近访问</div></div>
+        </div>
+
+        <div class="content-card">
+          <div class="card-header">
+            <h3><i class="fas fa-chart-pie"></i> 访客构成</h3>
+            <button class="btn btn-sm btn-secondary" onclick="loadVisitors()" style="margin-left:auto;"><i class="fas fa-sync-alt"></i> 刷新</button>
+          </div>
+          <div id="visitorBreakdown" style="font-size:13px;line-height:2;color:#555;">加载中...</div>
+          <div style="margin-top:14px;padding-top:14px;border-top:1px solid #f0f2f6;">
+            <strong style="color:#555;"><i class="fas fa-map-marker-alt"></i> 登录地区：</strong>
+            <div id="visitorLocations" style="margin-top:6px;">加载中...</div>
+          </div>
+        </div>
+
+        <div class="content-card">
+          <div class="card-header"><h3><i class="fas fa-list"></i> 最近访问记录</h3></div>
+          <div style="overflow-x:auto;">
+            <table style="width:100%;border-collapse:collapse;font-size:13px;" id="visitorTable">
+              <thead><tr style="background:#f8f9fc;color:#666;">
+                <th style="padding:10px;text-align:left;">时间</th>
+                <th style="padding:10px;text-align:left;">IP</th>
+                <th style="padding:10px;text-align:left;">地点</th>
+                <th style="padding:10px;text-align:left;">用户</th>
+                <th style="padding:10px;text-align:left;">设备</th>
+                <th style="padding:10px;text-align:left;">浏览器 / 系统</th>
+                <th style="padding:10px;text-align:left;">请求</th>
+                <th style="padding:10px;text-align:left;">状态</th>
+                <th style="padding:10px;text-align:left;">耗时</th>
+              </tr></thead>
+              <tbody id="visitorRows"><tr><td colspan="9" style="padding:16px;color:#888;">加载中...</td></tr></tbody>
+            </table>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-top:12px;font-size:13px;color:#666;">
+            <span id="visitorPageInfo">--</span>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-sm btn-secondary" id="visPrevBtn" onclick="visitorGoPage(-1)">上一页</button>
+              <button class="btn btn-sm btn-secondary" id="visNextBtn" onclick="visitorGoPage(1)">下一页</button>
+            </div>
+          </div>
+        </div>
+        <div style="font-size:12px;color:#999;padding:0 4px;">
+          说明：只记录访客的 API 请求（登录、签到等），管理后台自身操作不记录；静态页面不记录；密码、token 等敏感内容不入库。记录保留 30 天，最多 5000 条。
         </div>
       </div>
 
@@ -879,7 +1007,7 @@
         const titles = {
           dashboard: '仪表盘', users: '考勤用户管理', 'market-users': '交易平台用户管理', cards: '卡密管理',
           reports: '举报管理', orders: '订单管理', 'sponsor-orders': '赞助订单', packages: '套餐管理', coupons: '优惠码管理', 'market-items': '商品管理',
-          feedback: '留言管理', email: '群发邮件', 'sign-mgmt': '签到管理', settings: '系统设置'
+          feedback: '留言管理', email: '群发邮件', 'sign-mgmt': '签到管理', server: '服务器资源', visitors: '访客监控', settings: '系统设置'
         };
         document.getElementById('pageTitle').textContent = titles[page];
 
@@ -896,9 +1024,214 @@
         else if (page === 'feedback') { loadFeedbacks(); loadReplySettings(); loadUserFeedbacks(); }
         else if (page === 'email') loadEmailStats();
         else if (page === 'sign-mgmt') loadSignReport();
+        else if (page === 'server') loadServerMetrics();
+        else if (page === 'visitors') loadVisitors();
         else if (page === 'settings') { loadSettings(); loadSponsorNotice(); }
       });
     });
+
+    // ========== 服务器资源监控 ==========
+    function fmtBytesGB(v) { return (v == null) ? '--' : (v >= 1 ? v.toFixed(1) + ' GB' : Math.round(v * 1024) + ' MB'); }
+    function fmtUptime(sec) {
+      if (!sec) return '--';
+      const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600);
+      return d > 0 ? `${d} 天 ${h} 小时` : `${h} 小时`;
+    }
+    function setBar(barId, labelId, used, total, unit) {
+      const bar = document.getElementById(barId), label = document.getElementById(labelId);
+      if (!bar || !label) return;
+      const pct = (used != null && total > 0) ? Math.min(100, used / total * 100) : 0;
+      bar.style.width = pct.toFixed(1) + '%';
+      bar.style.background = pct > 85 ? '#e74c3c' : pct > 60 ? '#f39c12' : (barId === 'memBar' ? '#667eea' : '#27ae60');
+      label.textContent = `${used == null ? '--' : used.toFixed(1)} / ${total} ${unit} (${pct.toFixed(0)}%)`;
+    }
+
+    async function loadServerMetrics(manual = false) {
+      const status = document.getElementById('serverStatus');
+      if (!status) return;
+      status.textContent = manual ? '正在刷新...' : '加载中...';
+      try {
+        let url = `${API_BASE}/admin/server-metrics`;
+        if (manual) {
+          const btn = document.getElementById('btnRefreshMetrics');
+          if (btn) btn.disabled = true;
+          const r = await fetch(`${API_BASE}/admin/server-metrics/refresh`, {
+            method: 'POST', headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}` }
+          });
+          const j = await r.json();
+          if (!j.success) {
+            status.textContent = '刷新失败：' + (j.message || '未知错误');
+            if (btn) btn.disabled = false;
+            return;
+          }
+        } else {
+          const r = await fetch(url, { headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}` } });
+          const j = await r.json();
+          if (!j.success) { status.textContent = j.message || '加载失败'; return; }
+        }
+        const res = await fetch(url, { headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}` } });
+        const data = await res.json();
+        if (!data.success) { status.textContent = data.message || '加载失败'; return; }
+        const m = data.metrics || {};
+        const inst = m.instance || {}, traffic = m.traffic || {}, local = m.local || {}, metrics = m.metrics || {};
+        const age = data.ageSeconds;
+
+        status.innerHTML = `<span style="color:${m.ok ? '#087a56' : '#b91c1c'};font-weight:600;">● ${m.ok ? '运行中' : '采集异常'}</span> · ${inst.name || '--'} · ${inst.publicIp || '--'} · 数据更新于 ${age}s 前`;
+
+        const cpuVals = metrics.cpu?.values || [];
+        const cpuAvg = cpuVals.length ? (cpuVals.reduce((a, b) => a + b, 0) / cpuVals.length) : null;
+        document.getElementById('svcCpu').textContent = cpuAvg == null ? '--' : cpuAvg.toFixed(1) + '%';
+        document.getElementById('svcMem').textContent = fmtBytesGB(local.memUsedGB);
+        document.getElementById('svcDisk').textContent = fmtBytesGB(local.diskUsedGB);
+        document.getElementById('svcTraffic').textContent = traffic.usedGB == null ? '--' : traffic.usedGB.toFixed(2) + 'G';
+
+        setBar('memBar', 'memPctLabel', local.memUsedGB, local.memTotalGB, 'GB');
+        setBar('diskBar', 'diskPctLabel', local.diskUsedGB, local.diskTotalGB, 'GB');
+        setBar('trafficBar', 'trafficPctLabel', traffic.usedGB, traffic.totalGB, 'GB');
+
+        const expire = inst.expiredAt ? new Date(inst.expiredAt).toLocaleDateString('zh-CN') : '--';
+        const bw = inst.bandwidthMbps ? inst.bandwidthMbps + ' Mbps' : '--';
+        document.getElementById('serverDetail').innerHTML = `
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px 20px;">
+            <div><span style="color:#888;">配置：</span>${inst.cpu || '--'} 核 / ${inst.memoryGB || '--'} GB 内存</div>
+            <div><span style="color:#888;">系统盘：</span>${inst.diskGB || '--'} GB SSD</div>
+            <div><span style="color:#888;">地域：</span>${inst.zone || '--'}</div>
+            <div><span style="color:#888;">公网带宽：</span>${bw}</div>
+            <div><span style="color:#888;">运行状态：</span>${inst.state || '--'}</div>
+            <div><span style="color:#888;">到期时间：</span><span style="color:#e67e22;font-weight:600;">${expire}</span></div>
+            <div><span style="color:#888;">系统负载：</span>${local.load1 ?? '--'} / ${local.load5 ?? '--'} / ${local.load15 ?? '--'}</div>
+            <div><span style="color:#888;">运行时间：</span>${fmtUptime(local.uptimeSeconds)}</div>
+            <div><span style="color:#888;">流量剩余：</span>${traffic.remainingGB == null ? '--' : traffic.remainingGB.toFixed(1) + ' GB'}</div>
+            <div><span style="color:#888;">采集时间：</span>${m.collectedAt ? new Date(m.collectedAt).toLocaleString('zh-CN') : '--'}</div>
+          </div>`;
+
+        const chart = document.getElementById('cpuChart');
+        if (cpuVals.length) {
+          const max = Math.max(...cpuVals, 10);
+          chart.innerHTML = cpuVals.slice(-36).map(v =>
+            `<div title="${v.toFixed(1)}%" style="flex:1;height:${Math.max(4, v / max * 100)}%;background:${v > 70 ? '#e74c3c' : '#667eea'};border-radius:2px 2px 0 0;"></div>`
+          ).join('');
+        } else {
+          chart.innerHTML = '<span style="color:#888;">暂无监控数据</span>';
+        }
+
+        // 费用追踪
+        const bill = m.billing || {};
+        const months = bill.months || [];
+        const spend = bill.thisMonthSpend ?? 0, budget = bill.budget ?? 50;
+        document.getElementById('billThisMonth').textContent = '¥' + spend.toFixed(2);
+        document.getElementById('billBudget').textContent = budget;
+        const pct = bill.budgetUsedPct ?? 0;
+        document.getElementById('billPct').textContent = pct.toFixed(0) + '%';
+        const bBar = document.getElementById('billBar');
+        bBar.style.width = Math.min(100, pct) + '%';
+        const alertEl = document.getElementById('billAlert');
+        const alertMap = { ok: ['正常', '#087a56'], warning: ['接近预算', '#e67e22'], over: ['超预算!', '#b91c1c'] };
+        const a = alertMap[bill.alert || 'ok'] || alertMap.ok;
+        alertEl.textContent = a[0];
+        alertEl.style.background = a[1];
+        alertEl.style.color = '#fff';
+        const trend = document.getElementById('billTrend');
+        const valid = months.filter(x => x.totalCost != null);
+        if (valid.length) {
+          const max = Math.max(...valid.map(x => x.totalCost), 1);
+          trend.innerHTML = valid.map(x => {
+            const h = Math.max(3, x.totalCost / max * 100);
+            return `<div style="flex:1;text-align:center;">
+              <div title="${x.month}: ¥${x.totalCost}" style="height:${h}%;background:${x.totalCost >= budget ? '#e74c3c' : '#667eea'};border-radius:3px 3px 0 0;min-height:3px;"></div>
+              <div style="font-size:10px;color:#888;margin-top:4px;">${x.month.slice(5)}月</div>
+            </div>`;
+          }).join('');
+        } else {
+          trend.innerHTML = '<span style="color:#888;">暂无账单数据</span>';
+        }
+      } catch (e) {
+        status.textContent = '加载失败：' + e.message;
+      } finally {
+        const btn = document.getElementById('btnRefreshMetrics');
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    function refreshServerMetrics() { loadServerMetrics(true); }
+
+    // ========== 访客监控 ==========
+    function escHtml(s) { return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+    function timeAgo(t) {
+      if (!t) return '--';
+      const diff = Math.round((Date.now() - new Date(t).getTime()) / 1000);
+      if (diff < 60) return diff + ' 秒前';
+      if (diff < 3600) return Math.floor(diff / 60) + ' 分钟前';
+      if (diff < 86400) return Math.floor(diff / 3600) + ' 小时前';
+      return new Date(t).toLocaleDateString('zh-CN');
+    }
+
+    let visitorPage = 1;
+    function visitorGoPage(delta) {
+      visitorPage = Math.max(1, visitorPage + delta);
+      loadVisitors();
+    }
+    async function loadVisitors() {
+      const rows = document.getElementById('visitorRows');
+      if (!rows) return;
+      const H = { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}` };
+      try {
+        const [statsRes, listRes] = await Promise.all([
+          fetch(`${API_BASE}/admin/visitors/stats`, { headers: H }),
+          fetch(`${API_BASE}/admin/visitors?page=${visitorPage}&limit=20`, { headers: H })
+        ]);
+        const s = await statsRes.json(), l = await listRes.json();
+        if (!s.success || !l.success) throw new Error((s.message || l.message) || '加载失败');
+        const st = s.stats || {};
+        document.getElementById('visTodayReq').textContent = st.todayRequests ?? '--';
+        document.getElementById('visTodayIp').textContent = st.todayUniqueIps ?? '--';
+        const mobile = (st.devices || []).filter(d => d.name === '手机' || d.name === '平板').reduce((a, d) => a + d.count, 0);
+        document.getElementById('visMobile').textContent = mobile;
+        document.getElementById('visLast').textContent = timeAgo(st.lastVisitAt);
+
+        const tag = (arr, color) => (arr || []).slice(0, 8).map(x =>
+          `<span style="display:inline-block;background:${color};color:#fff;padding:3px 10px;border-radius:12px;margin:3px 6px 3px 0;font-size:12px;">${escHtml(x.name)} ${x.count}</span>`
+        ).join('') || '<span style="color:#999;">暂无数据</span>';
+        document.getElementById('visitorBreakdown').innerHTML = `
+          <div style="margin-bottom:10px;"><strong style="color:#555;">设备：</strong><br>${tag(st.devices, '#667eea')}</div>
+          <div><strong style="color:#555;">浏览器：</strong><br>${tag(st.browsers, '#27ae60')}</div>`;
+        const locs = st.locations || [];
+        document.getElementById('visitorLocations').innerHTML = locs.length
+          ? tag(locs.slice(0, 8), '#e67e22')
+          : '<span style="color:#999;">暂无地区数据</span>';
+
+        const visitors = l.visitors || [];
+        if (!visitors.length) {
+          rows.innerHTML = '<tr><td colspan="9" style="padding:16px;color:#888;">暂无访问记录</td></tr>';
+          document.getElementById('visitorPageInfo').textContent = `共 ${l.total || 0} 条`;
+          document.getElementById('visPrevBtn').disabled = true;
+          document.getElementById('visNextBtn').disabled = true;
+          return;
+        }
+        rows.innerHTML = visitors.map(v => {
+          const statusColor = v.status >= 500 ? '#b91c1c' : v.status >= 400 ? '#e67e22' : '#087a56';
+          const deviceIcon = v.device === '手机' ? '📱' : v.device === '平板' ? '📲' : '🖥️';
+          return `<tr style="border-bottom:1px solid #f0f2f6;">
+            <td style="padding:9px 10px;white-space:nowrap;">${new Date(v.createdAt).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })}</td>
+            <td style="padding:9px 10px;font-family:monospace;font-size:12px;">${escHtml(v.ip)}</td>
+            <td style="padding:9px 10px;font-size:12px;">${v.location ? escHtml(v.location) : '<span style="color:#aaa;">--</span>'}</td>
+            <td style="padding:9px 10px;">${v.studentId ? escHtml(v.studentId) : '<span style="color:#aaa;">游客</span>'}</td>
+            <td style="padding:9px 10px;">${deviceIcon} ${escHtml(v.device)}</td>
+            <td style="padding:9px 10px;">${escHtml(v.browser)} / ${escHtml(v.os)}</td>
+            <td style="padding:9px 10px;font-size:12px;color:#666;">${escHtml(v.method)} ${escHtml(v.path)}</td>
+            <td style="padding:9px 10px;color:${statusColor};font-weight:600;">${v.status}</td>
+            <td style="padding:9px 10px;">${v.durationMs}ms</td>
+          </tr>`;
+        }).join('');
+        const totalPages = l.totalPages || 1;
+        visitorPage = Math.min(visitorPage, totalPages);
+        document.getElementById('visitorPageInfo').textContent = `共 ${l.total || 0} 条 · 第 ${visitorPage} / ${totalPages} 页`;
+        document.getElementById('visPrevBtn').disabled = visitorPage <= 1;
+        document.getElementById('visNextBtn').disabled = visitorPage >= totalPages;
+      } catch (e) {
+        rows.innerHTML = `<tr><td colspan="9" style="padding:16px;color:#b91c1c;">加载失败：${escHtml(e.message)}</td></tr>`;
+      }
+    }
 
     // ========== 签到管理 ==========
     async function loadSignReport() {
