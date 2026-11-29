@@ -562,6 +562,170 @@ const sponsorPackageSchema = new mongoose.Schema({
 });
 const SponsorPackage = mongoose.models.SponsorPackage || mongoose.model('SponsorPackage', sponsorPackageSchema);
 
+// ============ 访问日志（超级管理终端 · 访客面板）============
+// 只记录 API 请求；异步写库，不阻塞响应；密钥/密码类字段绝不记录。
+const visitorLogSchema = new mongoose.Schema({
+  ip: { type: String, default: '' },
+  method: { type: String, default: '' },
+  path: { type: String, default: '' },        // 只有路径，不含 query（防 token 泄漏）
+  status: { type: Number, default: 0 },
+  durationMs: { type: Number, default: 0 },
+  studentId: { type: String, default: '' },   // 从 JWT userId → User 表查出，未登录为空
+  location: { type: String, default: '' },    // IP 属地：省 / 市 / 运营商
+  userAgent: { type: String, default: '' },
+  browser: { type: String, default: '' },
+  os: { type: String, default: '' },
+  device: { type: String, default: '' },
+  createdAt: { type: Date, default: Date.now }
+}, { versionKey: false });
+visitorLogSchema.index({ createdAt: -1 });
+visitorLogSchema.index({ ip: 1, createdAt: -1 });
+// 30 天自动过期（MongoDB TTL），防止记录无限增长
+visitorLogSchema.index({ createdAt: 1 }, { expireAfterSeconds: 30 * 24 * 3600 });
+const VisitorLog = mongoose.models.VisitorLog || mongoose.model('VisitorLog', visitorLogSchema);
+
+// 轻量 UA 解析（不引入依赖）
+function parseUserAgent(ua) {
+  if (!ua) return { browser: '未知', os: '未知', device: '未知' };
+  let browser = '未知', os = '未知', device = '桌面';
+  if (/edg\//i.test(ua)) browser = 'Edge';
+  else if (/opr\//i.test(ua) || /opera/i.test(ua)) browser = 'Opera';
+  else if (/chrome\/|crios\//i.test(ua)) browser = 'Chrome';
+  else if (/safari\//i.test(ua) && !/chrome/i.test(ua)) browser = 'Safari';
+  else if (/firefox\//i.test(ua)) browser = 'Firefox';
+  else if (/microstay|wechat/i.test(ua)) browser = '微信内置';
+  else if (/android.*applewebkit/i.test(ua)) browser = 'Android 浏览器';
+  if (/windows/i.test(ua)) os = 'Windows';
+  else if (/iphone|ipad|ipod/i.test(ua)) os = 'iOS';
+  else if (/android/i.test(ua)) os = 'Android';
+  else if (/mac os x|macintosh/i.test(ua)) os = 'macOS';
+  else if (/linux/i.test(ua)) os = 'Linux';
+  if (/iphone|ipad|ipod|android|mobile/i.test(ua)) device = /ipad|tablet/i.test(ua) ? '平板' : '手机';
+  return { browser, os, device };
+}
+
+// IP 脱敏：面板显示时可选；库里存完整 IP（TraceId 取不到时才兜底）
+function clientIp(req) {
+  // Cloudflare Tunnel / 直连 / 各种代理头，按可信度依次取
+  for (const h of ['cf-connecting-ip', 'x-forwarded-for', 'x-real-ip', 'true-client-ip', 'cf-ipcountry']) {
+    const v = String(req.headers[h] || '').split(',')[0].trim();
+    if (v && !isPrivateIp(v)) return v;
+  }
+  // 隧道场景下如果上面都没有，socket IP 可能是 Docker 网关（172.17.x），不可用
+  const sock = String(req.ip || req.socket?.remoteAddress || '').replace(/^::ffff:/, '');
+  return sock;
+}
+
+// IP 属地查询（ip-api.com 免费版，国内可访问），带 24h 内存缓存，异步不阻塞
+const ipLocationCache = new Map(); // ip -> { location, expiresAt }
+function isPrivateIp(ip) {
+  return /^(127\.|10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.|169\.254\.|::1|localhost)/i.test(ip || '');
+}
+async function lookupIpLocation(ip) {
+  if (!ip || isPrivateIp(ip)) return '';
+  const hit = ipLocationCache.get(ip);
+  if (hit && hit.expiresAt > Date.now()) return hit.location;
+  let location = '';
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6000);
+    const url = `http://ip-api.com/json/${encodeURIComponent(ip)}?lang=zh-CN&fields=status,country,regionName,city,isp`;
+    const r = await fetch(url, { signal: controller.signal });
+    const j = await r.json();
+    clearTimeout(timer);
+    if (j.status === 'success') {
+      const region = j.regionName || '';
+      const city = j.city && j.city !== region ? j.city : '';
+      const isp = (j.isp || '').split(' ')[0];
+      location = [region, city, isp].filter(Boolean).join(' · ');
+    }
+  } catch {}
+  // 关键修复：失败时只缓存 1 分钟（重试），成功才缓存 24 小时；
+  // 否则一次超时会让该 IP 24 小时都显示不出地点
+  const ttl = location ? 24 * 3600 * 1000 : 60 * 1000;
+  ipLocationCache.set(ip, { location, expiresAt: Date.now() + ttl });
+  // 缓存无限制增长防护
+  if (ipLocationCache.size > 5000) {
+    for (const [k, v] of ipLocationCache) if (v.expiresAt < Date.now()) ipLocationCache.delete(k);
+  }
+  return location;
+}
+
+// JWT userId → 用户信息（studentId / role），带 30 分钟缓存
+const userIdStudentCache = new Map();
+async function resolveUser(userId) {
+  if (!userId) return { studentId: '', isAdmin: false };
+  const hit = userIdStudentCache.get(String(userId));
+  if (hit && hit.expiresAt > Date.now()) return hit.data;
+  let data = { studentId: '', isAdmin: false };
+  try {
+    const u = await User.findById(userId).select('studentId role').lean();
+    data = { studentId: String(u?.studentId || ''), isAdmin: u?.role === 'admin' || String(u?.studentId || '') === String(process.env.AG_ADMIN_STUDENT_ID || '111') };
+  } catch {}
+  userIdStudentCache.set(String(userId), { data, expiresAt: Date.now() + 30 * 60 * 1000 });
+  return data;
+}
+async function resolveStudentId(userId) { return (await resolveUser(userId)).studentId; }
+
+const VISITOR_LOG_PATHS = /^\/api\//;
+// 管理后台自己的请求不记录（避免自己刷屏、占资源）
+const VISITOR_SKIP_PATHS = /^\/api\/admin\//;
+const visitorRate = new Map(); // ip -> { windowStart, count }
+app.use((req, res, next) => {
+  if (!VISITOR_LOG_PATHS.test(req.path) || VISITOR_SKIP_PATHS.test(req.path) || req.method === 'OPTIONS') return next();
+  const start = Date.now();
+  const ip = clientIp(req);
+  res.on('finish', () => {
+    try {
+      // 同 IP 每 10 秒最多记 20 条，防止刷屏把库写爆
+      const now = Date.now();
+      let rec = visitorRate.get(ip);
+      if (!rec || now - rec.windowStart > 10000) { rec = { windowStart: now, count: 0 }; visitorRate.set(ip, rec); }
+      rec.count += 1;
+      if (rec.count > 20) return;
+      const ua = String(req.headers['user-agent'] || '').slice(0, 300);
+      const parsed = parseUserAgent(ua);
+      // 在 finish 回调里异步解析，不阻塞用户响应；解析完一次性写入
+      (async () => {
+        let studentId = '';
+        let isAdmin = false;
+        // 登录请求：从 body 里的学号判断管理员
+        if (req.path === '/api/login') {
+          const bodySid = String(req.body?.studentId || '');
+          isAdmin = bodySid === String(process.env.AG_ADMIN_STUDENT_ID || '111');
+          if (isAdmin) return;
+        }
+        const auth = String(req.headers.authorization || '');
+        if (auth.startsWith('Bearer ')) {
+          try {
+            const decoded = jwt.verify(auth.slice(7), JWT_SECRET);
+            const info = await resolveUser(decoded.userId);
+            studentId = info.studentId;
+            isAdmin = info.isAdmin;
+          } catch {}
+        }
+        // 管理员自己的所有请求都不记录（不只是 /api/admin/*）
+        if (isAdmin) return;
+        const location = await lookupIpLocation(ip);
+        await VisitorLog.create({
+          ip, method: req.method, path: req.path.slice(0, 200), status: res.statusCode,
+          durationMs: Date.now() - start, studentId, location,
+          userAgent: ua, browser: parsed.browser, os: parsed.os, device: parsed.device
+        }).catch(() => {});
+        // 总量封顶：超过 5000 条时删最老的 1000 条（低频执行，避免频繁 count）
+        if (Math.random() < 0.02) {
+          const count = await VisitorLog.countDocuments().catch(() => 0);
+          if (count > 5000) {
+            const old = await VisitorLog.find({}, { _id: 1 }).sort({ createdAt: 1 }).limit(count - 4000).lean().catch(() => []);
+            if (old.length) await VisitorLog.deleteMany({ _id: { $in: old.map(x => x._id) } }).catch(() => {});
+          }
+        }
+      })();
+    } catch {}
+  });
+  next();
+});
+
 const User = mongoose.models.User || mongoose.model('User', userSchema);
 const Subscription = mongoose.models.Subscription || mongoose.model('Subscription', subscriptionSchema);
 const SignLog = mongoose.models.SignLog || mongoose.model('SignLog', signLogSchema);
@@ -3128,6 +3292,126 @@ app.get('/api/admin/stats', adminMiddleware, async (req, res) => {
     res.status(500).json({ success: false, message: error.message });
   }
 });
+
+// ============ 服务器资源监控（超级管理终端 · 第一步）============
+// 采集脚本在容器内 /opt/collect-server-metrics.mjs，腾讯云密钥通过环境变量注入，
+// 结果写到 /app/metrics.json。本接口只读该文件，密钥永远不进 API 响应。
+const METRICS_FILE = process.env.AG_METRICS_FILE || '/app/metrics.json';
+const METRICS_SCRIPT = process.env.AG_METRICS_SCRIPT || '/opt/collect-server-metrics.mjs';
+let metricsCollecting = false;
+
+function collectServerMetrics() {
+  if (metricsCollecting) return Promise.resolve(false);
+  if (!fs.existsSync(METRICS_SCRIPT)) return Promise.resolve(false);
+  metricsCollecting = true;
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [METRICS_SCRIPT], {
+      env: { ...process.env },
+      stdio: 'ignore',
+      detached: false
+    });
+    let done = false;
+    const finish = (ok) => { if (!done) { done = true; metricsCollecting = false; resolve(ok); } };
+    child.on('error', () => finish(false));
+    child.on('close', (code) => finish(code === 0));
+    setTimeout(() => { if (!done) { try { child.kill(); } catch {} finish(false); } }, 60000);
+  });
+}
+
+function readMetrics() {
+  try {
+    if (!fs.existsSync(METRICS_FILE)) return null;
+    return JSON.parse(fs.readFileSync(METRICS_FILE, 'utf8'));
+  } catch { return null; }
+}
+
+// 管理员：读取服务器资源（只读，不触发采集；定时采集保证数据新鲜）
+app.get('/api/admin/server-metrics', adminMiddleware, async (req, res) => {
+  const data = readMetrics();
+  if (!data) {
+    return res.status(503).json({ success: false, message: '资源数据尚未采集，请稍候或手动刷新' });
+  }
+  res.json({ success: true, metrics: data, ageSeconds: Math.round((Date.now() - new Date(data.collectedAt).getTime()) / 1000) });
+});
+
+// 管理员：手动触发一次采集（限流：上次采集完成前不重复跑）
+app.post('/api/admin/server-metrics/refresh', adminMiddleware, async (req, res) => {
+  if (metricsCollecting) {
+    return res.status(429).json({ success: false, message: '正在采集中，请稍候' });
+  }
+  const ok = await collectServerMetrics();
+  const data = readMetrics();
+  if (!ok || !data) {
+    return res.status(500).json({ success: false, message: '采集失败，请查看服务器日志' });
+  }
+  res.json({ success: true, message: '已刷新', metrics: data });
+});
+
+// ============ 访客面板 API ============
+// 列表：最近访问记录（默认 50 条）
+app.get('/api/admin/visitors', adminMiddleware, async (req, res) => {
+  try {
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit || '20', 10) || 20));
+    const page = Math.max(1, parseInt(req.query.page || '1', 10) || 1);
+    const [rows, total] = await Promise.all([
+      VisitorLog.find({}, { userAgent: 0, __v: 0 })
+        .sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
+      VisitorLog.countDocuments()
+    ]);
+    // 历史记录缺地点的，读取时补查一次（有缓存，成本极低），补齐后异步写回
+    const missingIps = [...new Set(rows.filter(r => !r.location && r.ip && !isPrivateIp(r.ip)).map(r => r.ip))];
+    if (missingIps.length) {
+      const fixed = new Map();
+      await Promise.all(missingIps.slice(0, 10).map(async ip => {
+        const loc = await lookupIpLocation(ip);
+        if (loc) fixed.set(ip, loc);
+      }));
+      for (const r of rows) if (!r.location && fixed.has(r.ip)) {
+        r.location = fixed.get(r.ip);
+        VisitorLog.updateOne({ _id: r._id }, { $set: { location: r.location } }).catch(() => {});
+      }
+    }
+    res.json({ success: true, visitors: rows, total, page, totalPages: Math.ceil(total / limit) });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// 统计：今日概览 + 设备/浏览器分布 + 独立 IP
+app.get('/api/admin/visitors/stats', adminMiddleware, async (req, res) => {
+  try {
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const [todayCount, totalCount, todayIps, deviceAgg, browserAgg, locationAgg, recent] = await Promise.all([
+      VisitorLog.countDocuments({ createdAt: { $gte: today } }),
+      VisitorLog.countDocuments({}),
+      VisitorLog.distinct('ip', { createdAt: { $gte: today } }),
+      VisitorLog.aggregate([{ $group: { _id: '$device', count: { $sum: 1 } } }, { $sort: { count: -1 } }]),
+      VisitorLog.aggregate([{ $group: { _id: '$browser', count: { $sum: 1 } } }, { $sort: { count: -1 } }]),
+      VisitorLog.aggregate([{ $group: { _id: '$location', count: { $sum: 1 } } }, { $sort: { count: -1 } }, { $limit: 10 }]),
+      VisitorLog.find({}, { ip: 1, studentId: 1, createdAt: 1 }).sort({ createdAt: -1 }).limit(1).lean()
+    ]);
+    res.json({
+      success: true,
+      stats: {
+        todayRequests: todayCount,
+        totalRequests: totalCount,
+        todayUniqueIps: todayIps.length,
+        devices: deviceAgg.map(d => ({ name: d._id || '未知', count: d.count })),
+        browsers: browserAgg.map(b => ({ name: b._id || '未知', count: b.count })),
+        locations: locationAgg.filter(l => l._id).map(l => ({ name: l._id, count: l.count })),
+        lastVisitAt: recent[0]?.createdAt || null
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// 每 5 分钟自动采集一次（启动时先跑一次）
+if (fs.existsSync(METRICS_SCRIPT)) {
+  setTimeout(() => { collectServerMetrics().then(ok => console.log(ok ? '📊 服务器资源采集完成' : '📊 服务器资源采集跳过/失败')); }, 3000);
+  cron.schedule('*/5 * * * *', () => { collectServerMetrics(); }, { timezone: 'Asia/Shanghai' });
+}
 
 // 自动签到今日报告：谁签了、谁没签（管理员）
 app.get('/api/admin/autosign-report', adminMiddleware, async (req, res) => {
