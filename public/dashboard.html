@@ -328,10 +328,54 @@ body.dark .hero{ background: #111; border-color: #333; }
 .stat-num{ font-family: var(--mono); font-size: 28px; font-weight: 600; letter-spacing: -0.04em; line-height: 1; color: var(--text-primary); font-variant-numeric: tabular-nums; }
 .stat-label{ font-size: 12px; font-weight: 500; color: var(--text-secondary); }
 
+/* ============================================================
+   首页信息架构 · 主列 / 次列 / 更多（无 JS，纯结构 + CSS）
+   ============================================================ */
+.home-grid{ display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.home-col > .card{ margin-bottom: var(--s-4); }
+@media (min-width: 900px){
+  .home-grid{ grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 0 var(--s-4); }
+}
+.card--slim{ padding: 16px 18px; }
+
+/* hero 内的今日节奏 */
+.hero-timeline{ display: flex; align-items: center; gap: 8px; margin-top: 14px; flex-wrap: wrap; font-size: 11.5px; color: rgba(255,255,255,.62); letter-spacing: .01em; }
+.hero-timeline__item{ display: flex; align-items: center; gap: 6px; }
+.hero-timeline__dot{ width: 5px; height: 5px; border-radius: 50%; background: rgba(255,255,255,.42); }
+.hero-timeline__sep{ width: 12px; height: 1px; background: rgba(255,255,255,.16); }
+
+/* 统计：四张卡 → 一张卡里四列 */
+.stat-row{ display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-3); }
+.stat-row .stat{ background: none; border: 0; box-shadow: none; padding: 0; gap: 6px; }
+.stat-row .stat-num{ font-size: 20px; }
+.stat-row .stat--main .stat-num{ font-size: 26px; color: var(--blue); }
+.stat-row .stat-label{ font-size: 11px; color: var(--text-tertiary); }
+@media (max-width: 520px){
+  .stat-row{ grid-template-columns: repeat(2, minmax(0,1fr)); row-gap: var(--s-4); }
+}
+
+/* 更多服务：原生 details 折叠，不写一行 JS */
+.more-services{ margin: var(--s-2) 0 var(--s-5); }
+.more-services > summary{
+  list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 14px 18px; border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: var(--surface); box-shadow: var(--shadow-sm);
+  transition: background .18s ease, border-color .18s ease;
+}
+.more-services > summary::-webkit-details-marker{ display: none; }
+.more-services > summary:hover{ background: var(--surface-hover); border-color: var(--border-dark); }
+.more-services > summary:focus-visible{ outline: 2px solid var(--blue); outline-offset: 2px; }
+.more-services__title{ font-size: 14px; font-weight: 600; color: var(--text-primary); }
+.more-services__hint{ font-size: 12px; color: var(--text-tertiary); }
+.more-services__chev{ margin-left: auto; font-size: 14px; color: var(--text-tertiary); transition: transform .2s ease; }
+.more-services[open] .more-services__chev{ transform: rotate(90deg); }
+.more-services__body{ padding-top: var(--s-4); }
+.more-services__body > *:last-child{ margin-bottom: 0; }
+
 /* 交互手感：桌面端卡片轻微抬升，触屏不动 */
 @media (hover: hover) and (pointer: fine){
-  .card, .stat{ transition: box-shadow .22s ease, border-color .22s ease, transform .22s ease; }
-  .card:hover, .stat:hover{ transform: translateY(-1px); box-shadow: 0 10px 26px -18px rgba(15,23,42,.28); border-color: var(--border-dark); }
+  .card{ transition: box-shadow .22s ease, border-color .22s ease, transform .22s ease; }
+  .card:hover{ transform: translateY(-1px); box-shadow: 0 10px 26px -18px rgba(15,23,42,.28); border-color: var(--border-dark); }
 }
 
 /* 切页入场：轻微上浮，尊重 reduced-motion */
@@ -789,9 +833,9 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
   
   .tab-item.tab-sponsor{ z-index:2; }
   .tab-sponsor-icon{
-    width:44px; height:44px; border-radius:50%; display:flex; align-items:center; justify-content:center;
-    background: linear-gradient(135deg, #f43f5e, #fb923c); color: #fff; font-size:20px; margin-top:-18px;
-    border:4px solid var(--bg); box-shadow:0 4px 12px rgba(244,63,94,0.4); transition: transform .15s;
+    width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    background: linear-gradient(135deg, #fb7185, #e5536b); color: #fff; font-size:18px; margin-top:-15px;
+    border:3px solid var(--bg); box-shadow:0 3px 9px rgba(229,83,107,0.26); transition: transform .15s;
   }
   .tab-sponsor-icon .ico { fill: currentColor; stroke: none; }
   .tab-item.tab-sponsor.active .tab-sponsor-icon{ transform: translateY(-2px); }
@@ -953,6 +997,13 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
             <p class="hero-kicker">AG Attendance · Today</p>
             <h2>你好，<span id="welcomeName">同学</span></h2>
             <p class="hero-status" id="welcomeStatus">正在读取今日签到状态…</p>
+            <div class="hero-timeline">
+              <span class="hero-timeline__item"><span class="hero-timeline__dot"></span>21:20 开窗</span>
+              <span class="hero-timeline__sep"></span>
+              <span class="hero-timeline__item"><span class="hero-timeline__dot"></span>21:35 自动签到</span>
+              <span class="hero-timeline__sep"></span>
+              <span class="hero-timeline__item"><span class="hero-timeline__dot"></span>22:50 关窗</span>
+            </div>
           </div>
           <div class="hero-actions">
             <button class="btn btn-primary" onclick="quickSign()" id="quickSignBtn">
@@ -965,98 +1016,118 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
           <svg class="hero-mark" aria-hidden="true"><use href="#i-ag"/></svg>
         </div>
 
-        <div class="card" style="padding:18px 20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-          <div style="display:flex; align-items:center; gap:12px; min-width:0;">
-            <svg class="ico" style="color:var(--amber); font-size:18px; flex:none;"><use href="#i-star"/></svg>
-            <div style="min-width:0;">
-              <p style="font-size:14px; font-weight:600; margin:0;" id="sponsorCardTitle">开通会员，更省心</p>
-              <p style="font-size:12px; color:var(--text-secondary); margin:2px 0 0;" id="sponsorCardDesc">会员每天 21:35 自动签到，可自定义签到时间，有效期至毕业。</p>
+        <div class="home-grid">
+          <!-- 主列：今天要做的事 -->
+          <div class="home-col">
+            <div class="card card--slim">
+              <h2 class="card-heading" style="margin-bottom:10px"><svg class="ico" style="color:var(--amber);"><use href="#i-bolt"/></svg> 签到状态</h2>
+              <p id="signResult" style="font-size:14px;color:var(--text-secondary);margin:0;">点击上方「立即签到」开始</p>
+              <p style="font-size:12px;color:var(--text-tertiary);margin-top:10px;margin-bottom:0;">免费，不需要会员。结果会记录在「记录」页面。</p>
+            </div>
+
+            <div class="card card--slim" id="checkinCard">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;">
+                <div style="min-width:0;">
+                  <h2 class="card-heading" style="margin-bottom:4px"><svg class="ico" style="color:var(--green);"><use href="#i-calendar"/></svg> 每日打卡</h2>
+                  <p style="font-size:13px;color:var(--text-secondary);margin:0;">每天打卡 +1 次手动签到机会，连续 7 天额外 +2 次（最多累积 99 次）。会员无需次数，可直接签到。</p>
+                </div>
+                <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;">
+                  <div style="text-align:center;"><div style="font-size:20px;font-weight:700" id="creditsCount">0</div><div style="font-size:11px;color:var(--text-secondary)">可用次数</div></div>
+                  <div style="text-align:center;"><div style="font-size:20px;font-weight:700" id="streakCount">0</div><div style="font-size:11px;color:var(--text-secondary)">连续打卡(天)</div></div>
+                  <button class="btn btn-primary" id="checkinBtn" onclick="doCheckin()">立即打卡</button>
+                </div>
+              </div>
             </div>
           </div>
-          <div style="display:flex; gap:8px; flex:none;">
-            <button class="btn btn-secondary btn-sm" onclick="goPage('buy')" id="sponsorCardBtn">去开通</button>
-          </div>
-        </div>
 
-        <div class="card" id="checkinCard" style="padding:18px 20px;">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;">
-            <div style="min-width:0;">
-              <h2 class="card-heading" style="margin-bottom:4px"><svg class="ico" style="color:var(--green);"><use href="#i-calendar"/></svg> 每日打卡</h2>
-              <p style="font-size:13px;color:var(--text-secondary);margin:0;">每天打卡 +1 次手动签到机会，连续 7 天额外 +2 次（最多累积 99 次）。会员无需次数，可直接签到。</p>
+          <!-- 次列：账号、数据、自动化 -->
+          <div class="home-col">
+            <div class="card card--slim" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+              <div style="display:flex; align-items:center; gap:12px; min-width:0;">
+                <svg class="ico" style="color:var(--amber); font-size:18px; flex:none;"><use href="#i-star"/></svg>
+                <div style="min-width:0;">
+                  <p style="font-size:14px; font-weight:600; margin:0;" id="sponsorCardTitle">开通会员，更省心</p>
+                  <p style="font-size:12px; color:var(--text-secondary); margin:2px 0 0;" id="sponsorCardDesc">会员每天 21:35 自动签到，可自定义签到时间，有效期至毕业。</p>
+                </div>
+              </div>
+              <div style="display:flex; gap:8px; flex:none;">
+                <button class="btn btn-secondary btn-sm" onclick="goPage('buy')" id="sponsorCardBtn">去开通</button>
+              </div>
             </div>
-            <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;">
-              <div style="text-align:center;"><div style="font-size:20px;font-weight:700" id="creditsCount">0</div><div style="font-size:11px;color:var(--text-secondary)">可用次数</div></div>
-              <div style="text-align:center;"><div style="font-size:20px;font-weight:700" id="streakCount">0</div><div style="font-size:11px;color:var(--text-secondary)">连续打卡(天)</div></div>
-              <button class="btn btn-primary" id="checkinBtn" onclick="doCheckin()">立即打卡</button>
+
+            <div class="card card--slim">
+              <div class="card-heading" style="margin-bottom:14px; font-size:13px; color:var(--text-secondary);"><svg class="ico" style="color:var(--blue);"><use href="#i-history"/></svg> 签到统计</div>
+              <div class="stat-row">
+                <div class="stat stat--main"><div class="stat-num" id="statTotalSigns">0</div><div class="stat-label">累计签到</div></div>
+                <div class="stat"><div class="stat-num" id="statSuccessSigns">0</div><div class="stat-label">成功次数</div></div>
+                <div class="stat"><div class="stat-num" id="statTodaySigns">0</div><div class="stat-label">今日签到</div></div>
+                <div class="stat"><div class="stat-num" id="statActiveSubs">0</div><div class="stat-label">自动签到</div></div>
+              </div>
+            </div>
+
+            <div class="card card--slim">
+              <h2 class="card-heading"><svg class="ico" style="color:var(--blue);"><use href="#i-calendar"/></svg> 自动签到状态</h2>
+              <div id="activeSignBox"><p class="loading">加载中…</p></div>
             </div>
           </div>
         </div>
 
-        <div class="card" id="kaoyanCard" style="padding:18px 20px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
-            <div style="min-width:0;">
-              <h2 class="card-heading" style="margin-bottom:4px"><svg class="ico" style="color:var(--purple);"><use href="#i-star"/></svg> 考研意向预约</h2>
-              <p style="font-size:13px;color:var(--text-secondary);margin:0;">正在筹备考研项目。有意向的同学点一下预约，我们上线时会第一时间通知你。</p>
+        <details class="more-services">
+          <summary>
+            <span class="more-services__title">更多服务</span>
+            <span class="more-services__hint">考研预约 · 意见反馈 · 邀请同学 · QQ 频道</span>
+            <svg class="ico more-services__chev"><use href="#i-chevron-right"/></svg>
+          </summary>
+          <div class="more-services__body">
+            <div class="card card--slim" id="kaoyanCard">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
+                <div style="min-width:0;">
+                  <h2 class="card-heading" style="margin-bottom:4px"><svg class="ico" style="color:var(--purple);"><use href="#i-star"/></svg> 考研意向预约</h2>
+                  <p style="font-size:13px;color:var(--text-secondary);margin:0;">正在筹备考研项目。有意向的同学点一下预约，我们上线时会第一时间通知你。</p>
+                </div>
+                <button class="btn btn-primary" id="kaoyanBtn" onclick="reserveKaoyan()">我要考研</button>
+              </div>
             </div>
-            <button class="btn btn-primary" id="kaoyanBtn" onclick="reserveKaoyan()">我要考研</button>
-          </div>
-        </div>
 
-        <div class="card" style="padding:18px 20px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
-            <div style="min-width:0;">
-              <h2 class="card-heading" style="margin-bottom:4px"><svg class="ico" style="color:var(--blue);"><use href="#i-message"/></svg> 意见反馈</h2>
-              <p style="font-size:13px;color:var(--text-secondary);margin:0;">功能建议、BUG 反馈、投诉都可以在这里提，管理员会尽快处理并回复。</p>
+            <div class="card card--slim">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
+                <div style="min-width:0;">
+                  <h2 class="card-heading" style="margin-bottom:4px"><svg class="ico" style="color:var(--blue);"><use href="#i-message"/></svg> 意见反馈</h2>
+                  <p style="font-size:13px;color:var(--text-secondary);margin:0;">功能建议、BUG 反馈、投诉都可以在这里提，管理员会尽快处理并回复。</p>
+                </div>
+                <button class="btn btn-secondary btn-sm" onclick="goPage('feedback')" style="flex:none;">写留言</button>
+              </div>
             </div>
-            <button class="btn btn-secondary btn-sm" onclick="goPage('feedback')" style="flex:none;">写留言</button>
-          </div>
-        </div>
 
-        <div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:16px">
-            <div>
-              <h2 class="card-heading" style="margin-bottom:4px"><svg class="ico" style="color:var(--amber);"><use href="#i-share"/></svg> 邀请同学</h2>
-              <p style="font-size:13px;color:var(--text-secondary);margin:0">分享专属链接，邀请成功后双方都有奖励。</p>
+            <div class="card">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:16px">
+                <div>
+                  <h2 class="card-heading" style="margin-bottom:4px"><svg class="ico" style="color:var(--amber);"><use href="#i-share"/></svg> 邀请同学</h2>
+                  <p style="font-size:13px;color:var(--text-secondary);margin:0">分享专属链接，邀请成功后双方都有奖励。</p>
+                </div>
+                <button class="btn btn-secondary btn-sm" onclick="shareInvite()"><svg class="ico"><use href="#i-share"/></svg> 分享</button>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <input id="shareLink" readonly style="flex:1;min-width:170px;padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text-secondary);font-size:13px;box-shadow:none;">
+                <button class="btn btn-ghost" onclick="copyShareLink()"><svg class="ico"><use href="#i-copy"/></svg> 复制</button>
+              </div>
+              <p style="margin-top:12px;font-size:12px;color:var(--text-tertiary);font-family:var(--mono);">
+                邀请码 <b id="shareCode" style="color:var(--text-primary);">----</b>
+              </p>
             </div>
-            <button class="btn btn-secondary btn-sm" onclick="shareInvite()"><svg class="ico"><use href="#i-share"/></svg> 分享</button>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <input id="shareLink" readonly style="flex:1;min-width:170px;padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text-secondary);font-size:13px;box-shadow:none;">
-            <button class="btn btn-ghost" onclick="copyShareLink()"><svg class="ico"><use href="#i-copy"/></svg> 复制</button>
-          </div>
-          <p style="margin-top:12px;font-size:12px;color:var(--text-tertiary);font-family:var(--mono);">
-            邀请码 <b id="shareCode" style="color:var(--text-primary);">----</b>
-          </p>
-        </div>
 
-        <a class="card" href="https://pd.qq.com/s/9fkh0w8xw" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:16px;padding:16px;text-decoration:none;transition:all .15s;">
-          <div class="qq-tile">
-            <svg class="ico" style="stroke-width:2;"><use href="#i-qq"/></svg>
+            <a class="card" href="https://pd.qq.com/s/9fkh0w8xw" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:16px;padding:16px;text-decoration:none;transition:all .15s;">
+              <div class="qq-tile">
+                <svg class="ico" style="stroke-width:2;"><use href="#i-qq"/></svg>
+              </div>
+              <div style="flex:1;min-width:0">
+                <div style="font-size:14px;font-weight:500;color:var(--text-primary);">加入 QQ 频道</div>
+                <div style="font-size:12px;color:var(--text-tertiary);margin-top:2px">反馈 · 交流 · 签到提醒</div>
+              </div>
+              <svg class="ico" style="color:var(--text-tertiary);font-size:16px;"><use href="#i-chevron-right"/></svg>
+            </a>
           </div>
-          <div style="flex:1;min-width:0">
-            <div style="font-size:14px;font-weight:500;color:var(--text-primary);">加入 QQ 频道</div>
-            <div style="font-size:12px;color:var(--text-tertiary);margin-top:2px">反馈 · 交流 · 签到提醒</div>
-          </div>
-          <svg class="ico" style="color:var(--text-tertiary);font-size:16px;"><use href="#i-chevron-right"/></svg>
-        </a>
-
-        <div class="stats">
-          <div class="stat"><div class="stat-num" id="statTotalSigns">0</div><div class="stat-label">累计签到</div></div>
-          <div class="stat"><div class="stat-num" id="statSuccessSigns">0</div><div class="stat-label">成功次数</div></div>
-          <div class="stat"><div class="stat-num" id="statTodaySigns">0</div><div class="stat-label">今日签到</div></div>
-          <div class="stat"><div class="stat-num" id="statActiveSubs">0</div><div class="stat-label">自动签到</div></div>
-        </div>
-
-        <div class="card">
-          <h2 class="card-heading"><svg class="ico" style="color:var(--amber);"><use href="#i-bolt"/></svg> 签到状态</h2>
-          <p id="signResult" style="font-size:14px;color:var(--text-secondary);">点击上方「立即签到」开始</p>
-          <p style="font-size:12px;color:var(--text-tertiary);margin-top:12px;">免费，不需要会员。结果会记录在「记录」页面。</p>
-        </div>
-
-        <div class="card">
-          <h2 class="card-heading"><svg class="ico" style="color:var(--blue);"><use href="#i-calendar"/></svg> 自动签到状态</h2>
-          <div id="activeSignBox"><p class="loading">加载中…</p></div>
-        </div>
+        </details>
       </div>
 
       <!-- ================= 自动签到 ================= -->
