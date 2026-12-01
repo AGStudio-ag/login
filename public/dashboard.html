@@ -991,6 +991,9 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
 .nav-dot{flex:none;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:var(--red);color:#fff;font:800 10px/17px var(--font-sans);text-align:center;margin-left:auto}
 .more-item .nav-dot{position:absolute;top:10px;right:10px;margin:0}
 .more-item{position:relative}
+.tab-item[data-tab="more"]{position:relative}
+.tab-item .tab-dot{position:absolute;top:6px;right:calc(50% - 22px);width:8px;height:8px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px var(--bg)}
+.tab-dot.hidden{display:none!important}
 </style>
 </head>
 <body>
@@ -1260,8 +1263,8 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
             <div class="card card--slim">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
                 <div style="min-width:0;">
-                  <h2 class="card-heading" style="margin-bottom:4px"><svg class="ico" style="color:var(--blue);"><use href="#i-message"/></svg> 意见反馈</h2>
-                  <p style="font-size:13px;color:var(--text-secondary);margin:0;">功能建议、BUG 反馈、投诉都可以在这里提，管理员会尽快处理并回复。</p>
+                  <h2 class="card-heading" style="margin-bottom:4px"><svg class="ico" style="color:var(--blue);"><use href="#i-message"/></svg> 意见反馈 <span class="nav-dot hidden" id="feedbackDotHome" style="vertical-align:2px;"></span></h2>
+                  <p style="font-size:13px;color:var(--text-secondary);margin:0;">功能建议、BUG 反馈、投诉都可以在这里提，管理员会尽快处理并回复。<span id="feedbackHomeHint" style="color:var(--red);font-weight:700;display:none;"> · 有你的新回复</span></p>
                 </div>
                 <button class="btn btn-secondary btn-sm" onclick="goPage('feedback')" style="flex:none;">写留言</button>
               </div>
@@ -1705,6 +1708,7 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
   </button>
   <button class="tab-item" data-tab="more" onclick="goPage('more')">
     <svg class="ico"><use href="#i-grid"/></svg><span>更多</span>
+    <span class="tab-dot hidden" id="feedbackDotTab" aria-label="有新回复"></span>
   </button>
 </nav>
 
@@ -3477,12 +3481,16 @@ async function submitFeedback() {
     var count = 0;
     if (Array.isArray(list)) count = list.filter(window.fbIsUnread).length;
     function paint(n){
-      ['feedbackDot','feedbackDotMore'].forEach(function(id){
+      ['feedbackDot','feedbackDotMore','feedbackDotHome'].forEach(function(id){
         var el = document.getElementById(id);
         if (!el) return;
         el.textContent = n > 99 ? '99+' : String(n);
         el.classList.toggle('hidden', n === 0);
       });
+      var dot = document.getElementById('feedbackDotTab');
+      if (dot) dot.classList.toggle('hidden', n === 0);
+      var hint = document.getElementById('feedbackHomeHint');
+      if (hint) hint.style.display = n > 0 ? '' : 'none';
     }
     if (Array.isArray(list)) { paint(count); return count; }
     // 无列表参数：重新拉一次，供标记已读后即时刷新
