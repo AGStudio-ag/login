@@ -405,7 +405,7 @@ body.dark .hero{ background: #111; border-color: #333; }
 
 /* ===== 首页 Bento 网格改版 ===== */
 /* 安全约束：内容区不使用 position:fixed / pointer-events:none / 负 z-index */
-.page#page-dashboard{display:flex;flex-direction:column;gap:16px}
+.page#page-dashboard > * + *{margin-top:16px}
 .page#page-dashboard > .hero{padding:18px 20px;margin-bottom:0;gap:16px}
 .page#page-dashboard > .hero h1,.page#page-dashboard > .hero h2{font-size:20px}
 .page#page-dashboard > .hero .hero-timeline{margin-top:10px}
@@ -1960,18 +1960,14 @@ function closeGiftModal() {
 }
 
 /* ============================================================
-   数据就绪门控：依赖 currentUser 的按钮，数据没到之前一律禁用
-   状态：pending（加载中）→ ready（可点，由各 render 函数决定最终状态）
-        → failed（加载失败，按钮显示"重试"）
-   ============================================================ */
-/* ============================================================
    Utils
    ============================================================ */
 function showToast(msg, type) {
   const t = document.getElementById('toast');
   if (!t) return;
+  const keepCenter = t.classList.contains('toast-center'); // 修复：保留居中态，避免被下一次 toast 清掉
   t.textContent = msg;
-  t.className = 'toast ' + (type || '') + ' show';
+  t.className = 'toast ' + (type || '') + ' show' + (keepCenter ? ' toast-center' : '');
   clearTimeout(t._tid);
   t._tid = setTimeout(() => t.classList.remove('show'), 3000);
 }
@@ -2593,7 +2589,12 @@ async function loadStats() {
       ws.style.color = (data.stats.todaySuccess > 0) ? 'var(--green)' : '#a1a1aa';
     }
     renderOnboarding();
-  } catch (e) {}
+  } catch (e) {
+    // 修复：统计失败时轻量重试一次，避免欢迎语永久停在"正在读取…"
+    if (!window.__statsRetried) { window.__statsRetried = true; setTimeout(() => loadStats(), 2500); }
+    const ws = document.getElementById('welcomeStatus');
+    if (ws && ws.textContent.includes('正在读取')) ws.textContent = '签到状态暂未加载，可刷新页面重试';
+  }
 }
 
 let activeSubsLoaded = false; // 是否曾成功加载过（失败时保留上次内容，不闪"网络错误"）
@@ -2645,8 +2646,12 @@ async function quickSign() {
   const btnIcon = btn.querySelector('.ico');
 
   // ========== 前端签到时间检测 ==========
+  // 修复：用北京时间(Asia/Shanghai)而非浏览器本地时区，避免海外/错时区用户被误拦截
   const now = new Date();
-  const currentMins = now.getHours() * 60 + now.getMinutes();
+  const bjParts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(now);
+  const bjHour = Number((bjParts.find(p => p.type === 'hour') || {}).value || 0);
+  const bjMin = Number((bjParts.find(p => p.type === 'minute') || {}).value || 0);
+  const currentMins = bjHour * 60 + bjMin;
   // 学校晚寝签到窗口：21:30 开始，22:50 结束（前端按学校最新开窗时间显示）
   const startMins = 21 * 60 + 30; // 21:30 (1290分钟)
   const endMins = 22 * 60 + 50;   // 22:50 (1370分钟)
@@ -2892,7 +2897,11 @@ async function loadAutoSignSetting() {
     renderAutoSignStatus(autoSignState);
     renderEmailWarning();
     renderOnboarding();
-  } catch (e) {}
+  } catch (e) {
+    // 修复：读取失败给用户明确提示，避免空白页 + 误用旧配置保存
+    const status = document.getElementById('autoSignStatus');
+    if (status) status.innerHTML = '<span style="color:var(--amber);">状态加载失败，请刷新重试</span>';
+  }
 }
 
 async function saveAutoSignSetting() {
@@ -2954,7 +2963,8 @@ function renderNotifySettings(d) {
   if (!box) return;
   const s = d.settings || {};
   const ch = Array.isArray(s.channels) ? s.channels : [];
-  const avail = d.available || {};
+  // 修复：响应缺 available 时沿用旧值，避免被置空后保存按钮误判"请先绑定"
+  const avail = (d.available && typeof d.available === 'object') ? d.available : notifyAvailable;
   notifyAvailable = avail;
   const hasAnyChannel = !!(avail.wechat || avail.email);
   const level = s.level || 'failure_only';
@@ -3022,7 +3032,7 @@ async function startWxBind() {
   try {
     const d = await api('/user/wxpusher/qrcode');
     if (!d.success) { tip.textContent = d.message || '二维码生成失败'; return; }
-    imgBox.innerHTML = '<img src="' + d.url + '" alt="微信绑定二维码" style="width:220px;height:220px;border-radius:10px;" />';
+    imgBox.innerHTML = '<img src="' + escapeAttr(d.url) + '" alt="微信绑定二维码" style="width:220px;height:220px;border-radius:10px;" />';
     tip.textContent = '请使用微信扫一扫，关注后安装 WxPusher APP 才能收到通知（iPhone 如提示选择应用，请选「AGbot」；二维码 10 分钟内有效）';    if (wxPollTimer) clearInterval(wxPollTimer);
     wxPollTimer = setInterval(pollWxBind, 2000);
   } catch (e) {
@@ -3794,7 +3804,7 @@ function renderCouponBanner() {
     return;
   }
   el.className = 'coupon-banner show';
-  el.innerHTML = `🎟️ 优惠码 <b>${escapeHTML(appliedCoupon.code)}</b> 已生效 · 全部套餐立减 ¥${Number(appliedCoupon.discount).toFixed(2)}<span class="clear" onclick="clearCoupon()">取消使用</span>`;
+  el.innerHTML = `🎟️ 优惠码 <b>${escapeHTML(appliedCoupon.code)}</b> 已生效 · 全部套餐立减 ¥${(Number(appliedCoupon.discount) || 0).toFixed(2)}<span class="clear" onclick="clearCoupon()">取消使用</span>`;
 }
 
 async function loadPackages() {
@@ -3825,7 +3835,11 @@ async function loadPackages() {
     });
     if (discount > 0) animateCouponPrices(list);
     renderCouponBanner();
-  } catch (e) { list.innerHTML = '<p class="empty">网络错误</p>'; }
+  } catch (e) {
+    // 修复：保留已有内容并提供重试，不显示永久"网络错误"
+    if (list.textContent.trim() && !list.textContent.includes('加载中')) return;
+    list.innerHTML = '<p class="empty">套餐加载失败，<a href="javascript:;" onclick="loadPackages()" style="color:var(--blue);">点击重试</a></p>';
+  }
 }
 
 async function applyCoupon() {
@@ -3843,7 +3857,7 @@ async function applyCoupon() {
       return;
     }
     appliedCoupon = { code: data.code, discount: Number(data.discount) || 0 };
-    showToast('优惠码已生效，立减 ¥' + Number(data.discount).toFixed(2), 'success');
+    showToast('优惠码已生效，立减 ¥' + (Number(data.discount) || 0).toFixed(2), 'success');
     await loadPackages();
   } catch (e) { showToast((e && e.message) || '网络错误', 'error'); }
 }
@@ -3876,7 +3890,10 @@ async function selectPackage(packageId, method) {
       couponNote.style.display = discount > 0 ? 'block' : 'none';
     }
     document.getElementById('paymentOrderNo').textContent = data.order.payCode || data.order.mark || data.order.orderNo;
-    document.getElementById('qrCodeImage').src = method === 'alipay' ? data.qrCodes.alipay : data.qrCodes.wechat;
+    // 修复：下单成功但响应缺 qrCodes 时抛 TypeError → 被误报"网络错误"且订单已创建
+    const qr = (data.qrCodes || {})[method === 'alipay' ? 'alipay' : 'wechat'];
+    if (!qr) { showToast('订单已创建，但二维码暂不可用，请稍后在支付记录中查看', 'warning'); return; }
+    document.getElementById('qrCodeImage').src = qr;
     document.getElementById('paymentResult').classList.add('hidden');
     document.getElementById('claimSection').classList.add('hidden');
     document.getElementById('paymentRef').value = '';
@@ -3988,7 +4005,7 @@ async function loadPaymentHistory(manual) {
       return '<div class="pay-hist-row">'
         + '<div class="pay-hist-main">'
         + '<div class="pay-hist-title">' + escapeHTML(o.packageName || '赞助订单') + ' · ' + escapeHTML(kind) + '</div>'
-        + '<div class="pay-hist-sub">' + escapeHTML(when) + ' · 短码 ' + escapeHTML(o.payCode || o.orderNo.slice(-4)) + (o.couponDiscount ? ' · 优惠 ¥' + Number(o.couponDiscount).toFixed(2) : '') + '</div>'
+        + '<div class="pay-hist-sub">' + escapeHTML(when) + ' · 短码 ' + escapeHTML(o.payCode || String(o.orderNo || '').slice(-4)) + (o.couponDiscount ? ' · 优惠 ¥' + Number(o.couponDiscount).toFixed(2) : '') + '</div>'
         + '</div>'
         + '<div class="pay-hist-right"><div class="pay-hist-amt">¥' + Number(o.amount || 0).toFixed(2) + '</div>'
         + '<span class="pay-hist-badge ' + st[1] + '">' + st[0] + review + '</span></div>'
@@ -4038,8 +4055,11 @@ function loadShareCard() {
   const pending = localStorage.getItem('pendingInviteCode');
   if (pending && currentUser && !currentUser.invitedBy) {
     api('/invite/apply', { method: 'POST', body: { inviteCode: pending } })
-      .then(function (data) { localStorage.removeItem('pendingInviteCode'); if (data && data.success) showToast('邀请码已自动绑定', 'success'); })
-      .catch(function () { localStorage.removeItem('pendingInviteCode'); });
+      .then(function (data) {
+        if (data && data.success) { localStorage.removeItem('pendingInviteCode'); showToast('邀请码已自动绑定', 'success'); }
+        // 修复：失败时保留 pendingInviteCode，下次进入页面可重试，不永久丢失邀请关系
+      })
+      .catch(function () { /* 保留 pendingInviteCode 以便下次重试 */ });
   }
 }
 
