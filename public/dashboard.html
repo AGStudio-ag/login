@@ -222,6 +222,16 @@ a{color:inherit;text-decoration:none}
 }
 .btn:active{transform: translateY(1px); box-shadow: none;}
 .btn:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none;}
+.hero-actions .btn.is-loading:disabled{opacity:.95;cursor:wait;filter:none;}
+/* 数据未就绪的按钮：明确的灰色加载态 */
+.btn.is-pending{opacity:.6;cursor:wait;filter:grayscale(.35);}
+.btn.is-failed{opacity:1;cursor:pointer;border-style:dashed;}
+/* 数据加载失败的整页重试条 */
+.data-retry{display:none;align-items:center;gap:10px;padding:10px 14px;margin-bottom:14px;border-radius:var(--radius-sm);background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--amber);font-size:12.5px;color:var(--text-secondary);}
+.data-retry.show{display:flex;}
+.data-retry b{color:var(--text-primary);font-weight:600;}
+.data-retry button{margin-left:auto;flex:0 0 auto;padding:5px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);color:var(--text-primary);font-size:12px;cursor:pointer;}
+.data-retry button:hover{border-color:var(--blue);color:var(--blue);}
 .btn-primary{background:var(--primary); color:var(--primary-text);}
 .btn-primary:hover{background:var(--primary-hover);}
 .btn-secondary{background:var(--surface); color:var(--text-primary); border-color:var(--border);}
@@ -478,9 +488,11 @@ body.dark .channel-row__tile{ background: rgba(37,99,235,.12); border-color: rgb
 /* ============================================================
    Tour · 新手漫游引导
    ============================================================ */
-.tour-root{ position:fixed; inset:0; z-index:10020; display:none; }
+.tour-root{ position:fixed; inset:0; z-index:10020; display:none; pointer-events:none; }
 .tour-root.is-open{ display:block; }
-.tour-mask{ position:absolute; inset:0; background:transparent; }
+/* 引导层容器不拦截点击，只有引导气泡本身可交互；避免用户没关引导时点不了下面的按钮 */
+.tour-pop, .tour-root button{ pointer-events:auto; }
+.tour-mask{ position:absolute; inset:0; background:transparent; pointer-events:none; }
 .tour-root.is-centered .tour-mask{ background:rgba(9,9,11,.55); }
 body.dark .tour-root.is-centered .tour-mask{ background:rgba(0,0,0,.72); }
 .tour-spot{
@@ -524,7 +536,11 @@ body.dark .tour-pop{ box-shadow:0 16px 48px -12px rgba(0,0,0,.85); }
    AG 助手（替代原「反馈」悬浮按钮）
    纯前端引导：固定文案 + 一键直达留言页，不请求任何模型接口
    ============================================================ */
-.ag-assist{ position:fixed; right:18px; bottom:26px; z-index:71; display:flex; flex-direction:column; align-items:flex-end; gap:14px; transition:opacity .2s ease, transform .2s ease; }
+.ag-assist{ position:fixed; right:18px; bottom:26px; z-index:71; display:flex; flex-direction:column; align-items:flex-end; gap:14px; transition:opacity .2s ease, transform .2s ease;
+  /* 关键：容器本身不拦截点击，否则它的空白区域会盖住下面的按钮（如"查看记录"）。
+     只有实际的按钮和面板才接收点击。 */
+  pointer-events:none; }
+.ag-assist__fab, .ag-assist__panel{ pointer-events:auto; }
 /* 已经停在留言页时收起助手，别挡住表单 */
 body.on-feedback-page .ag-assist{ opacity:0; pointer-events:none; transform:translateY(8px); }
 
@@ -668,6 +684,12 @@ body.dark .qq-tile, body.dark .qq-ico{ color:#7dd3fc; }
 .alert strong{ display: block; font-weight: 600; color: var(--text-primary); margin-bottom: 4px; }
 .alert p{ color: var(--text-secondary); line-height: 1.5; }
 .alert-warning{ border-left-color: var(--amber); }
+/* 网络慢提示条：可关闭，记住用户选择 */
+.net-tip{ display:flex; align-items:flex-start; gap:10px; padding:11px 14px; margin-bottom:14px; border-radius:var(--radius-sm); background:var(--surface); border:1px solid var(--border); border-left:3px solid var(--blue); font-size:12.5px; color:var(--text-secondary); line-height:1.6; }
+.net-tip .ico{ color:var(--blue); font-size:15px; flex:0 0 auto; margin-top:1px; }
+.net-tip b{ color:var(--text-primary); font-weight:600; }
+.net-tip__close{ margin-left:auto; flex:0 0 auto; border:0; background:transparent; color:var(--text-tertiary); cursor:pointer; font-size:17px; line-height:1; padding:0 2px; }
+.net-tip__close:hover{ color:var(--text-primary); }
 
 /* ============================================================
    Toggle
@@ -860,6 +882,8 @@ body.dark .sponsor-cta{ background:linear-gradient(135deg, rgba(244,63,94,.1), v
    ============================================================ */
 .toast{ position:fixed; left:50%; bottom:32px; transform:translateX(-50%) translateY(10px); background: var(--text-primary); color: var(--bg); padding:10px 20px; border-radius: var(--radius-sm); font-size:13px; font-weight:500; z-index:2000; opacity:0; pointer-events:none; transition: all .24s cubic-bezier(.22,1,.36,1); box-shadow: var(--shadow-md); }
 .toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+.toast.toast-center{ bottom:50%; transform:translate(-50%,calc(50% + 12px)); z-index:10000; }
+.toast.toast-center.show{ transform:translate(-50%,50%); }
 .toast.success{ background: var(--green); color: #fff; }
 .toast.error{ background: var(--red); color: #fff; }
 
@@ -962,6 +986,11 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
 .feedback-help__steps li, .feedback-help__notes li { margin: 0 0 4px; }
 .feedback-help__notes { list-style: none; padding-left: 14px; }
 .feedback-help__block--warn .feedback-help__warn { margin: 0; font-size: 12px; color: var(--text-tertiary); }
+.fb-bind-tip{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 4px;padding:11px 13px;border-radius:var(--radius-sm);background:var(--blue-subtle);border:1px solid rgba(37,99,235,.28);font-size:12.5px;color:var(--text-secondary);line-height:1.6}
+.fb-bind-tip b{color:var(--blue)}
+.nav-dot{flex:none;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:var(--red);color:#fff;font:800 10px/17px var(--font-sans);text-align:center;margin-left:auto}
+.more-item .nav-dot{position:absolute;top:10px;right:10px;margin:0}
+.more-item{position:relative}
 </style>
 </head>
 <body>
@@ -1037,7 +1066,7 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
       <div class="side-group-label">更多</div>
       <button class="side-item" data-nav="email"><svg class="ico"><use href="#i-mail"/></svg> 邮箱</button>
       <button class="side-item" data-nav="invite"><svg class="ico"><use href="#i-gift"/></svg> 邀请</button>
-      <button class="side-item" data-nav="feedback"><svg class="ico"><use href="#i-message"/></svg> 留言</button>
+      <button class="side-item" data-nav="feedback"><svg class="ico"><use href="#i-message"/></svg> 留言 <span class="nav-dot hidden" id="feedbackDot" aria-label="有新回复"></span></button>
       <button class="side-item" data-nav="logs"><svg class="ico"><use href="#i-history"/></svg> 记录</button>
       <a class="side-item" href="/market"><svg class="ico"><use href="#i-store"/></svg> 二手市场 <span style="font-size:10px;opacity:.6;font-weight:400;">（建设中）</span></a>
 
@@ -1075,6 +1104,26 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
     </header>
 
     <div class="content">
+      <!-- 网络慢友好提示（可关闭，记住选择） -->
+      <div id="netTip" class="net-tip hidden">
+        <svg class="ico"><use href="#i-info"/></svg>
+        <div>
+          <b>网络提示</b>　学校系统响应较慢时，签到结果可能需要几十秒。按钮显示“签到中”时请不要重复点击；结果会在下方更新。
+        </div>
+        <button class="net-tip__close" onclick="dismissNetTip()" aria-label="关闭提示">×</button>
+      </div>
+      <!-- 站内通知横幅（不遮挡按钮） -->
+      <div id="noticeBanner" class="data-retry" style="border-left-color:var(--blue);">
+        <svg class="ico" style="color:var(--blue);"><use href="#i-bullhorn"/></svg>
+        <div><b id="noticeBannerTitle">系统通知</b>　<span id="noticeBannerBody"></span></div>
+        <button onclick="closeNoticeBanner()">关闭</button>
+      </div>
+      <!-- 数据加载失败重试条 -->
+      <div id="dataRetryBar" class="data-retry">
+        <svg class="ico" style="color:var(--amber);"><use href="#i-info"/></svg>
+        <div><b>数据加载失败</b>　页面数据没取到，相关按钮暂时不可用。请检查网络后重试。</div>
+        <button onclick="retryPageData()">重新加载</button>
+      </div>
       <!-- 公告区（置顶） -->
       <div id="noticeCard" class="card hidden" style="margin-bottom:14px;border-left:4px solid var(--blue);">
         <h2 class="card-heading" id="noticeTitle"></h2>
@@ -1088,7 +1137,7 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
           <div>
             <p class="hero-kicker">AG Attendance · Today</p>
             <h2>你好，<span id="welcomeName">同学</span></h2>
-            <p class="hero-status" id="welcomeStatus">正在读取今日签到状态…</p>
+            <p class="hero-status" id="welcomeStatus" aria-live="polite">正在读取今日签到状态…</p>
             <div class="hero-timeline">
               <span class="hero-timeline__item"><span class="hero-timeline__dot"></span>21:30 开窗</span>
               <span class="hero-timeline__sep"></span>
@@ -1102,8 +1151,8 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
             </div>
           </div>
           <div class="hero-actions">
-            <button class="btn btn-primary" onclick="quickSign()" id="quickSignBtn">
-              <svg class="ico"><use href="#i-pen"/></svg> <span>立即签到</span>
+            <button class="btn btn-primary is-pending" onclick="quickSign()" id="quickSignBtn" disabled>
+              <svg class="ico"><use href="#i-pen"/></svg> <span>加载中…</span>
             </button>
             <button class="btn" onclick="goPage('logs')">
               <svg class="ico"><use href="#i-list"/></svg> 查看记录
@@ -1145,7 +1194,7 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
           <div class="home-col">
             <div class="card card--slim">
               <h2 class="card-heading" style="margin-bottom:10px"><svg class="ico" style="color:var(--amber);"><use href="#i-bolt"/></svg> 签到状态</h2>
-              <p id="signResult" style="font-size:14px;color:var(--text-secondary);margin:0;">点击上方「立即签到」开始</p>
+              <p id="signResult" aria-live="polite" style="font-size:14px;color:var(--text-secondary);margin:0;">点击上方「立即签到」开始</p>
               <p style="font-size:12px;color:var(--text-tertiary);margin-top:10px;margin-bottom:0;">免费，不需要会员。结果会记录在「记录」页面。</p>
             </div>
 
@@ -1158,7 +1207,7 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
                 <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;">
                   <div style="text-align:center;"><div style="font-size:20px;font-weight:700" id="creditsCount">0</div><div style="font-size:11px;color:var(--text-secondary)">可用次数</div></div>
                   <div style="text-align:center;"><div style="font-size:20px;font-weight:700" id="streakCount">0</div><div style="font-size:11px;color:var(--text-secondary)">连续打卡(天)</div></div>
-                  <button class="btn btn-primary" id="checkinBtn" onclick="doCheckin()">立即打卡</button>
+                  <button class="btn btn-primary is-pending" id="checkinBtn" onclick="doCheckin()" disabled>加载中…</button>
                 </div>
               </div>
             </div>
@@ -1204,7 +1253,7 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
                   <h2 class="card-heading" style="margin-bottom:4px"><svg class="ico" style="color:var(--purple);"><use href="#i-star"/></svg> 考研意向预约</h2>
                   <p style="font-size:13px;color:var(--text-secondary);margin:0;">正在筹备考研项目。有意向的同学点一下预约，我们上线时会第一时间通知你。</p>
                 </div>
-                <button class="btn btn-primary" id="kaoyanBtn" onclick="reserveKaoyan()">我要考研</button>
+                <button class="btn btn-primary is-pending" id="kaoyanBtn" onclick="reserveKaoyan()" disabled>加载中…</button>
               </div>
             </div>
 
@@ -1433,6 +1482,7 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
               <svg class="ico" style="color:var(--green);"><use href="#i-message"/></svg>
               <span>留言反馈</span>
               <small>问题与建议</small>
+              <span class="nav-dot hidden" id="feedbackDotMore" aria-label="有新回复"></span>
             </button>
             <button class="more-item" data-nav="logs">
               <svg class="ico" style="color:var(--purple);"><use href="#i-history"/></svg>
@@ -1535,6 +1585,10 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
           <div class="field"><label>标题</label><input type="text" id="feedbackTitle" placeholder="一句话概括"></div>
           <div class="field"><label>详细描述</label><textarea id="feedbackContent" rows="4" placeholder="遇到什么问题？"></textarea></div>
           <button class="btn btn-primary btn-block" onclick="submitFeedback()">提交</button>
+          <div class="fb-bind-tip" id="fbBindTip">
+            <span>💬 想<b>实时收到管理员回复</b>？绑定后回复会直接推到你的手机。</span>
+            <button class="btn btn-secondary btn-sm" onclick="startWxBind()" style="flex:none;">去绑定</button>
+          </div>
         </div>
 
         <div class="card">
@@ -1736,6 +1790,23 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
   </div>
 </div>
 
+<!-- 定向感谢弹窗：仅指定用户首次打开显示一次 -->
+<div class="modal-mask" id="giftModal">
+  <div class="modal" style="text-align:center;">
+    <button class="modal-close" onclick="closeGiftModal()">&times;</button>
+    <div style="font-size:40px;line-height:1;margin:4px 0 12px;">🎁</div>
+    <h2 style="margin-bottom:10px;">一份小小心意</h2>
+    <div class="modal-note" style="text-align:left;">
+      <p style="margin-bottom:10px;">同学你好，感谢你一直以来的支持，也谢谢你反馈了按钮点不动的问题——正是你的反馈帮我们把一个藏得很深的 bug 揪了出来。</p>
+      <p style="margin-bottom:10px;">我们已经<b style="color:var(--blue)">修复了这个按钮问题</b>，现在点任何按钮都不会再"没反应"啦。</p>
+      <p style="margin:0;">另外，为表感谢，<b style="color:var(--green)">我们已给你的账号赠送 1 个月月卡</b>，会员有效期已延长。祝使用愉快！</p>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary btn-block" onclick="closeGiftModal()">谢谢，我知道了</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <!-- ================= Tour · 新手漫游引导 ================= -->
@@ -1842,6 +1913,108 @@ let autoSignState = { enabled: false, customDays: [], signTime: '21:35' };
 let statsState = { todaySigns: 0, todaySuccess: 0, autoSignEnabled: false };
 let appliedCoupon = null;
 
+// 网络慢提示条：只在首次访问显示，关闭后记住，不再打扰
+function initNetTip() {
+  const tip = document.getElementById('netTip');
+  if (!tip) return;
+  if (localStorage.getItem('agNetTipDismissed') === '1') return;
+  tip.classList.remove('hidden');
+}
+function dismissNetTip() {
+  const tip = document.getElementById('netTip');
+  if (tip) tip.classList.add('hidden');
+  try { localStorage.setItem('agNetTipDismissed', '1'); } catch (_) {}
+}
+
+// 定向感谢弹窗：仅学号 259074346 首次打开显示一次
+function maybeShowGiftModal() {
+  const sid = String((currentUser && currentUser.studentId) || '');
+  if (sid !== '259074346') return;
+  try { if (localStorage.getItem('agGift259074346Shown') === '1') return; } catch (_) {}
+  const modal = document.getElementById('giftModal');
+  if (!modal) return;
+  setTimeout(() => {
+    modal.classList.add('show');
+    document.body.style.overflow = 'hidden';
+    try { localStorage.setItem('agGift259074346Shown', '1'); } catch (_) {}
+  }, 1200);
+}
+function closeGiftModal() {
+  const modal = document.getElementById('giftModal');
+  if (modal) modal.classList.remove('show');
+  document.body.style.overflow = '';
+}
+
+/* ============================================================
+   数据就绪门控：依赖 currentUser 的按钮，数据没到之前一律禁用
+   状态：pending（加载中）→ ready（可点，由各 render 函数决定最终状态）
+        → failed（加载失败，按钮显示"重试"）
+   ============================================================ */
+const GATED_BTN_IDS = ['quickSignBtn', 'checkinBtn', 'kaoyanBtn'];
+let dataGateState = 'pending'; // pending | ready | failed
+
+function setGatePending() {
+  dataGateState = 'pending';
+  const bar = document.getElementById('dataRetryBar');
+  if (bar) bar.classList.remove('show');
+  GATED_BTN_IDS.forEach(id => {
+    const b = document.getElementById(id);
+    if (!b) return;
+    b.dataset.gated = '1';
+    b.classList.add('is-pending');
+    b.classList.remove('is-failed');
+    b.disabled = true;
+    b.setAttribute('aria-busy', 'true');
+    b.innerHTML = '<svg class="ico spin" aria-hidden="true"><use href="#i-loader"/></svg> 正在加载…';
+  });
+}
+
+function setGateFailed() {
+  if (dataGateState === 'failed') return;
+  dataGateState = 'failed';
+  const bar = document.getElementById('dataRetryBar');
+  if (bar) bar.classList.add('show');
+  GATED_BTN_IDS.forEach(id => {
+    const b = document.getElementById(id);
+    if (!b) return;
+    b.classList.remove('is-pending');
+    b.classList.add('is-failed');
+    b.disabled = false;             // 允许点，但点了只触发重试
+    b.removeAttribute('aria-busy');
+    b.dataset.gatedRetry = '1';
+    b.textContent = '加载失败·重试';
+  });
+}
+
+function setGateReady() {
+  dataGateState = 'ready';
+  const bar = document.getElementById('dataRetryBar');
+  if (bar) bar.classList.remove('show');
+  GATED_BTN_IDS.forEach(id => {
+    const b = document.getElementById(id);
+    if (!b) return;
+    delete b.dataset.gated;
+    delete b.dataset.gatedRetry;
+    b.removeAttribute('aria-busy');
+    b.classList.remove('is-pending', 'is-failed');
+  });
+  // 各按钮按业务状态恢复（已打卡/已预约等仍保持禁用）
+  if (typeof renderCheckinCard === 'function') renderCheckinCard();
+  if (typeof renderKaoyan === 'function') renderKaoyan();
+  const qsb = document.getElementById('quickSignBtn');
+  if (qsb) { qsb.disabled = false; qsb.innerHTML = '<svg class="ico"><use href="#i-pen"/></svg> <span>立即签到</span>'; }
+}
+
+// 加载失败后点按钮 = 重新加载数据
+function retryPageData() {
+  setGatePending();
+  Promise.allSettled([loadUserInfo(), loadStats()]).then(results => {
+    const ok = results.some(r => r.status === 'fulfilled');
+    if (ok && (currentUser && currentUser.studentId)) setGateReady();
+    else setGateFailed();
+  });
+}
+
 /* ============================================================
    Utils
    ============================================================ */
@@ -1853,6 +2026,41 @@ function showToast(msg, type) {
   clearTimeout(t._tid);
   t._tid = setTimeout(() => t.classList.remove('show'), 3000);
 }
+
+function showCenteredToast(msg, type) {
+  showToast(msg, type);
+  const t = document.getElementById('toast');
+  if (t) t.classList.add('toast-center');
+}
+
+// Capture phase runs before inline onclick handlers. Every network or clipboard
+// action gives visible acknowledgement before its first fetch/promise wait.
+const NETWORK_CLICK_FEEDBACK = [
+  [/\b(?:retryPageData|quickSign|doCheckin|reserveKaoyan)\s*\(/, '已收到操作，正在处理…'],
+  [/\b(?:saveAutoSignSetting|saveNotifySettings|loadNotifySettings|startWxBind|unbindWx)\s*\(/, '正在保存或读取设置…'],
+  [/\b(?:sendEmailCode|verifyEmail|sendRebindCode|rebindEmail|unbindEmail)\s*\(/, '正在处理邮箱操作…'],
+  [/\b(?:updateProfile|redeemCode|applyInviteCode|submitFeedback|viewFeedback)\s*\(/, '正在提交或读取信息…'],
+  [/\b(?:applyCoupon|clearCoupon|selectPackage|claimPayment|loadPaymentHistory)\s*\(/, '正在处理订单信息…'],
+  [/\b(?:shareInvite)\s*\(/, '正在打开系统分享…'],
+  [/\b(?:copyShareLink|copyInviteUrl|copyInviteCode)\s*\(/, '正在复制…']
+  // 已移除：goPage / data-nav 的"正在打开页面…"——切页面是纯前端瞬时操作，弹提示纯属多余
+  // 已移除：loadLogs 等"正在读取数据…"——那些是切页后自动触发，不该弹提示
+];
+
+document.addEventListener('click', event => {
+  const target = event.target && event.target.closest
+    ? event.target.closest('button,[role="button"],[onclick],[data-nav],[data-pkg],[data-fid]')
+    : null;
+  if (!target || target.disabled) return;
+  const source = (target.getAttribute('onclick') || '') + ' ' + (target.onclick ? String(target.onclick) : '');
+  let feedback = NETWORK_CLICK_FEEDBACK.find(([pattern]) => pattern.test(source));
+  // 已移除：data-nav 导航的"正在打开页面…"提示（纯前端瞬时切换，无需提示）
+  if (!feedback && !tourReplay && (target.id === 'tourSkip' || target.id === 'tourClose' ||
+      (target.id === 'tourNext' && tourIndex >= tourSteps.length - 1))) {
+    feedback = [null, '正在保存引导进度…'];
+  }
+  if (feedback) showToast(feedback[1], 'info');
+}, true);
 
 function escapeHTML(s) {
   if (s === null || s === undefined) return '';
@@ -1951,12 +2159,12 @@ function logout() {
    Navigation
    ============================================================ */
 const PAGE_LOADERS = {
-  dashboard: () => { loadStats(); loadActiveSubs(); loadNotice(); loadVipNotice(); },
+  dashboard: () => { loadStats(); loadActiveSubs(); loadNotice(); loadVipNotice(); api('/feedback/my').then(d => window.fbRefreshDots((d && d.feedbacks) || [])).catch(() => {}); },
   subscriptions: loadAutoSignSetting,
   email: loadEmailStatus,
   profile: loadProfile,
   invite: loadInviteInfo,
-  feedback: loadMyFeedback,
+  feedback: () => { loadMyFeedback(); window.fbLoadBindTip(); },
   buy: () => { loadPackages(); loadPaymentHistory(); },
   logs: loadLogs
 };
@@ -2044,6 +2252,7 @@ applyTheme(localStorage.getItem('dashboardTheme') || 'light');
 function renderKaoyan() {
   const btn = document.getElementById('kaoyanBtn');
   if (!btn) return;
+  if (btn.dataset.gated) return; // 数据未就绪：保持"加载中"禁用态
   const done = !!(currentUser && currentUser.kaoyanIntent);
   btn.textContent = done ? '✓ 已预约' : '我要考研';
   btn.disabled = done;
@@ -2061,6 +2270,8 @@ function renderKaoyan() {
 async function reserveKaoyan() {
   const btn = document.getElementById('kaoyanBtn');
   if (!btn || btn.disabled) return;
+  if (btn.dataset.gatedRetry) { retryPageData(); return; } // 失败态：点击=重试
+  if (btn.dataset.gated) return; // 加载中：不执行业务
   const old = btn.textContent;
   btn.disabled = true;
   btn.textContent = '预约中…';
@@ -2288,6 +2499,7 @@ function tourFlushDeferred() {
 }
 
 function renderOnboarding() {
+  // 新手引导：只对没完成过的新用户自动弹一次（onboardingDone / localStorage 去重）
   if (tourActive || tourAutoScheduled) return;
   if ((currentUser && currentUser.onboardingDone) || localStorage.getItem(tourDismissKey()) === '1') return;
   const active = document.querySelector('.page.active');
@@ -2463,6 +2675,8 @@ async function quickSign() {
   const status = document.getElementById('welcomeStatus');
   const result = document.getElementById('signResult');
   if (!btn || btn.disabled) return;
+  if (btn.dataset.gatedRetry) { retryPageData(); return; } // 失败态：点击=重试
+  if (btn.dataset.gated) return; // 加载中：不执行业务
 
   const btnLabel = btn.querySelector('span');
   const btnIcon = btn.querySelector('.ico');
@@ -2494,12 +2708,19 @@ async function quickSign() {
   // ==========================================
 
   btn.disabled = true;
+  btn.setAttribute('aria-busy', 'true');
   btn.classList.add('is-loading');
   btn.classList.remove('is-success', 'is-error');
   if (btnIcon) { btnIcon.innerHTML = '<use href="#i-loader"/>'; btnIcon.classList.add('spin'); }
-  if (btnLabel) btnLabel.textContent = '签到中...';
-  if (status) { status.textContent = '正在请求签到接口...'; status.style.color = '#a1a1aa'; }
-  if (result) result.textContent = '正在处理，请稍候。';
+  if (btnLabel) btnLabel.textContent = '正在连接...';
+  if (status) { status.textContent = '请求已发出，正在等待学校系统返回…'; status.style.color = '#a1a1aa'; }
+  if (result) result.textContent = '签到请求已送达，正在等待学校系统确认。请勿重复点击。';
+
+  // 慢请求提示：8 秒还没回来就温和提醒，避免用户反复点击
+  const slowTimer = setTimeout(() => {
+    if (status && btn.disabled) { status.textContent = '学校系统仍在处理，可能需要几十秒，请勿重复点击'; status.style.color = 'var(--amber)'; }
+    if (result && btn.disabled) result.textContent = '请求仍在处理中，收到学校系统结果后会自动更新。';
+  }, 8000);
 
   try {
     const data = await api('/sign/manual', { method: 'POST' });
@@ -2532,12 +2753,16 @@ async function quickSign() {
     if (result) result.innerHTML = '<span style="color:var(--red);font-weight:600;">❌ ' + escapeHTML(msg) + '</span>';
     showToast(msg, 'error');
   } finally {
+    clearTimeout(slowTimer);
+    btn.removeAttribute('aria-busy');
+    // 成功保留短暂成功态后恢复；失败立刻恢复可点，让用户能马上重试
+    const okState = btn.classList.contains('is-success');
     setTimeout(() => {
       btn.disabled = false;
       btn.classList.remove('is-loading', 'is-success', 'is-error');
       if (btnIcon) { btnIcon.innerHTML = '<use href="#i-pen"/>'; btnIcon.classList.remove('spin'); }
       if (btnLabel) btnLabel.textContent = '立即签到';
-    }, 2200);
+    }, okState ? 1200 : 0);
   }
 }
 
@@ -2630,6 +2855,7 @@ function renderCheckinCard() {
   const streakEl = document.getElementById('streakCount');
   const btn = document.getElementById('checkinBtn');
   if (!creditsEl || !streakEl || !btn) return;
+  if (btn.dataset.gated) return; // 数据未就绪：保持"加载中"禁用态
   creditsEl.textContent = Number(currentUser.signCredits || 0);
   streakEl.textContent = Number(currentUser.checkinStreak || 0);
   const done = currentUser.lastCheckinDate === todayKeyBeijing();
@@ -2639,21 +2865,31 @@ function renderCheckinCard() {
 
 async function doCheckin() {
   const btn = document.getElementById('checkinBtn');
-  if (btn) btn.disabled = true;
+  if (!btn || btn.disabled) return;
+  if (btn.dataset.gatedRetry) { retryPageData(); return; } // 失败态：点击=重试
+  if (btn.dataset.gated) return; // 加载中：不执行业务
+
+  btn.disabled = true;
+  btn.setAttribute('aria-busy', 'true');
+  btn.classList.add('is-loading');
+  btn.innerHTML = '<svg class="ico spin" aria-hidden="true"><use href="#i-loader"/></svg> 正在打卡...';
   try {
     const data = await api('/checkin', { method: 'POST' });
     if (data.success) {
       currentUser.signCredits = data.credits;
       currentUser.checkinStreak = data.streak;
-      if (!data.already) currentUser.lastCheckinDate = todayKeyBeijing();
-      if (typeof renderCheckinCard === 'function') renderCheckinCard();
+      currentUser.lastCheckinDate = todayKeyBeijing();
       showToast(data.message || '打卡成功', data.already ? 'warning' : 'success');
+    } else {
+      showToast(data.message || '打卡未完成，请稍后重试', 'error');
     }
   } catch (e) {
     showToast('打卡失败：' + (e.message || '网络异常'), 'error');
+  } finally {
+    btn.removeAttribute('aria-busy');
+    btn.classList.remove('is-loading');
+    renderCheckinCard();
   }
-  const done = currentUser.lastCheckinDate === todayKeyBeijing();
-  if (btn) btn.disabled = done;
 }
 
 function renderSponsorCard() {
@@ -2872,7 +3108,11 @@ async function unbindWx() {
   } catch (e) { alert('解绑失败：' + e.message); }
 }
 
-document.addEventListener('DOMContentLoaded', loadNotifySettings);
+document.addEventListener('DOMContentLoaded', function(){
+  loadNotifySettings();
+  api('/feedback/my').then(function(d){ window.fbRefreshDots((d && d.feedbacks) || []); }).catch(function(){});
+  window.fbLoadBindTip();
+});
 
 async function loadEmailStatus() {
   await loadUserInfo();
@@ -3123,9 +3363,11 @@ async function redeemCode(inputId) {
    Invite
    ============================================================ */
 async function loadInviteInfo() {
+  const list = document.getElementById('invitedList');
+  if (list) list.innerHTML = '<p class="loading">正在加载邀请信息…</p>';
   try {
     const data = await api('/invite/info');
-    if (!data.success) return;
+    if (!data.success) throw new Error(data.message || '邀请信息加载失败');
     document.getElementById('inviteCode').textContent = data.inviteCode || '----';
     document.getElementById('inviteUrl').value = data.inviteUrl || '';
     document.getElementById('inviteCount').textContent = data.inviteCount || 0;
@@ -3143,28 +3385,54 @@ async function loadInviteInfo() {
         + '<span style="color:var(--text-tertiary);font-family:var(--mono);">' + new Date(u.createdAt).toLocaleDateString('zh-CN') + '</span></div>'
       ).join('');
     } else { list.innerHTML = '<p class="empty">暂无邀请记录</p>'; }
-  } catch (e) {}
+  } catch (e) {
+    const retryList = document.getElementById('invitedList');
+    if (retryList) retryList.innerHTML = '<p class="empty">邀请信息加载失败，请点此重试。 <button class="btn btn-outline btn-sm" onclick="loadInviteInfo()">重试</button></p>';
+    showToast('邀请信息加载失败，请重试', 'error');
+  }
 }
 
-function copyText(text) {
-  if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).catch(() => fallbackCopy(text)); }
-  else { fallbackCopy(text); }
+async function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
+  }
+  return fallbackCopy(text);
 }
 function fallbackCopy(text) {
-  const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
-  document.body.appendChild(ta); ta.focus(); ta.select();
-  try { document.execCommand('copy'); } catch (e) {}
-  document.body.removeChild(ta);
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+  document.body.appendChild(ta);
+  ta.focus();
+  ta.select();
+  try { return document.execCommand('copy'); }
+  catch (e) { return false; }
+  finally { document.body.removeChild(ta); }
 }
-function copyInviteUrl() {
+function selectInviteLinkForManualCopy(url) {
+  const input = document.getElementById('shareLink') || document.getElementById('inviteUrl');
+  if (input) {
+    input.classList.remove('hidden');
+    input.value = url;
+    input.focus();
+    input.select();
+  }
+}
+async function copyInviteUrl() {
   const input = document.getElementById('inviteUrl');
-  if (!input || !input.value) { showToast('链接未准备好', 'error'); return; }
-  copyText(input.value); showToast('链接已复制', 'success');
+  if (!input || !input.value) { showCenteredToast('邀请链接还在加载，请稍后再试', 'error'); return; }
+  if (await copyText(input.value)) showToast('链接已复制', 'success');
+  else {
+    selectInviteLinkForManualCopy(input.value);
+    showCenteredToast('复制失败，链接已选中，请手动复制', 'error');
+  }
 }
-function copyInviteCode() {
-  const code = document.getElementById('inviteCode').textContent;
-  if (!code || code === '----') return;
-  copyText(code); showToast('邀请码已复制', 'success');
+async function copyInviteCode() {
+  const codeEl = document.getElementById('inviteCode');
+  const code = codeEl ? codeEl.textContent : '';
+  if (!code || code === '----') { showCenteredToast('邀请码还在加载，请稍后再试', 'error'); return; }
+  if (await copyText(code)) showToast('邀请码已复制', 'success');
+  else showCenteredToast('复制失败，请长按邀请码手动复制', 'error');
 }
 async function applyInviteCode() {
   const code = document.getElementById('inputInviteCode').value.trim().toUpperCase();
@@ -3191,11 +3459,54 @@ async function submitFeedback() {
   } catch (e) { showToast((e && e.message) || '网络错误', 'error'); }
 }
 
+/* 留言回复未读红点：本地记录已读的回复时间，不改后端 */
+(function(){
+  window.fbReadKey = function(id){ return 'fb_read_' + String(id); };
+  window.fbMarkRead = function(id, repliedAt){
+    try { localStorage.setItem(window.fbReadKey(id), String(repliedAt || '')); } catch(e){}
+    window.fbRefreshDots();
+  };
+  window.fbIsUnread = function(f){
+    if (!f || f.status !== 'replied' || !f.adminReply) return false;
+    var stamp = String(f.repliedAt || f.updatedAt || '');
+    var seen = '';
+    try { seen = localStorage.getItem(window.fbReadKey(f._id)) || ''; } catch(e){}
+    return seen !== stamp;
+  };
+  window.fbRefreshDots = function(list){
+    var count = 0;
+    if (Array.isArray(list)) count = list.filter(window.fbIsUnread).length;
+    function paint(n){
+      ['feedbackDot','feedbackDotMore'].forEach(function(id){
+        var el = document.getElementById(id);
+        if (!el) return;
+        el.textContent = n > 99 ? '99+' : String(n);
+        el.classList.toggle('hidden', n === 0);
+      });
+    }
+    if (Array.isArray(list)) { paint(count); return count; }
+    // 无列表参数：重新拉一次，供标记已读后即时刷新
+    api('/feedback/my').then(function(d){ paint(((d && d.feedbacks) || []).filter(window.fbIsUnread).length); }).catch(function(){});
+    return count;
+  };
+  window.fbLoadBindTip = async function(){
+    var tip = document.getElementById('fbBindTip');
+    if (!tip) return;
+    try {
+      var d = await api('/user/wxpusher/status');
+      if (d && d.success && d.bound) tip.classList.add('hidden');
+    } catch(e){}
+  };
+})();
+
 async function loadMyFeedback() {
+  const container = document.getElementById('myFeedbackList');
+  if (!container) return;
+  container.innerHTML = '<p class="loading">正在加载留言…</p>';
   try {
     const data = await api('/feedback/my');
-    const container = document.getElementById('myFeedbackList');
-    if (!container) return;
+    if (!data.success) throw new Error(data.message || '留言加载失败');
+    window.fbRefreshDots(data.feedbacks);
     if (!data.feedbacks || !data.feedbacks.length) { container.innerHTML = '<p class="empty">暂无留言</p>'; return; }
     const tm = { bug: '问题', suggestion: '建议', question: '疑问', other: '其他' };
     const sm = { pending: '待处理', read: '已读', replied: '已回复', closed: '已关闭' };
@@ -3206,7 +3517,10 @@ async function loadMyFeedback() {
       + '<svg class="ico" style="color:var(--text-tertiary);"><use href="#i-chevron-right"/></svg></div>'
     ).join('');
     container.querySelectorAll('[data-fid]').forEach(el => { el.onclick = () => viewFeedback(el.dataset.fid); });
-  } catch (e) {}
+  } catch (e) {
+    container.innerHTML = '<p class="empty">留言加载失败，请检查网络后重试。 <button class="btn btn-outline btn-sm" onclick="loadMyFeedback()">重试</button></p>';
+    showToast('留言加载失败，请重试', 'error');
+  }
 }
 
 async function viewFeedback(id) {
@@ -3218,6 +3532,7 @@ async function viewFeedback(id) {
     const titleEl = document.getElementById('feedbackModalTitle');
     const bodyEl = document.getElementById('feedbackModalBody');
     if (titleEl) titleEl.textContent = (tm[f.type] || '其他') + ' · ' + (f.title || '');
+    if (f.adminReply) window.fbMarkRead(f._id, f.repliedAt || f.updatedAt);
     if (bodyEl) {
       const parts = [];
       parts.push('<p style="white-space:pre-wrap;font-size:13px;">' + escapeHTML(f.content || '') + '</p>');
@@ -3722,10 +4037,11 @@ async function loadPaymentHistory(manual) {
 }
 
 async function loadLogs() {
+  const container = document.getElementById('logsList');
+  if (!container) return;
+  container.innerHTML = '<p class="loading">正在加载签到记录…</p>';
   try {
     const data = await api('/sign/logs?limit=50');
-    const container = document.getElementById('logsList');
-    if (!container) return;
     if (!data.logs || !data.logs.length) { container.innerHTML = '<p class="empty">暂无记录</p>'; return; }
     container.innerHTML = data.logs.map(l =>
       '<div class="log-row">'
@@ -3735,7 +4051,10 @@ async function loadLogs() {
       + '<span class="log-msg" title="' + escapeAttr(l.message || '') + '">' + escapeHTML(l.message || '') + '</span>'
       + '</div>'
     ).join('');
-  } catch (e) {}
+  } catch (e) {
+    container.innerHTML = '<p class="empty">记录加载失败，请检查网络后重试。 <button class="btn btn-outline btn-sm" onclick="loadLogs()">重试</button></p>';
+    showToast('记录加载失败，请重试', 'error');
+  }
 }
 
 /* ============================================================
@@ -3758,28 +4077,47 @@ function loadShareCard() {
 
 async function shareInvite() {
   const code = (currentUser && currentUser.inviteCode) || '';
-  if (!code) { showToast('加载中，请稍后再试', 'error'); return; }
+  if (!code) { showCenteredToast('邀请码还在加载，请稍后再试', 'error'); return; }
   const url = 'https://login.agai.online?invite=' + encodeURIComponent(code);
   const text = '我在用 AG 智能考勤，晚寝签到更方便。用我的邀请码 ' + code + ' 注册，我们都有奖励：';
   if (navigator.share) {
-    try { await navigator.share({ title: 'AG 智能考勤', text: text, url: url }); return; } catch (e) { return; }
+    try {
+      await navigator.share({ title: 'AG 智能考勤', text: text, url: url });
+      showCenteredToast('分享已完成', 'success');
+    } catch (e) {
+      if (e && e.name === 'AbortError') {
+        showCenteredToast('已取消分享', 'info');
+      } else if (await copyText(url)) {
+        showCenteredToast('分享面板打开失败，邀请链接已复制', 'warning');
+      } else {
+        selectInviteLinkForManualCopy(url);
+        showCenteredToast('分享失败，链接已选中，请手动复制', 'error');
+      }
+    }
+    return;
   }
-  copyText(url); showToast('链接已复制', 'success');
+  if (await copyText(url)) showCenteredToast('链接已复制', 'success');
+  else {
+    selectInviteLinkForManualCopy(url);
+    showCenteredToast('复制失败，链接已选中，请手动复制', 'error');
+  }
 }
 
-function copyShareLink() {
+async function copyShareLink() {
   const input = document.getElementById('shareLink');
-  if (!input || !input.value) { showToast('链接未加载', 'error'); return; }
-  copyText(input.value); showToast('已复制', 'success');
+  if (!input || !input.value) { showCenteredToast('链接还在加载，请稍后再试', 'error'); return; }
+  if (await copyText(input.value)) showToast('已复制', 'success');
+  else {
+    input.focus();
+    input.select();
+    showCenteredToast('复制失败，链接已选中，请手动复制', 'error');
+  }
 }
 
 function showSponsorModal() {
-  if (tourActive) { tourDefer(showSponsorModal); return; }
-  if (currentUser && currentUser.isVip) return;
-  if (localStorage.getItem('semesterServiceNoticeClosed_v1')) return;
-  const modal = document.getElementById('sponsorModal');
-  if (modal) modal.classList.add('show');
-  document.body.style.overflow = 'hidden';
+  // 已停用自动弹窗（2026-12-01）：遮罩层盖住整页按钮，用户误以为按钮失灵。
+  // 保留此空函数仅为兼容可能的旧调用；赞助入口在页面赞助卡片中，用户主动点击即可。
+  return;
 }
 
 function closeSponsorModal() {
@@ -3797,15 +4135,33 @@ function goToSponsor() {
 }
 
 function init() {
+  initNetTip();
+  setGatePending(); // 依赖数据的按钮先禁用并显示"加载中…"
   bindWeekdayButtons();
-  loadUserInfo(); loadStats(); loadActiveSubs(); loadNotice();
+  loadActiveSubs(); loadNotice();
   renderSponsorCard();
-  renderCheckinCard();
-  renderKaoyan();
+
+  // 关键数据加载完成才解锁按钮；失败/超时保持禁用并给重试入口
+  let gateDone = false;
+  const finishGate = (ok) => {
+    if (gateDone) return;
+    gateDone = true;
+    clearTimeout(gateTimer);
+    if (ok && currentUser && currentUser.studentId) {
+      setGateReady();
+      maybeShowGiftModal(); // 定向感谢弹窗（仅指定用户）
+    } else setGateFailed();
+  };
+  const gateTimer = setTimeout(() => finishGate(false), 12000); // 12 秒超时保护
+  Promise.allSettled([loadUserInfo(), loadStats()]).then(() => {
+    finishGate(!!(currentUser && currentUser.studentId));
+  });
+
   setTimeout(loadVipNotice, 500);
   setTimeout(loadUserNotices, 1200);
   renderOnboarding();
-  setTimeout(showSponsorModal, 8000);
+  // 已移除：原来 8 秒后自动弹出赞助弹窗，遮罩层会盖住整页按钮，
+  // 导致用户以为"按钮点不动"。赞助入口保留在页面的赞助卡片里，用户主动点即可。
 }
 
 // ===== 站内通知：管理员撤销权益 / 金额不符等，下次打开仪表盘弹窗提示（不发邮件） =====
@@ -3815,33 +4171,32 @@ async function loadUserNotices() {
     const res = await fetch(`${API_BASE}/notices`, { headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}` } });
     const data = await res.json();
     if (!data.success || !Array.isArray(data.notices) || !data.notices.length) return;
-    noticeQueue = data.notices.slice();
-    showNextNotice();
+    // 改为顶部横幅展示（2026-12-01）：不再弹全屏遮罩挡住按钮
+    const banner = document.getElementById('noticeBanner');
+    if (banner) {
+      document.getElementById('noticeBannerTitle').textContent = data.notices[0].title || '系统通知';
+      document.getElementById('noticeBannerBody').textContent = data.notices.map(n => n.content || '').filter(Boolean).join(' · ').slice(0, 200);
+      banner.classList.add('show');
+    }
   } catch (e) { }
 }
 function escapeNoticeText(s) {
   return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
 }
 function showNextNotice() {
-  if (tourActive) { tourDefer(showNextNotice); return; }
-  if (!noticeQueue.length) return;
-  const n = noticeQueue.shift();
-  const mask = document.getElementById('noticeModal');
-  const title = document.getElementById('noticeModalTitle');
-  const body = document.getElementById('noticeModalBody');
-  if (title) title.textContent = n.title || '系统通知';
-  if (body) body.innerHTML = `<p style="line-height:1.9;margin:0;">${escapeNoticeText(n.content)}</p><p style="margin:10px 0 0;font-size:12px;color:var(--text-tertiary);">${new Date(n.createdAt || Date.now()).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' })}</p>`;
-  if (mask) mask.classList.add('show');
-  document.body.style.overflow = 'hidden';
-  if (window.Notification && Notification.permission === 'granted') {
-    try { new Notification(n.title || '系统通知', { body: String(n.content || '').slice(0, 60) }); } catch (e) { }
-  }
+  // 已停用全屏通知弹窗（2026-12-01）：改用顶部横幅，不遮挡按钮
+  return;
 }
 function closeNoticeModal() {
   const mask = document.getElementById('noticeModal');
   if (mask) mask.classList.remove('show');
   document.body.style.overflow = '';
   if (noticeQueue.length) { setTimeout(showNextNotice, 200); return; }
+  fetch(`${API_BASE}/notices/clear`, { method: 'POST', headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}` } }).catch(() => { });
+}
+function closeNoticeBanner() {
+  const banner = document.getElementById('noticeBanner');
+  if (banner) banner.classList.remove('show');
   fetch(`${API_BASE}/notices/clear`, { method: 'POST', headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}` } }).catch(() => { });
 }
 
