@@ -661,8 +661,11 @@ async function lookupIpLocation(ip) {
   // 失败只缓存 30 秒（快速重试），成功缓存 24 小时
   const ttl = location ? 24 * 3600 * 1000 : 30 * 1000;
   ipLocationCache.set(ip, { location, expiresAt: Date.now() + ttl });
+  // 修复：超过上限时先删过期项，仍超则强制淘汰最旧的，保证硬上限不被突破
   if (ipLocationCache.size > 5000) {
     for (const [k, v] of ipLocationCache) if (v.expiresAt < Date.now()) ipLocationCache.delete(k);
+    let excess = ipLocationCache.size - 5000;
+    if (excess > 0) for (const k of ipLocationCache.keys()) { ipLocationCache.delete(k); if (--excess <= 0) break; }
   }
   return location;
 }
@@ -687,6 +690,11 @@ const VISITOR_LOG_PATHS = /^\/api\//;
 // 管理后台自己的请求不记录（避免自己刷屏、占资源）
 const VISITOR_SKIP_PATHS = /^\/api\/admin\//;
 const visitorRate = new Map(); // ip -> { windowStart, count }
+// 修复：定期清理过期限流桶——原来从不删除，随机伪造 IP 会让 Map 无限增长吃内存
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, v] of visitorRate) if (now - v.windowStart > 60000) visitorRate.delete(k);
+}, 60000).unref();
 app.use((req, res, next) => {
   if (!VISITOR_LOG_PATHS.test(req.path) || VISITOR_SKIP_PATHS.test(req.path) || req.method === 'OPTIONS') return next();
   const start = Date.now();
@@ -1887,8 +1895,6 @@ async function notifySignFailure(user, reason, label = '自动签到') {
 const autoSignLock = createRunLock();
 
 async function executeAutoSign(options = {}) {
-  const paused = await SystemConfig.findOne({ key: 'auto_sign_paused' });
-  if (paused && paused.value === true) { console.log('⏸️ 假期暂停自动签到'); return; }
   const targetTime = normalizeSignTime(options.targetTime);
   const planTime = targetTime || AUTO_SIGN_TIME;
 
@@ -1898,6 +1904,11 @@ async function executeAutoSign(options = {}) {
     return { skipped: 'already_running', runningFor: started.runningFor, targetTime: planTime };
   }
   try {
+    // 修复：DB 查询移入 try 内——原来在加锁前 await，DB 断连抛错时锁不会释放且异常外泄
+    let paused = null;
+    try { paused = await SystemConfig.findOne({ key: 'auto_sign_paused' }); }
+    catch (e) { console.warn('读取签到暂停配置失败，按未暂停继续:', e.message); }
+    if (paused && paused.value === true) { console.log('⏸️ 假期暂停自动签到'); return; }
     return await runAutoSignBatch({ targetTime, planTime });
   } finally {
     autoSignLock.finish();
@@ -2098,7 +2109,22 @@ function beijingMinutesNow() {
   return h * 60 + m;
 }
 
+// 修复：补签原来完全绕过 autoSignLock，可能与 21:35 主批次/别的补签并发，
+// 造成重复提交、重复计数、失败推送计数器互相清零。包一层互斥锁。
 async function retryMissingSigns(label = '补签') {
+  const started = autoSignLock.tryStart('retry:' + label);
+  if (!started.ok) {
+    console.log(`⏭️ 补签(${label})跳过：已有签到任务运行中`);
+    return { label, checked: 0, recovered: 0, failed: 0, skipped: 'already_running' };
+  }
+  try {
+    return await retryMissingSignsInner(label);
+  } finally {
+    autoSignLock.finish();
+  }
+}
+
+async function retryMissingSignsInner(label = '补签') {
   const result = { label, checked: 0, recovered: 0, failed: 0, passwordIssues: [], details: [], skipped: null };
   try {
     if (!isWithinSignWindow()) { result.skipped = `不在签到窗口内（${SIGN_WINDOW_LABEL}）`; return result; }
@@ -3137,14 +3163,16 @@ app.post('/api/sign/manual', authMiddleware, async (req, res) => {
 // ============ 签到日志 ============
 app.get('/api/sign/logs', authMiddleware, async (req, res) => {
   try {
-    const { page = 1, limit = 20 } = req.query;
+    // 修复：分页参数做 parseInt + 边界限制，原来字符串直接相减会产生 NaN 导致 500
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 20));
     const logs = await SignLog.find({ userId: req.user._id })
       .sort({ executedAt: -1 })
       .skip((page - 1) * limit)
-      .limit(parseInt(limit));
-    
+      .limit(limit);
+
     const total = await SignLog.countDocuments({ userId: req.user._id });
-    res.json({ success: true, logs, total, page: parseInt(page) });
+    res.json({ success: true, logs, total, page });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -6623,7 +6651,12 @@ if (fs.existsSync(FRONTEND_DIR)) {
 }
 
 // ============ 定时任务 ============
-cron.schedule(AUTO_SIGN_CRON, () => executeAutoSign({ targetTime: AUTO_SIGN_TIME }), { timezone: "Asia/Shanghai" });
+// 修复：主 cron 原来直接丢弃 Promise，若 executeAutoSign 抛错（如 21:35 时 MongoDB 瞬时断连），
+// Node 22 默认 unhandled rejection = throw 会导致整个进程退出、所有 API 宕机。加 .catch 兜底。
+cron.schedule(AUTO_SIGN_CRON, () => {
+  Promise.resolve().then(() => executeAutoSign({ targetTime: AUTO_SIGN_TIME }))
+    .catch(err => console.error('自动签到主任务失败:', err.message));
+}, { timezone: "Asia/Shanghai" });
 
 cron.schedule('0 10 * * *', () => { checkRenewalReminders().catch(err => console.error('续费提醒任务失败:', err.message)); }, { timezone: "Asia/Shanghai" });
 
