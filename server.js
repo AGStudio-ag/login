@@ -625,26 +625,42 @@ async function lookupIpLocation(ip) {
   if (!ip || isPrivateIp(ip)) return '';
   const hit = ipLocationCache.get(ip);
   if (hit && hit.expiresAt > Date.now()) return hit.location;
+
+  // 英文省市 → 中文（ip.sb 返回英文）
+  const zhCity = { Zhejiang:'浙江', Hangzhou:'杭州', Jiaxing:'嘉兴', Beijing:'北京', Shanghai:'上海', Guangdong:'广东', Guangzhou:'广州', Shenzhen:'深圳', Jiangsu:'江苏', Nanjing:'南京', Sichuan:'四川', Chengdu:'成都', Hubei:'湖北', Wuhan:'武汉', Fujian:'福建', Shandong:'山东', Henan:'河南', Anhui:'安徽', Hunan:'湖南', Hebei:'河北', Liaoning:'辽宁', Shaanxi:'陕西', Chongqing:'重庆', Tianjin:'天津', Taiwan:'台湾', Taipei:'台北' };
+  const translate = (s) => zhCity[s] || s || '';
   let location = '';
+  // 主用 ip.sb（HTTPS，实测 Node fetch 稳定，不受 ip-api 限流影响）
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 6000);
-    const url = `http://ip-api.com/json/${encodeURIComponent(ip)}?lang=zh-CN&fields=status,country,regionName,city,isp`;
-    const r = await fetch(url, { signal: controller.signal });
+    const timer = setTimeout(() => controller.abort(), 8000);
+    const r = await fetch(`https://api.ip.sb/geoip/${encodeURIComponent(ip)}`, { signal: controller.signal });
     const j = await r.json();
     clearTimeout(timer);
-    if (j.status === 'success') {
-      const region = j.regionName || '';
-      const city = j.city && j.city !== region ? j.city : '';
-      const isp = (j.isp || '').split(' ')[0];
-      location = [region, city, isp].filter(Boolean).join(' · ');
-    }
+    const region = translate(j.region);
+    const city = translate(j.city);
+    const isp = String(j.isp || '').split(' ')[0];
+    location = [region, city && city !== region ? city : '', isp].filter(Boolean).join(' · ');
   } catch {}
-  // 关键修复：失败时只缓存 1 分钟（重试），成功才缓存 24 小时；
-  // 否则一次超时会让该 IP 24 小时都显示不出地点
-  const ttl = location ? 24 * 3600 * 1000 : 60 * 1000;
+  // 备用 ip-api 单查（中文，作为 ip.sb 失败时的兜底）
+  if (!location) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8000);
+      const r = await fetch(`http://ip-api.com/json/${encodeURIComponent(ip)}?lang=zh-CN&fields=status,regionName,city,isp`, { signal: controller.signal });
+      const j = await r.json();
+      clearTimeout(timer);
+      if (j.status === 'success') {
+        const region = j.regionName || '';
+        const city = j.city && j.city !== region ? j.city : '';
+        const isp = String(j.isp || '').split(' ')[0];
+        location = [region, city, isp].filter(Boolean).join(' · ');
+      }
+    } catch {}
+  }
+  // 失败只缓存 30 秒（快速重试），成功缓存 24 小时
+  const ttl = location ? 24 * 3600 * 1000 : 30 * 1000;
   ipLocationCache.set(ip, { location, expiresAt: Date.now() + ttl });
-  // 缓存无限制增长防护
   if (ipLocationCache.size > 5000) {
     for (const [k, v] of ipLocationCache) if (v.expiresAt < Date.now()) ipLocationCache.delete(k);
   }
@@ -6614,10 +6630,11 @@ cron.schedule('0 10 * * *', () => { checkRenewalReminders().catch(err => console
 // 每天 23:59 汇总当天（保证当天必发；已发过则跳过）
 cron.schedule('59 23 * * *', () => { maybeSendAdminSignSummary(new Date(), { force: true }).catch(err => console.error('管理员汇总（当天 23:59）失败:', err.message)); }, { timezone: "Asia/Shanghai" });
 
-// 自动签到失败兜底：22:00 与 22:40 各补签一次（只补当天该签未签成功的）
-cron.schedule('0 22 * * *', () => { retryMissingSigns('22:00').catch(err => console.error('补签任务失败:', err.message)); }, { timezone: "Asia/Shanghai" });
-// 第二趟补签必须在学校窗口内（22:50 关闭），原来的 23:30 会被"不在窗口内"直接跳过、形同虚设
-cron.schedule('40 22 * * *', () => { retryMissingSigns('22:40').catch(err => console.error('补签任务失败:', err.message)); }, { timezone: "Asia/Shanghai" });
+// 自动签到失败兜底：21:50 与 22:20 各补签一次（只补当天该签未签成功的）
+// 2026-12-01 提前：原来 22:00/22:40 太晚，第二趟离关窗(22:50)只剩10分钟，留给用户处理的时间太少
+// 两趟都在签到窗口(21:20-22:50)内；21:50 距自动签到 21:35 有15分钟，足够等第一趟结果落库
+cron.schedule('50 21 * * *', () => { retryMissingSigns('21:50').catch(err => console.error('补签任务失败:', err.message)); }, { timezone: "Asia/Shanghai" });
+cron.schedule('20 22 * * *', () => { retryMissingSigns('22:20').catch(err => console.error('补签任务失败:', err.message)); }, { timezone: "Asia/Shanghai" });
 
 // 每天 00:05 兜底汇总前一天（若 23:59 因故失败）
 cron.schedule('5 0 * * *', () => { const d = new Date(); d.setDate(d.getDate() - 1); maybeSendAdminSignSummary(d, { force: true }).catch(err => console.error('管理员汇总兜底失败:', err.message)); }, { timezone: "Asia/Shanghai" });

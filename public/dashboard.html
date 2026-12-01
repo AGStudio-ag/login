@@ -224,8 +224,6 @@ a{color:inherit;text-decoration:none}
 .btn:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none;}
 .hero-actions .btn.is-loading:disabled{opacity:.95;cursor:wait;filter:none;}
 /* 数据未就绪的按钮：明确的灰色加载态 */
-.btn.is-pending{opacity:.6;cursor:wait;filter:grayscale(.35);}
-.btn.is-failed{opacity:1;cursor:pointer;border-style:dashed;}
 /* 数据加载失败的整页重试条 */
 .data-retry{display:none;align-items:center;gap:10px;padding:10px 14px;margin-bottom:14px;border-radius:var(--radius-sm);background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--amber);font-size:12.5px;color:var(--text-secondary);}
 .data-retry.show{display:flex;}
@@ -1121,12 +1119,6 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
         <div><b id="noticeBannerTitle">系统通知</b>　<span id="noticeBannerBody"></span></div>
         <button onclick="closeNoticeBanner()">关闭</button>
       </div>
-      <!-- 数据加载失败重试条 -->
-      <div id="dataRetryBar" class="data-retry">
-        <svg class="ico" style="color:var(--amber);"><use href="#i-info"/></svg>
-        <div><b>数据加载失败</b>　页面数据没取到，相关按钮暂时不可用。请检查网络后重试。</div>
-        <button onclick="retryPageData()">重新加载</button>
-      </div>
       <!-- 公告区（置顶） -->
       <div id="noticeCard" class="card hidden" style="margin-bottom:14px;border-left:4px solid var(--blue);">
         <h2 class="card-heading" id="noticeTitle"></h2>
@@ -1154,8 +1146,8 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
             </div>
           </div>
           <div class="hero-actions">
-            <button class="btn btn-primary is-pending" onclick="quickSign()" id="quickSignBtn" disabled>
-              <svg class="ico"><use href="#i-pen"/></svg> <span>加载中…</span>
+            <button class="btn btn-primary" onclick="quickSign()" id="quickSignBtn">
+              <svg class="ico"><use href="#i-pen"/></svg> <span>立即签到</span>
             </button>
             <button class="btn" onclick="goPage('logs')">
               <svg class="ico"><use href="#i-list"/></svg> 查看记录
@@ -1210,7 +1202,7 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
                 <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;">
                   <div style="text-align:center;"><div style="font-size:20px;font-weight:700" id="creditsCount">0</div><div style="font-size:11px;color:var(--text-secondary)">可用次数</div></div>
                   <div style="text-align:center;"><div style="font-size:20px;font-weight:700" id="streakCount">0</div><div style="font-size:11px;color:var(--text-secondary)">连续打卡(天)</div></div>
-                  <button class="btn btn-primary is-pending" id="checkinBtn" onclick="doCheckin()" disabled>加载中…</button>
+                  <button class="btn btn-primary" id="checkinBtn" onclick="doCheckin()">立即打卡</button>
                 </div>
               </div>
             </div>
@@ -1256,7 +1248,7 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
                   <h2 class="card-heading" style="margin-bottom:4px"><svg class="ico" style="color:var(--purple);"><use href="#i-star"/></svg> 考研意向预约</h2>
                   <p style="font-size:13px;color:var(--text-secondary);margin:0;">正在筹备考研项目。有意向的同学点一下预约，我们上线时会第一时间通知你。</p>
                 </div>
-                <button class="btn btn-primary is-pending" id="kaoyanBtn" onclick="reserveKaoyan()" disabled>加载中…</button>
+                <button class="btn btn-primary" id="kaoyanBtn" onclick="reserveKaoyan()">我要考研</button>
               </div>
             </div>
 
@@ -1954,71 +1946,6 @@ function closeGiftModal() {
    状态：pending（加载中）→ ready（可点，由各 render 函数决定最终状态）
         → failed（加载失败，按钮显示"重试"）
    ============================================================ */
-const GATED_BTN_IDS = ['quickSignBtn', 'checkinBtn', 'kaoyanBtn'];
-let dataGateState = 'pending'; // pending | ready | failed
-
-function setGatePending() {
-  dataGateState = 'pending';
-  const bar = document.getElementById('dataRetryBar');
-  if (bar) bar.classList.remove('show');
-  GATED_BTN_IDS.forEach(id => {
-    const b = document.getElementById(id);
-    if (!b) return;
-    b.dataset.gated = '1';
-    b.classList.add('is-pending');
-    b.classList.remove('is-failed');
-    b.disabled = true;
-    b.setAttribute('aria-busy', 'true');
-    b.innerHTML = '<svg class="ico spin" aria-hidden="true"><use href="#i-loader"/></svg> 正在加载…';
-  });
-}
-
-function setGateFailed() {
-  if (dataGateState === 'failed') return;
-  dataGateState = 'failed';
-  const bar = document.getElementById('dataRetryBar');
-  if (bar) bar.classList.add('show');
-  GATED_BTN_IDS.forEach(id => {
-    const b = document.getElementById(id);
-    if (!b) return;
-    b.classList.remove('is-pending');
-    b.classList.add('is-failed');
-    b.disabled = false;             // 允许点，但点了只触发重试
-    b.removeAttribute('aria-busy');
-    b.dataset.gatedRetry = '1';
-    b.textContent = '加载失败·重试';
-  });
-}
-
-function setGateReady() {
-  dataGateState = 'ready';
-  const bar = document.getElementById('dataRetryBar');
-  if (bar) bar.classList.remove('show');
-  GATED_BTN_IDS.forEach(id => {
-    const b = document.getElementById(id);
-    if (!b) return;
-    delete b.dataset.gated;
-    delete b.dataset.gatedRetry;
-    b.removeAttribute('aria-busy');
-    b.classList.remove('is-pending', 'is-failed');
-  });
-  // 各按钮按业务状态恢复（已打卡/已预约等仍保持禁用）
-  if (typeof renderCheckinCard === 'function') renderCheckinCard();
-  if (typeof renderKaoyan === 'function') renderKaoyan();
-  const qsb = document.getElementById('quickSignBtn');
-  if (qsb) { qsb.disabled = false; qsb.innerHTML = '<svg class="ico"><use href="#i-pen"/></svg> <span>立即签到</span>'; }
-}
-
-// 加载失败后点按钮 = 重新加载数据
-function retryPageData() {
-  setGatePending();
-  Promise.allSettled([loadUserInfo(), loadStats()]).then(results => {
-    const ok = results.some(r => r.status === 'fulfilled');
-    if (ok && (currentUser && currentUser.studentId)) setGateReady();
-    else setGateFailed();
-  });
-}
-
 /* ============================================================
    Utils
    ============================================================ */
@@ -2040,7 +1967,7 @@ function showCenteredToast(msg, type) {
 // Capture phase runs before inline onclick handlers. Every network or clipboard
 // action gives visible acknowledgement before its first fetch/promise wait.
 const NETWORK_CLICK_FEEDBACK = [
-  [/\b(?:retryPageData|quickSign|doCheckin|reserveKaoyan)\s*\(/, '已收到操作，正在处理…'],
+  [/\b(?:quickSign|doCheckin|reserveKaoyan)\s*\(/, '已收到操作，正在处理…'],
   [/\b(?:saveAutoSignSetting|saveNotifySettings|loadNotifySettings|startWxBind|unbindWx)\s*\(/, '正在保存或读取设置…'],
   [/\b(?:sendEmailCode|verifyEmail|sendRebindCode|rebindEmail|unbindEmail)\s*\(/, '正在处理邮箱操作…'],
   [/\b(?:updateProfile|redeemCode|applyInviteCode|submitFeedback|viewFeedback)\s*\(/, '正在提交或读取信息…'],
@@ -2256,7 +2183,6 @@ applyTheme(localStorage.getItem('dashboardTheme') || 'light');
 function renderKaoyan() {
   const btn = document.getElementById('kaoyanBtn');
   if (!btn) return;
-  if (btn.dataset.gated) return; // 数据未就绪：保持"加载中"禁用态
   const done = !!(currentUser && currentUser.kaoyanIntent);
   btn.textContent = done ? '✓ 已预约' : '我要考研';
   btn.disabled = done;
@@ -2274,8 +2200,6 @@ function renderKaoyan() {
 async function reserveKaoyan() {
   const btn = document.getElementById('kaoyanBtn');
   if (!btn || btn.disabled) return;
-  if (btn.dataset.gatedRetry) { retryPageData(); return; } // 失败态：点击=重试
-  if (btn.dataset.gated) return; // 加载中：不执行业务
   const old = btn.textContent;
   btn.disabled = true;
   btn.textContent = '预约中…';
@@ -2647,12 +2571,14 @@ async function loadStats() {
   } catch (e) {}
 }
 
-async function loadActiveSubs() {
+let activeSubsLoaded = false; // 是否曾成功加载过（失败时保留上次内容，不闪"网络错误"）
+async function loadActiveSubs(retryCount) {
   const box = document.getElementById('activeSignBox');
   if (!box) return;
+  const attempt = typeof retryCount === 'number' ? retryCount : 0;
   try {
     const data = await api('/auto-sign');
-    if (!data.success) { box.innerHTML = '<p class="empty">暂时无法读取自动签到状态</p>'; return; }
+    if (!data.success) throw new Error(data.message || '读取失败');
 
     const s = data.setting || {};
     autoSignState = {
@@ -2660,6 +2586,7 @@ async function loadActiveSubs() {
       customDays: Array.isArray(s.customDays) ? s.customDays.map(Number) : [],
       signTime: s.signTime || '21:35'
     };
+    activeSubsLoaded = true;
 
     if (!s.enabled) {
       box.innerHTML = '<p class="empty">自动签到未开启</p>';
@@ -2671,7 +2598,16 @@ async function loadActiveSubs() {
       </div>`;
     }
     renderOnboarding();
-  } catch (e) { box.innerHTML = '<p class="empty">网络错误</p>'; }
+  } catch (e) {
+    // 偶发网络抖动很常见（链路 1~6 秒波动），失败后自动重试，且保留上次正确状态
+    if (attempt < 2) {
+      setTimeout(() => loadActiveSubs(attempt + 1), 2000 * (attempt + 1));
+      return;
+    }
+    // 三次都失败：有旧数据就保留，不显示吓人的"网络错误"
+    if (activeSubsLoaded) return;
+    box.innerHTML = '<p class="empty">状态加载失败，<a href="javascript:;" onclick="loadActiveSubs(0)" style="color:var(--blue);">点击重试</a></p>';
+  }
 }
 
 async function quickSign() {
@@ -2679,8 +2615,6 @@ async function quickSign() {
   const status = document.getElementById('welcomeStatus');
   const result = document.getElementById('signResult');
   if (!btn || btn.disabled) return;
-  if (btn.dataset.gatedRetry) { retryPageData(); return; } // 失败态：点击=重试
-  if (btn.dataset.gated) return; // 加载中：不执行业务
 
   const btnLabel = btn.querySelector('span');
   const btnIcon = btn.querySelector('.ico');
@@ -2859,7 +2793,6 @@ function renderCheckinCard() {
   const streakEl = document.getElementById('streakCount');
   const btn = document.getElementById('checkinBtn');
   if (!creditsEl || !streakEl || !btn) return;
-  if (btn.dataset.gated) return; // 数据未就绪：保持"加载中"禁用态
   creditsEl.textContent = Number(currentUser.signCredits || 0);
   streakEl.textContent = Number(currentUser.checkinStreak || 0);
   const done = currentUser.lastCheckinDate === todayKeyBeijing();
@@ -2870,8 +2803,6 @@ function renderCheckinCard() {
 async function doCheckin() {
   const btn = document.getElementById('checkinBtn');
   if (!btn || btn.disabled) return;
-  if (btn.dataset.gatedRetry) { retryPageData(); return; } // 失败态：点击=重试
-  if (btn.dataset.gated) return; // 加载中：不执行业务
 
   btn.disabled = true;
   btn.setAttribute('aria-busy', 'true');
@@ -4144,26 +4075,14 @@ function goToSponsor() {
 
 function init() {
   initNetTip();
-  setGatePending(); // 依赖数据的按钮先禁用并显示"加载中…"
   bindWeekdayButtons();
-  loadActiveSubs(); loadNotice();
+  loadUserInfo(); loadStats(); loadActiveSubs(); loadNotice();
   renderSponsorCard();
+  renderCheckinCard();
+  renderKaoyan();
 
-  // 关键数据加载完成才解锁按钮；失败/超时保持禁用并给重试入口
-  let gateDone = false;
-  const finishGate = (ok) => {
-    if (gateDone) return;
-    gateDone = true;
-    clearTimeout(gateTimer);
-    if (ok && currentUser && currentUser.studentId) {
-      setGateReady();
-      maybeShowGiftModal(); // 定向感谢弹窗（仅指定用户）
-    } else setGateFailed();
-  };
-  const gateTimer = setTimeout(() => finishGate(false), 12000); // 12 秒超时保护
-  Promise.allSettled([loadUserInfo(), loadStats()]).then(() => {
-    finishGate(!!(currentUser && currentUser.studentId));
-  });
+  // 定向感谢弹窗（仅指定用户）：等用户信息加载完判断是否该弹
+  setTimeout(() => { if (currentUser && currentUser.studentId) maybeShowGiftModal(); }, 2000);
 
   setTimeout(loadVipNotice, 500);
   setTimeout(loadUserNotices, 1200);
