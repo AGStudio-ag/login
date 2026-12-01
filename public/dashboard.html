@@ -403,8 +403,39 @@ body.dark .hero{ background: #111; border-color: #333; }
 .more-services__body{ padding-top: var(--s-4); }
 .more-services__body > *:last-child{ margin-bottom: 0; }
 
+/* ===== 首页 Bento 网格改版 ===== */
+/* 安全约束：内容区不使用 position:fixed / pointer-events:none / 负 z-index */
+.page#page-dashboard{display:flex;flex-direction:column;gap:16px}
+.page#page-dashboard > .hero{padding:18px 20px;margin-bottom:0;gap:16px}
+.page#page-dashboard > .hero h1,.page#page-dashboard > .hero h2{font-size:20px}
+.page#page-dashboard > .hero .hero-timeline{margin-top:10px}
+.page#page-dashboard > .home-band{margin-bottom:0}
+/* 手机端：home-col 保持单列（内容多的卡不挤压），只收紧间距 */
+@media(max-width:899px){
+  .home-col > .card{margin-bottom:10px}
+  .home-grid{gap:12px}
+  .home-col .card--slim{padding:14px}
+  .home-col .stat-row{gap:6px}
+  .home-col .stat-num{font-size:18px}
+}
+/* 考研与意见反馈：从 details 中解放，做成可点卡片 */
+.tile-link{position:relative;display:flex;flex-direction:column;gap:8px;padding:15px;border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface);color:var(--text-primary);text-align:left;cursor:pointer;transition:border-color .16s,transform .16s,box-shadow .16s;min-height:104px}
+.tile-link:hover{border-color:var(--border-dark);transform:translateY(-1px);box-shadow:var(--shadow-sm)}
+.tile-link:active{transform:none}
+.tile-link .ico{font-size:20px}
+.tile-link b{font-size:13px;font-weight:700}
+.tile-link small,.tile-link .tile-desc{font-size:11.5px;line-height:1.5;color:var(--text-secondary)}
+.tile-link .tile-arrow{position:absolute;right:13px;top:13px;color:var(--text-tertiary);font-size:15px;pointer-events:none}
+.tile-link > button{position:relative;z-index:1}
+@media(max-width:520px){
+  .page#page-dashboard > .hero{padding:15px 16px}
+  .home-grid{gap:10px}
+  .tile-link{min-height:96px;padding:13px}
+  .invite-hero{padding:14px}
+}
+
 /* 增长 / 社群入口：邀请 banner + 社群入口行 */
-.home-band{ display: flex; flex-direction: column; gap: var(--s-3); margin-bottom: var(--s-5); }
+.home-band{ display: grid; grid-template-columns:1fr; gap:12px; margin-bottom:0; }
 
 .invite-hero{
   position: relative; overflow: hidden; padding: 18px 20px 16px; border-radius: var(--radius-lg);
@@ -1235,34 +1266,21 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
           </div>
         </div>
 
-        <details class="more-services">
-          <summary>
-            <span class="more-services__title">更多服务</span>
-            <span class="more-services__hint">考研预约 · 意见反馈</span>
-            <svg class="ico more-services__chev"><use href="#i-chevron-right"/></svg>
-          </summary>
-          <div class="more-services__body">
-            <div class="card card--slim" id="kaoyanCard">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
-                <div style="min-width:0;">
-                  <h2 class="card-heading" style="margin-bottom:4px"><svg class="ico" style="color:var(--purple);"><use href="#i-star"/></svg> 考研意向预约</h2>
-                  <p style="font-size:13px;color:var(--text-secondary);margin:0;">正在筹备考研项目。有意向的同学点一下预约，我们上线时会第一时间通知你。</p>
-                </div>
-                <button class="btn btn-primary" id="kaoyanBtn" onclick="reserveKaoyan()">我要考研</button>
-              </div>
-            </div>
-
-            <div class="card card--slim">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
-                <div style="min-width:0;">
-                  <h2 class="card-heading" style="margin-bottom:4px"><svg class="ico" style="color:var(--blue);"><use href="#i-message"/></svg> 意见反馈 <span class="nav-dot hidden" id="feedbackDotHome" style="vertical-align:2px;"></span></h2>
-                  <p style="font-size:13px;color:var(--text-secondary);margin:0;">功能建议、BUG 反馈、投诉都可以在这里提，管理员会尽快处理并回复。<span id="feedbackHomeHint" style="color:var(--red);font-weight:700;display:none;"> · 有你的新回复</span></p>
-                </div>
-                <button class="btn btn-secondary btn-sm" onclick="goPage('feedback')" style="flex:none;">写留言</button>
-              </div>
-            </div>
+        <div class="home-grid">
+          <div class="tile-link" id="kaoyanCard" onclick="goPage('feedback')">
+            <svg class="ico" style="color:var(--purple);"><use href="#i-star"/></svg>
+            <b>考研意向预约</b>
+            <p class="tile-desc" style="font-size:11.5px;line-height:1.5;color:var(--text-secondary);margin:0;">正在筹备考研项目。有意向的同学点一下预约，我们上线时会第一时间通知你。</p>
+            <button class="btn btn-primary btn-sm" id="kaoyanBtn" onclick="event.stopPropagation();reserveKaoyan()" style="align-self:flex-start;">我要考研</button>
+            <svg class="ico tile-arrow"><use href="#i-chevron-right"/></svg>
           </div>
-        </details>
+          <div class="tile-link" onclick="goPage('feedback')">
+            <svg class="ico" style="color:var(--blue);"><use href="#i-message"/></svg>
+            <b>意见反馈 <span class="nav-dot hidden" id="feedbackDotHome" style="vertical-align:2px;"></span></b>
+            <small>功能建议、BUG 反馈、投诉都可以在这里提。<span id="feedbackHomeHint" style="color:var(--red);font-weight:700;display:none;"> · 有你的新回复</span></small>
+            <svg class="ico tile-arrow"><use href="#i-chevron-right"/></svg>
+          </div>
+        </div>
       </div>
 
       <!-- ================= 自动签到 ================= -->
@@ -1562,7 +1580,7 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
               </ul>
             </div>
             <div class="feedback-help__block feedback-help__block--warn">
-              <p class="feedback-help__label"><span aria-hidden="true">⚠️</span> 想实时收到管理员回复？</p>
+              <p class="feedback-help__label"><span aria-hidden="true">⚠️</span> 可实时收到管理员回复</p>
               <p class="feedback-help__warn">微信已暂停下发消息，请下载 <strong>WxPusher APP</strong> 并登录绑定，才能收到回复通知。</p>
             </div>
             <div class="feedback-help__block"><span aria-hidden="true">👥</span> <strong>QQ 群求助</strong>：扫描下方二维码加入官方交流群，获取人工帮助。<img src="./qq_group_qr.png" alt="QQ 群二维码" loading="lazy" style="display:block;width:100%;max-width:150px;height:auto;margin-top:10px;border-radius:10px;border:1px solid var(--border);"></div>
@@ -1581,7 +1599,7 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
           <div class="field"><label>详细描述</label><textarea id="feedbackContent" rows="4" placeholder="遇到什么问题？"></textarea></div>
           <button class="btn btn-primary btn-block" onclick="submitFeedback()">提交</button>
           <div class="fb-bind-tip" id="fbBindTip">
-            <span>💬 想<b>实时收到管理员回复</b>？绑定后回复会直接推到你的手机。</span>
+            <span>💬 绑定后<b>可实时收到管理员回复</b>，直接推到你的手机。</span>
             <button class="btn btn-secondary btn-sm" onclick="startWxBind()" style="flex:none;">去绑定</button>
           </div>
         </div>
@@ -2069,7 +2087,11 @@ async function api(url, opts) {
 
   // 5) stale-while-revalidate：有旧数据先返回旧的，后台刷新
   if (isGet && hit && hit.user === _apiUserKey() && Date.now() - hit.at < API_CACHE_STALE) {
-    doFetch().catch(() => {}); // 后台刷新，失败静默
+    // 修复：doFetch 是 IIFE 返回的 Promise（已在上面执行），不是函数。
+    // 原来误写 doFetch() 会抛 TypeError，导致 30s~10min 内所有重复 GET 请求失败
+    // ——这正是"留言加载失败/网络错误/要重新点一下"的根因。
+    _apiPending.set(key, doFetch);
+    doFetch.catch(() => {}); // 后台刷新，失败静默
     return hit.data;
   }
   _apiPending.set(key, doFetch);
@@ -2079,6 +2101,9 @@ async function api(url, opts) {
 function logout() {
   _apiCache.clear();
   _apiPending.clear();
+  // 修复：登出时清理所有轮询定时器，避免登出后仍每 5 秒请求订单/微信绑定
+  if (typeof pollingTimer !== 'undefined' && pollingTimer) { clearInterval(pollingTimer); pollingTimer = null; }
+  if (typeof wxPollTimer !== 'undefined' && wxPollTimer) { clearInterval(wxPollTimer); wxPollTimer = null; }
   localStorage.removeItem('token');
   localStorage.removeItem('user');
   localStorage.removeItem('attendancePassword');
@@ -3438,13 +3463,16 @@ async function submitFeedback() {
   };
 })();
 
-async function loadMyFeedback() {
+let myFeedbackLoaded = false; // 曾成功加载过则失败时保留旧内容，不闪"加载失败"
+async function loadMyFeedback(retryCount) {
   const container = document.getElementById('myFeedbackList');
   if (!container) return;
-  container.innerHTML = '<p class="loading">正在加载留言…</p>';
+  const attempt = typeof retryCount === 'number' ? retryCount : 0;
+  if (attempt === 0 && !myFeedbackLoaded) container.innerHTML = '<p class="loading">正在加载留言…</p>';
   try {
     const data = await api('/feedback/my');
     if (!data.success) throw new Error(data.message || '留言加载失败');
+    myFeedbackLoaded = true;
     window.fbRefreshDots(data.feedbacks);
     if (!data.feedbacks || !data.feedbacks.length) { container.innerHTML = '<p class="empty">暂无留言</p>'; return; }
     const tm = { bug: '问题', suggestion: '建议', question: '疑问', other: '其他' };
@@ -3452,13 +3480,14 @@ async function loadMyFeedback() {
     container.innerHTML = data.feedbacks.map(f =>
       '<div class="row" style="cursor:pointer" data-fid="' + escapeAttr(f._id) + '">'
       + '<div><div class="row-title">' + (tm[f.type] || '其他') + ' · ' + escapeHTML(f.title) + '</div>'
-      + '<p class="row-sub" style="font-family:var(--mono);">' + (sm[f.status] || f.status) + ' · ' + new Date(f.createdAt).toLocaleString('zh-CN') + '</p></div>'
+      + '<p class="row-sub" style="font-family:var(--mono);">' + escapeHTML(sm[f.status] || f.status) + ' · ' + new Date(f.createdAt).toLocaleString('zh-CN') + '</p></div>'
       + '<svg class="ico" style="color:var(--text-tertiary);"><use href="#i-chevron-right"/></svg></div>'
     ).join('');
     container.querySelectorAll('[data-fid]').forEach(el => { el.onclick = () => viewFeedback(el.dataset.fid); });
   } catch (e) {
-    container.innerHTML = '<p class="empty">留言加载失败，请检查网络后重试。 <button class="btn btn-outline btn-sm" onclick="loadMyFeedback()">重试</button></p>';
-    showToast('留言加载失败，请重试', 'error');
+    if (attempt < 2) { setTimeout(() => loadMyFeedback(attempt + 1), 2000 * (attempt + 1)); return; }
+    if (myFeedbackLoaded) return; // 保留上次内容，不闪错误
+    container.innerHTML = '<p class="empty">留言加载失败，<a href="javascript:;" onclick="loadMyFeedback(0)" style="color:var(--blue);">点击重试</a></p>';
   }
 }
 
