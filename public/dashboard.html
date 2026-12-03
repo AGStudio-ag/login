@@ -1044,12 +1044,11 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
 }
 /* 点阵肌理：纯背景，无 DOM 元素、不拦截点击 */
 #page-dashboard .hero::before{
-  content:""; position:absolute; inset:0; pointer-events:none;
-  background-image:radial-gradient(rgba(148,180,220,.16) 1px, transparent 1px);
-  background-size:18px 18px;
-  -webkit-mask-image:radial-gradient(130% 120% at 78% 0%, #000 10%, transparent 72%);
-  mask-image:radial-gradient(130% 120% at 78% 0%, #000 10%, transparent 72%);
+  content://; position:absolute; inset:0; pointer-events:none;
+  background:radial-gradient(360px circle at var(--mx,50%) var(--my,50%), rgba(125,211,252,.14), rgba(56,189,248,.05) 42%, transparent 70%);
+  opacity:0; transition:opacity .35s ease;
 }
+#page-dashboard .hero:hover::before{ opacity:1; }
 /* 顶部菲涅尔亮边（细线） */
 #page-dashboard .hero::after{
   content:""; position:absolute; left:14%; right:14%; top:0; height:1px; pointer-events:none;
@@ -1129,6 +1128,14 @@ body.dark #page-dashboard .invite-hero{ background:linear-gradient(135deg,#17151
    特效层 · 三层景深 / 贝塞尔流光 / 光学刻度 / 取色放大镜 / 选区胶囊
    作用域 #page-dashboard，纯视觉，不改 .page display
    ============================================================ */
+/* 液态玻璃卡片：鼠标跟随高光，不遮挡内容 */
+#page-dashboard .card{position:relative;overflow:hidden}
+#page-dashboard .card::before{
+  content://;position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(260px circle at var(--mx,50%) var(--my,50%), rgba(56,189,248,.12), transparent 70%);
+  opacity:0;transition:opacity .3s ease;
+}
+#page-dashboard .card:hover::before{opacity:1}
 /* 1) 三层空间景深：900px 透视 + preserve-3d，JS 只改 --rx/--ry */
 #page-dashboard .hero{
   perspective:900px;
@@ -1137,10 +1144,10 @@ body.dark #page-dashboard .invite-hero{ background:linear-gradient(135deg,#17151
   transition:transform .35s cubic-bezier(.22,1,.36,1);
   will-change:transform;
 }
-/* 三层：底板 0 / 中层几何 34px / 前景文字 56px */
+/* 三层：底板 0 / 中层 16px / 前景 26px（控制透视外扩，避免文字贴边） */
 #page-dashboard .hero::before{ transform:translateZ(0px); }
-#page-dashboard .hero > div:first-child{ transform:translateZ(34px); transform-style:preserve-3d; }
-#page-dashboard .hero-actions{ transform:translateZ(56px); }
+#page-dashboard .hero > div:first-child{ transform:translateZ(16px); transform-style:preserve-3d; padding-left:6px; }
+#page-dashboard .hero-actions{ transform:translateZ(26px); }
 /* 中层投影随倾角反向微移 */
 #page-dashboard .hero > div:first-child{
   box-shadow:calc(var(--fx-sx,0px)) calc(var(--fx-sy,0px)) 24px -18px rgba(56,189,248,.28);
@@ -1169,25 +1176,6 @@ body.dark #page-dashboard .invite-hero{ background:linear-gradient(135deg,#17151
   -webkit-mask-image:linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent);
   mask-image:linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent);
   opacity:.55;
-}
-/* 4) 7×7 取色放大镜：右下角工具，默认关闭，triple-click 或按钮开启 */
-#colorLoupe{
-  position:fixed; right:18px; bottom:calc(env(safe-area-inset-bottom) + 140px);
-  z-index:70; display:none; flex-direction:column; align-items:center; gap:6px;
-  padding:10px; border-radius:14px; background:rgba(10,18,32,.92);
-  border:1px solid rgba(56,189,248,.35); box-shadow:0 12px 32px -14px rgba(0,0,0,.6);
-}
-#colorLoupe.on{ display:flex; }
-#colorLoupe canvas{ width:96px;height:96px;border-radius:50%;border:1px solid rgba(255,255,255,.25); }
-#colorLoupe .hex{
-  font:700 11px/1.4 ui-monospace,Menlo,Consolas,monospace; color:#7dd3fc;
-  padding:3px 9px; border-radius:99px; background:rgba(56,189,248,.12); border:1px solid rgba(56,189,248,.3);
-}
-#loupeToggle{
-  position:fixed; right:18px; bottom:calc(env(safe-area-inset-bottom) + 76px);
-  z-index:70; width:38px;height:38px;border-radius:50%;
-  background:rgba(10,18,32,.86); color:#7dd3fc; border:1px solid rgba(56,189,248,.35);
-  display:grid;place-items:center;cursor:pointer;font-size:16px;
 }
 /* 5) 选区胶囊：拖选文字时浮现，pointer-events 仅自身 */
 #selCapsule{
@@ -4361,7 +4349,7 @@ window.addEventListener('pagehide', () => { if (pollingTimer) { clearInterval(po
 init();
 </script>
 <script>
-/* 特效层 · 景深 / 取色放大镜 / 选区胶囊（不影响任何核心功能） */
+/* 特效层 · 液态玻璃高光 / 景深 / 选区胶囊（不影响任何核心功能） */
 (function(){
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   /* 1) 三层景深：鼠标在 Hero 内时微倾，离开复位 */
@@ -4375,52 +4363,22 @@ init();
         hero.style.setProperty('--fx-ry',(nx*6).toFixed(2)+'deg');
         hero.style.setProperty('--fx-sx',(-nx*8).toFixed(1)+'px');
         hero.style.setProperty('--fx-sy',(-ny*8).toFixed(1)+'px');
+        hero.style.setProperty('--mx',(((e.clientX-r.left)/r.width)*100).toFixed(1)+'%');
+        hero.style.setProperty('--my',(((e.clientY-r.top)/r.height)*100).toFixed(1)+'%');
       },{passive:true});
       hero.addEventListener('pointerleave',function(){
         ['--fx-rx','--fx-ry','--fx-sx','--fx-sy'].forEach(function(k){hero.style.setProperty(k,k.indexOf('rx')>-1||k.indexOf('ry')>-1?'0deg':'0px')});
       });
     }
   }
-  /* 2) 7×7 光学取色放大镜：读元素计算色，不读页面像素 */
-  var toggle=document.createElement('button');
-  toggle.id='loupeToggle'; toggle.type='button'; toggle.title='取色放大镜';
-  toggle.textContent='⌖'; document.body.appendChild(toggle);
-  var loupe=document.createElement('div'); loupe.id='colorLoupe';
-  loupe.innerHTML='<canvas width="96" height="96"></canvas><span class="hex">#------</span>';
-  document.body.appendChild(loupe);
-  var cv=loupe.querySelector('canvas'),cx=cv.getContext('2d'),hexEl=loupe.querySelector('.hex');
-  function colorAt(x,y){
-    var el=document.elementFromPoint(x,y);
-    if(!el||el===toggle||loupe.contains(el)) return null;
-    var s=getComputedStyle(el),c=s.backgroundColor;
-    var m=c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
-    if(!m) return null;
-    return [+m[1],+m[2],+m[3]];
-  }
-  function drawLoupe(x,y){
-    if(!cx) return;
-    var col=colorAt(x,y)||[240,244,250];
-    cx.clearRect(0,0,96,96);
-    var step=96/7;
-    for(var i=0;i<7;i++) for(var j=0;j<7;j++){
-      var d=Math.abs(i-3)+Math.abs(j-3);
-      cx.fillStyle='rgb('+col.map(function(v){return Math.max(0,Math.min(255,Math.round(v+(3-d)*3)))}).join(',')+')';
-      cx.fillRect(i*step,j*step,step+.5,step+.5);
-    }
-    cx.strokeStyle='rgba(255,255,255,.12)'; cx.lineWidth=.5;
-    for(var k=1;k<7;k++){ cx.beginPath();cx.moveTo(k*step,0);cx.lineTo(k*step,96);cx.stroke();cx.beginPath();cx.moveTo(0,k*step);cx.lineTo(96,k*step);cx.stroke(); }
-    cx.fillStyle='#fff'; cx.fillRect(45,36,2,24); cx.fillRect(36,45,24,2);
-    cx.strokeStyle='#000'; cx.lineWidth=1; cx.strokeRect(44.5,35.5,3,25); cx.strokeRect(35.5,44.5,25,3);
-    hexEl.textContent='#'+col.map(function(v){return v.toString(16).padStart(2,'0')}).join('').toUpperCase();
-    loupe.style.left=Math.min(window.innerWidth-120,Math.max(8,x-48))+'px';
-    loupe.style.top=Math.min(window.innerHeight-150,Math.max(8,y-130))+'px';
-  }
-  var loupeOn=false;
-  toggle.addEventListener('click',function(){
-    loupeOn=!loupeOn; loupe.classList.toggle('on',loupeOn);
-    toggle.style.color=loupeOn?'#38bdf8':'';
-  });
-  window.addEventListener('pointermove',function(e){ if(loupeOn) drawLoupe(e.clientX,e.clientY); },{passive:true});
+  /* 2) 液态玻璃卡片：鼠标位置写入 CSS 变量 */
+  document.addEventListener('pointermove',function(e){
+    var card=e.target.closest && e.target.closest('#page-dashboard .card');
+    if(!card) return;
+    var r=card.getBoundingClientRect();
+    card.style.setProperty('--mx',(((e.clientX-r.left)/r.width)*100).toFixed(1)+'%');
+    card.style.setProperty('--my',(((e.clientY-r.top)/r.height)*100).toFixed(1)+'%');
+  },{passive:true});
   /* 3) 选区胶囊：拖选文字时弹簧浮现 */
   var cap=document.createElement('div'); cap.id='selCapsule';
   cap.innerHTML='<button type="button" data-a="copy">复制</button><button type="button" data-a="clear">取消</button>';
