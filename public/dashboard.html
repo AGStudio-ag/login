@@ -1337,6 +1337,70 @@ body.dark #page-dashboard .invite-hero{background:linear-gradient(135deg,#151923
   #page-dashboard > * + *{margin-top:16px}
 }
 
+
+/* ============================================================
+   v3 · Hero 质感强化 + 邀请按钮可点性修复
+   ============================================================ */
+/* Hero：多层光晕 + 细网格 + 顶部亮边 + 左侧强调线 */
+#page-dashboard .hero{
+  position:relative; overflow:hidden;
+  background:
+    radial-gradient(90% 140% at 100% 0%, rgba(99,102,241,.38) 0%, rgba(99,102,241,0) 55%),
+    radial-gradient(70% 100% at 0% 100%, rgba(139,92,246,.28) 0%, rgba(139,92,246,0) 60%),
+    radial-gradient(50% 80% at 50% 50%, rgba(14,165,233,.10) 0%, transparent 70%),
+    linear-gradient(145deg,#111827 0%,#1e1b4b 55%,#172554 100%);
+  border:1px solid #3730a3;
+  box-shadow:0 24px 50px -30px rgba(49,46,129,.8), inset 0 1px 0 rgba(255,255,255,.1);
+}
+/* 细网格底纹（极淡，营造工程图纸质感） */
+#page-dashboard .hero::before{
+  content:""; position:absolute; inset:0; pointer-events:none; border-radius:inherit;
+  background-image:
+    linear-gradient(rgba(148,163,184,.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148,163,184,.05) 1px, transparent 1px);
+  background-size:24px 24px;
+  opacity:1;
+}
+/* 大号装饰水印：右上角 AG 字母缩写，增加视觉记忆点 */
+#page-dashboard .hero::after{
+  content:"AG"; position:absolute; right:14px; top:-22px; pointer-events:none;
+  font:800 96px/1 var(--mono); letter-spacing:-.08em;
+  color:rgba(165,180,252,.08); user-select:none;
+}
+/* 顶部菲涅尔亮边 */
+#page-dashboard .hero .hero-kicker{
+  border-left:3px solid #818cf8; padding-left:10px; color:#c7d2fe;
+}
+/* 问候语加白，状态更亮 */
+#page-dashboard .hero h2{color:#fff;font-weight:700;text-shadow:0 2px 12px rgba(0,0,0,.25)}
+#page-dashboard .hero-status{color:#e2e8f0}
+/* 自动签到条：更通透 */
+#page-dashboard .hero-auto{
+  background:rgba(255,255,255,.06);border-color:rgba(165,180,252,.22);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+}
+/* 时间轴更亮 */
+#page-dashboard .hero-timeline{color:#cbd5e1}
+#page-dashboard .hero-timeline__dot{background:#818cf8;box-shadow:0 0 6px rgba(129,140,248,.7)}
+#page-dashboard .hero-timeline__sep{background:rgba(148,163,184,.35)}
+/* 查看记录：更明显的次级按钮 */
+#page-dashboard .hero-actions .btn:not(.btn-primary){
+  color:#e2e8f0;text-decoration:none;
+  border:1px solid rgba(148,163,184,.3);border-radius:10px;padding:0 14px;
+}
+#page-dashboard .hero-actions .btn:not(.btn-primary):hover{background:rgba(255,255,255,.1);border-color:rgba(165,180,252,.5)}
+/* 邀请按钮：明确可点——靛蓝实心 */
+#page-dashboard .invite-hero .btn-primary{
+  background:var(--q-accent);border-color:var(--q-accent);color:#fff;
+  font-weight:650;box-shadow:0 4px 12px -6px rgba(79,70,229,.6);
+}
+#page-dashboard .invite-hero .btn-primary:hover{background:#4338ca}
+/* 复制按钮：灰底但边框明确，不是禁用感 */
+#page-dashboard .invite-hero .btn-ghost{
+  border:1px solid var(--q-line);border-radius:8px;color:var(--q-ink);
+}
+@media(prefers-reduced-motion:reduce){#page-dashboard .hero::before{opacity:1}}
+
 </style>
 </head>
 <body>
