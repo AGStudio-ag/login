@@ -1124,6 +1124,85 @@ body.dark #page-dashboard .invite-hero{ background:linear-gradient(135deg,#17151
 #page-dashboard .tile-link{ border-radius:14px; }
 #page-dashboard .tile-link b{ letter-spacing:-.01em; }
 
+
+/* ============================================================
+   特效层 · 三层景深 / 贝塞尔流光 / 光学刻度 / 取色放大镜 / 选区胶囊
+   作用域 #page-dashboard，纯视觉，不改 .page display
+   ============================================================ */
+/* 1) 三层空间景深：900px 透视 + preserve-3d，JS 只改 --rx/--ry */
+#page-dashboard .hero{
+  perspective:900px;
+  transform-style:preserve-3d;
+  transform:rotateX(var(--fx-rx,0deg)) rotateY(var(--fx-ry,0deg));
+  transition:transform .35s cubic-bezier(.22,1,.36,1);
+  will-change:transform;
+}
+/* 三层：底板 0 / 中层几何 34px / 前景文字 56px */
+#page-dashboard .hero::before{ transform:translateZ(0px); }
+#page-dashboard .hero > div:first-child{ transform:translateZ(34px); transform-style:preserve-3d; }
+#page-dashboard .hero-actions{ transform:translateZ(56px); }
+/* 中层投影随倾角反向微移 */
+#page-dashboard .hero > div:first-child{
+  box-shadow:calc(var(--fx-sx,0px)) calc(var(--fx-sy,0px)) 24px -18px rgba(56,189,248,.28);
+  border-radius:14px;
+}
+/* 2) 贝塞尔流光：Hero 顶部一条 SVG 曲线光带（背景，不拦点击） */
+#page-dashboard .hero::after{
+  content:""; position:absolute; left:0; right:0; top:0; height:2px; pointer-events:none;
+  background:linear-gradient(90deg, transparent 0%, rgba(56,189,248,.1) 20%, rgba(125,211,252,.8) 50%, rgba(56,189,248,.1) 80%, transparent 100%);
+  background-size:220% 100%;
+  animation:fx-flow 6s ease-in-out infinite;
+}
+@keyframes fx-flow{ 0%,100%{background-position:120% 0} 50%{background-position:-20% 0} }
+@media(prefers-reduced-motion:reduce){ #page-dashboard .hero::after{animation:none}; #page-dashboard .hero{transform:none} }
+/* 引导弹窗（浮层）：靠右下，避免遮挡 Hero 签到按钮 */
+.tour-root.is-centered .tour-pop{ left:auto; right:24px; top:auto; bottom:90px; transform:none; }
+@media(max-width:719px){ .tour-root.is-centered .tour-pop{ left:12px; right:12px; bottom:calc(var(--tabbar-h,64px) + 16px); width:auto; } }
+/* 3) 光学焦距刻度尺：签到区上方的细刻度 */
+#page-dashboard .hero-actions{
+  position:relative;
+  padding-top:10px;
+}
+#page-dashboard .hero-actions::before{
+  content:""; position:absolute; left:0; right:0; top:0; height:4px; pointer-events:none;
+  background:repeating-linear-gradient(90deg, rgba(125,211,252,.45) 0 1px, transparent 1px 10px);
+  -webkit-mask-image:linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent);
+  mask-image:linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent);
+  opacity:.55;
+}
+/* 4) 7×7 取色放大镜：右下角工具，默认关闭，triple-click 或按钮开启 */
+#colorLoupe{
+  position:fixed; right:18px; bottom:calc(env(safe-area-inset-bottom) + 140px);
+  z-index:70; display:none; flex-direction:column; align-items:center; gap:6px;
+  padding:10px; border-radius:14px; background:rgba(10,18,32,.92);
+  border:1px solid rgba(56,189,248,.35); box-shadow:0 12px 32px -14px rgba(0,0,0,.6);
+}
+#colorLoupe.on{ display:flex; }
+#colorLoupe canvas{ width:96px;height:96px;border-radius:50%;border:1px solid rgba(255,255,255,.25); }
+#colorLoupe .hex{
+  font:700 11px/1.4 ui-monospace,Menlo,Consolas,monospace; color:#7dd3fc;
+  padding:3px 9px; border-radius:99px; background:rgba(56,189,248,.12); border:1px solid rgba(56,189,248,.3);
+}
+#loupeToggle{
+  position:fixed; right:18px; bottom:calc(env(safe-area-inset-bottom) + 76px);
+  z-index:70; width:38px;height:38px;border-radius:50%;
+  background:rgba(10,18,32,.86); color:#7dd3fc; border:1px solid rgba(56,189,248,.35);
+  display:grid;place-items:center;cursor:pointer;font-size:16px;
+}
+/* 5) 选区胶囊：拖选文字时浮现，pointer-events 仅自身 */
+#selCapsule{
+  position:fixed; z-index:70; display:none; gap:2px; padding:5px;
+  background:#0f172a; border:1px solid rgba(148,180,220,.2); border-radius:10px;
+  box-shadow:0 8px 24px -10px rgba(0,0,0,.55);
+}
+#selCapsule.on{ display:flex; animation:sel-pop .18s cubic-bezier(.34,1.4,.64,1); }
+@keyframes sel-pop{ from{opacity:0;transform:translateY(5px) scale(.94)} to{opacity:1;transform:none} }
+#selCapsule button{
+  border:0;background:transparent;color:#cbd5e1;font-size:11px;font-weight:600;
+  padding:5px 9px;border-radius:6px;cursor:pointer;
+}
+#selCapsule button:hover{ background:rgba(56,189,248,.16); color:#7dd3fc; }
+
 </style>
 </head>
 <body>
@@ -4281,5 +4360,92 @@ window.addEventListener('pagehide', () => { if (pollingTimer) { clearInterval(po
 
 init();
 </script>
+<script>
+/* 特效层 · 景深 / 取色放大镜 / 选区胶囊（不影响任何核心功能） */
+(function(){
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /* 1) 三层景深：鼠标在 Hero 内时微倾，离开复位 */
+  if(!reduce){
+    var hero=document.querySelector('#page-dashboard .hero');
+    if(hero){
+      hero.addEventListener('pointermove',function(e){
+        var r=hero.getBoundingClientRect();
+        var nx=(e.clientX-r.left)/r.width-.5, ny=(e.clientY-r.top)/r.height-.5;
+        hero.style.setProperty('--fx-rx',(-ny*5).toFixed(2)+'deg');
+        hero.style.setProperty('--fx-ry',(nx*6).toFixed(2)+'deg');
+        hero.style.setProperty('--fx-sx',(-nx*8).toFixed(1)+'px');
+        hero.style.setProperty('--fx-sy',(-ny*8).toFixed(1)+'px');
+      },{passive:true});
+      hero.addEventListener('pointerleave',function(){
+        ['--fx-rx','--fx-ry','--fx-sx','--fx-sy'].forEach(function(k){hero.style.setProperty(k,k.indexOf('rx')>-1||k.indexOf('ry')>-1?'0deg':'0px')});
+      });
+    }
+  }
+  /* 2) 7×7 光学取色放大镜：读元素计算色，不读页面像素 */
+  var toggle=document.createElement('button');
+  toggle.id='loupeToggle'; toggle.type='button'; toggle.title='取色放大镜';
+  toggle.textContent='⌖'; document.body.appendChild(toggle);
+  var loupe=document.createElement('div'); loupe.id='colorLoupe';
+  loupe.innerHTML='<canvas width="96" height="96"></canvas><span class="hex">#------</span>';
+  document.body.appendChild(loupe);
+  var cv=loupe.querySelector('canvas'),cx=cv.getContext('2d'),hexEl=loupe.querySelector('.hex');
+  function colorAt(x,y){
+    var el=document.elementFromPoint(x,y);
+    if(!el||el===toggle||loupe.contains(el)) return null;
+    var s=getComputedStyle(el),c=s.backgroundColor;
+    var m=c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+    if(!m) return null;
+    return [+m[1],+m[2],+m[3]];
+  }
+  function drawLoupe(x,y){
+    if(!cx) return;
+    var col=colorAt(x,y)||[240,244,250];
+    cx.clearRect(0,0,96,96);
+    var step=96/7;
+    for(var i=0;i<7;i++) for(var j=0;j<7;j++){
+      var d=Math.abs(i-3)+Math.abs(j-3);
+      cx.fillStyle='rgb('+col.map(function(v){return Math.max(0,Math.min(255,Math.round(v+(3-d)*3)))}).join(',')+')';
+      cx.fillRect(i*step,j*step,step+.5,step+.5);
+    }
+    cx.strokeStyle='rgba(255,255,255,.12)'; cx.lineWidth=.5;
+    for(var k=1;k<7;k++){ cx.beginPath();cx.moveTo(k*step,0);cx.lineTo(k*step,96);cx.stroke();cx.beginPath();cx.moveTo(0,k*step);cx.lineTo(96,k*step);cx.stroke(); }
+    cx.fillStyle='#fff'; cx.fillRect(45,36,2,24); cx.fillRect(36,45,24,2);
+    cx.strokeStyle='#000'; cx.lineWidth=1; cx.strokeRect(44.5,35.5,3,25); cx.strokeRect(35.5,44.5,25,3);
+    hexEl.textContent='#'+col.map(function(v){return v.toString(16).padStart(2,'0')}).join('').toUpperCase();
+    loupe.style.left=Math.min(window.innerWidth-120,Math.max(8,x-48))+'px';
+    loupe.style.top=Math.min(window.innerHeight-150,Math.max(8,y-130))+'px';
+  }
+  var loupeOn=false;
+  toggle.addEventListener('click',function(){
+    loupeOn=!loupeOn; loupe.classList.toggle('on',loupeOn);
+    toggle.style.color=loupeOn?'#38bdf8':'';
+  });
+  window.addEventListener('pointermove',function(e){ if(loupeOn) drawLoupe(e.clientX,e.clientY); },{passive:true});
+  /* 3) 选区胶囊：拖选文字时弹簧浮现 */
+  var cap=document.createElement('div'); cap.id='selCapsule';
+  cap.innerHTML='<button type="button" data-a="copy">复制</button><button type="button" data-a="clear">取消</button>';
+  document.body.appendChild(cap);
+  document.addEventListener('pointerup',function(){
+    setTimeout(function(){
+      var s=window.getSelection();
+      if(!s||s.isCollapsed||!String(s).trim()){ cap.classList.remove('on'); return; }
+      var r=s.getRangeAt(0).getBoundingClientRect();
+      cap.style.left=Math.max(8,Math.min(window.innerWidth-130,r.left+r.width/2-55))+'px';
+      cap.style.top=Math.max(8,r.top-42)+'px';
+      cap.classList.add('on');
+    },10);
+  });
+  cap.addEventListener('click',function(e){
+    var b=e.target.closest('button'); if(!b) return;
+    if(b.dataset.a==='copy'){
+      var t=String(window.getSelection()||'');
+      if(navigator.clipboard&&t) navigator.clipboard.writeText(t).catch(function(){});
+    }
+    window.getSelection().removeAllRanges(); cap.classList.remove('on');
+  });
+  document.addEventListener('pointerdown',function(e){ if(!cap.contains(e.target)) cap.classList.remove('on'); });
+})();
+</script>
+
 </body>
 </html>
