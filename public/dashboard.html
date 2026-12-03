@@ -1196,6 +1196,147 @@ body.tour-running #page-dashboard .hero-actions{ transform:none !important; }
 }
 #selCapsule button:hover{ background:rgba(56,189,248,.16); color:#7dd3fc; }
 
+
+/* ============================================================
+   v2 设计系统 · Quiet Precision（Operate 模式）
+   基于 Apple HIG / impeccable / jakub 规范
+   作用域 #page-dashboard，不碰 .page display / JS id / onclick
+   ============================================================ */
+#page-dashboard{
+  --q-accent:#4f46e5;
+  --q-accent-soft:#eef2ff;
+  --q-ink:#0f172a;
+  --q-muted:#64748b;
+  --q-faint:#94a3b8;
+  --q-line:#e2e8f0;
+  --q-radius:16px;
+  --q-fs-display:32px;
+  --q-fs-title:20px;
+  --q-fs-body:14px;
+  --q-fs-cap:12px;
+  --q-gap:8px;
+  --q-gap-group:20px;
+}
+/* 组间距 2× 组内距 */
+#page-dashboard > * + *{margin-top:var(--q-gap-group)}
+
+/* ---------- Hero：只回答"什么状态 + 做什么"，三行结构 ---------- */
+#page-dashboard .hero{
+  position:static; overflow:visible; display:block;
+  padding:24px 28px 26px; min-height:0;
+  background:linear-gradient(135deg,#0f172a 0%,#1e1b4b 100%);
+  border:1px solid #312e81; border-radius:var(--q-radius);
+  box-shadow:0 20px 40px -28px rgba(30,27,75,.55);
+}
+#page-dashboard .hero::before{ /* 光晕，鼠标跟随已在 JS 里 */
+  content:""; position:absolute; inset:0; pointer-events:none; border-radius:inherit;
+  background:radial-gradient(420px circle at var(--mx,50%) var(--my,50%), rgba(129,140,248,.16), transparent 65%);
+  opacity:0; transition:opacity .3s ease;
+}
+#page-dashboard .hero:hover::before{opacity:1}
+#page-dashboard .hero::after{display:none} /* 去掉流光细线（用户嫌杂） */
+#page-dashboard .hero-kicker{
+  font:600 11px/1.4 var(--mono); letter-spacing:.15em; color:#a5b4fc;
+  text-transform:uppercase; margin:0 0 8px;
+}
+#page-dashboard .hero h2{
+  font-size:var(--q-fs-title); font-weight:650; letter-spacing:-.03em;
+  line-height:1.3; margin:0 0 4px; color:#f8fafc;
+}
+#page-dashboard .hero-status{
+  font-size:var(--q-fs-body); color:#cbd5e1; margin:0 0 18px;
+  position:relative; padding-left:18px;
+}
+#page-dashboard .hero-status::before{ /* 状态点：呼吸 */
+  content:""; position:absolute; left:2px; top:.55em; width:7px; height:7px;
+  border-radius:50%; background:#818cf8; box-shadow:0 0 0 4px rgba(129,140,248,.18);
+  animation:q-breathe 3s ease-in-out infinite;
+}
+@keyframes q-breathe{0%,100%{opacity:.6;transform:scale(.9)}50%{opacity:1;transform:scale(1.1)}}
+@media(prefers-reduced-motion:reduce){#page-dashboard .hero-status::before{animation:none}}
+/* 时间轴：细进度条，弱化 */
+#page-dashboard .hero-timeline{
+  display:flex; align-items:center; gap:0; margin:0 0 20px;
+  font-size:var(--q-fs-cap); color:#94a3b8; flex-wrap:nowrap;
+}
+#page-dashboard .hero-timeline__item{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+#page-dashboard .hero-timeline__dot{width:5px;height:5px;background:#64748b}
+#page-dashboard .hero-timeline__sep{flex:1;height:1px;background:#334155;margin:0 8px}
+/* 自动签到条：降为内嵌细条，不再是独立大块 */
+#page-dashboard .hero-auto{
+  margin:0 0 20px; padding:10px 14px; border:1px solid #312e81; border-radius:10px;
+  background:rgba(255,255,255,.04);
+}
+#page-dashboard .hero-auto .row-title{font-size:var(--q-fs-body);color:#e2e8f0}
+#page-dashboard .hero-auto .row-sub{font-size:var(--q-fs-cap);color:#94a3b8}
+#page-dashboard .hero-auto__link{min-height:44px;padding:0 12px}
+/* 主操作：唯一强调色按钮 */
+#page-dashboard .hero-actions{display:flex;align-items:center;gap:16px;margin:0;flex-wrap:wrap}
+#page-dashboard .hero-actions .btn-primary{
+  background:var(--q-accent); border-color:var(--q-accent); color:#fff;
+  min-height:48px; padding:0 28px; font-size:15px; font-weight:650;
+  border-radius:12px; box-shadow:0 8px 20px -10px rgba(79,70,229,.7);
+}
+#page-dashboard .hero-actions .btn-primary:hover{background:#4338ca}
+#page-dashboard .hero-actions .btn:not(.btn-primary){
+  background:transparent;border:0;color:#94a3b8;box-shadow:none;
+  min-height:44px;text-decoration:underline;text-underline-offset:4px;font-size:var(--q-fs-body);
+}
+#page-dashboard .hero-actions .btn:not(.btn-primary):hover{color:#e2e8f0;background:transparent}
+
+/* ---------- 卡片：去投影，统一细边，圆角继承 ---------- */
+#page-dashboard .card{
+  border:1px solid var(--q-line); border-radius:var(--q-radius);
+  background:var(--surface); box-shadow:none;
+}
+#page-dashboard .card-heading{font-size:var(--q-fs-body);font-weight:600;color:var(--q-ink);margin-bottom:12px}
+#page-dashboard .card-heading .ico{color:var(--q-faint)}
+/* 主卡：签到状态卡 —— 强调色左缘 + 大数字 */
+#page-dashboard #signResult{font-size:15px!important;color:var(--q-ink)!important;font-weight:600}
+#page-dashboard .stat-num,
+#page-dashboard #creditsCount,
+#page-dashboard #streakCount{
+  font-family:var(--mono); font-size:var(--q-fs-display); font-weight:700;
+  letter-spacing:-.04em; color:var(--q-ink); font-variant-numeric:tabular-nums;
+}
+#page-dashboard .stat-row .stat--main .stat-num{color:var(--q-accent)}
+#page-dashboard .stat-label{font-size:var(--q-fs-cap);color:var(--q-muted)}
+/* 次级按钮统一灰阶 */
+#page-dashboard .btn-secondary,#page-dashboard .btn-ghost{box-shadow:none;font-weight:500}
+#page-dashboard #checkinBtn,#page-dashboard #sponsorCardBtn{min-height:44px}
+/* 打卡=次级操作：灰底，不与签到抢焦点 */
+#page-dashboard #checkinBtn.btn-primary{
+  background:var(--surface-hover);border-color:var(--q-line);color:var(--q-ink);
+  box-shadow:none;font-weight:600;
+}
+#page-dashboard #checkinBtn.btn-primary:hover{background:var(--q-line)}
+/* 邀请横幅：去金色，改中性 */
+#page-dashboard .invite-hero{
+  background:linear-gradient(135deg,#f8fafc,#f1f5f9);border-color:var(--q-line);box-shadow:none;
+}
+body.dark #page-dashboard .invite-hero{background:linear-gradient(135deg,#151923,#0f172a);border-color:#1e293b}
+#page-dashboard .invite-hero__tile,#page-dashboard .invite-hero__pill{background:#e2e8f0;color:var(--q-muted);border-color:transparent}
+#page-dashboard .invite-hero__title{font-size:var(--q-fs-body);color:var(--q-ink)}
+#page-dashboard .invite-hero__desc{font-size:var(--q-fs-cap);color:var(--q-muted)}
+#page-dashboard .invite-hero .btn-primary{background:var(--q-muted);border-color:var(--q-muted);color:#fff;min-height:44px;box-shadow:none}
+#page-dashboard .channel-row{box-shadow:none;border-color:var(--q-line)}
+#page-dashboard .channel-row__tile{background:#f1f5f9;color:var(--q-muted)}
+/* 工具窄条：灰阶，精简 */
+#page-dashboard .tile-link{
+  border:1px solid var(--q-line);border-radius:var(--q-radius);background:var(--surface);
+  box-shadow:none;padding:18px 20px;
+}
+#page-dashboard .tile-link:hover{border-color:var(--q-accent);background:var(--surface);transform:none;box-shadow:none}
+#page-dashboard .tile-link .ico{color:var(--q-faint)}
+#page-dashboard .tile-link b{font-size:var(--q-fs-body);color:var(--q-ink)}
+#page-dashboard .tile-link small,#page-dashboard .tile-link .tile-desc{font-size:var(--q-fs-cap);color:var(--q-muted)}
+/* 手机：收紧，保持层级 */
+@media(max-width:719px){
+  #page-dashboard .hero{padding:20px}
+  #page-dashboard .hero-actions .btn-primary{width:100%}
+  #page-dashboard > * + *{margin-top:16px}
+}
+
 </style>
 </head>
 <body>
