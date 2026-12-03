@@ -109,6 +109,38 @@ display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:11.
  .utility{grid-template-columns:1fr}
  .util{border-right:none;border-bottom:1px solid var(--line)}
 }
+
+/* ============================================================
+   视觉升级 · 纸张精密仪器（仅首页，不动文案/结构/JS）
+   ============================================================ */
+/* 纸纤维网格：极淡，不干扰阅读 */
+body{
+  background-image:
+    linear-gradient(rgba(176,141,87,.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(176,141,87,.045) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+/* 倒计时：精密刻度上沿 + 等宽数字 */
+.cdbar{ position:relative; }
+.cdbar::before{
+  content:""; position:absolute; left:0; right:0; top:-9px; height:5px;
+  background:repeating-linear-gradient(90deg, var(--gold) 0 1px, transparent 1px 12px);
+  opacity:.5;
+}
+.cd-timer, .cd-cell{ font-family:var(--mono); font-variant-numeric:tabular-nums; letter-spacing:-.03em; }
+/* 三科目录：朱红微光边（hover/focus，不影响静态） */
+.subject, .subject-card, [class*="subject"]{
+  transition: box-shadow .22s ease, border-color .22s ease;
+}
+.subject:hover, .subject-card:hover{
+  border-color:var(--red);
+  box-shadow: inset 3px 0 0 var(--red), 0 8px 24px -18px rgba(158,43,37,.5);
+}
+/* 章节编号：衬线大字 + 淡金描边感 */
+.n, .mark{ font-variant-numeric:lining-nums; }
+/* 页脚细线精度 */
+.foot{ border-top-color:var(--line); }
+
 </style>
 <link rel="stylesheet" href="./refine.css?v=4a591ac066">
 <link rel="stylesheet" href="./portal.css?v=602a24de47">

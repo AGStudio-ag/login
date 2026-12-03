@@ -1023,6 +1023,107 @@ body.dark .modal-mask { background:rgba(0,0,0,.8); }
 .tab-item[data-tab="more"]{position:relative}
 .tab-item .tab-dot{position:absolute;top:6px;right:calc(50% - 22px);width:8px;height:8px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px var(--bg)}
 .tab-dot.hidden{display:none!important}
+
+/* ============================================================
+   视觉升级 · AI 精密仪器语言（作用域 #page-dashboard）
+   只改视觉层：不动 HTML 结构 / 文案 / JS / .page display
+   ============================================================ */
+#page-dashboard{
+  --ai-accent:#38bdf8;          /* AI 青蓝：唯一强调色 */
+  --ai-accent-dim:rgba(56,189,248,.14);
+  --ai-ink:#e8eef7;
+}
+/* ---- Hero：精密网格 + 菲涅尔双向亮边 + 呼吸状态点 ---- */
+#page-dashboard .hero{
+  background:
+    radial-gradient(120% 130% at 88% 4%, rgba(56,189,248,.12) 0%, rgba(56,189,248,0) 52%),
+    radial-gradient(100% 100% at 0% 100%, rgba(37,99,235,.18) 0%, rgba(37,99,235,0) 60%),
+    #0b1220;
+  border-color:#1d2b45;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08), inset 0 -1px 0 rgba(0,0,0,.4), 0 18px 40px -24px rgba(0,0,0,.7);
+}
+/* 点阵肌理：纯背景，无 DOM 元素、不拦截点击 */
+#page-dashboard .hero::before{
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background-image:radial-gradient(rgba(148,180,220,.16) 1px, transparent 1px);
+  background-size:18px 18px;
+  -webkit-mask-image:radial-gradient(130% 120% at 78% 0%, #000 10%, transparent 72%);
+  mask-image:radial-gradient(130% 120% at 78% 0%, #000 10%, transparent 72%);
+}
+/* 顶部菲涅尔亮边（细线） */
+#page-dashboard .hero::after{
+  content:""; position:absolute; left:14%; right:14%; top:0; height:1px; pointer-events:none;
+  background:linear-gradient(90deg, transparent, rgba(125,211,252,.55), transparent);
+}
+/* kicker 改成精密等宽标签 */
+#page-dashboard .hero-kicker{
+  font-family:var(--mono); font-size:10px; letter-spacing:.18em;
+  color:#7dd3fc; text-transform:uppercase;
+}
+/* 问候语：字重收紧，字号克制 */
+#page-dashboard .hero h2{ font-size:clamp(22px,3.4vw,30px); letter-spacing:-.045em; }
+/* 状态行前的呼吸点（纯 CSS，不新增 DOM） */
+#page-dashboard .hero-status{ position:relative; padding-left:16px; color:#94a3b8; }
+#page-dashboard .hero-status::before{
+  content:""; position:absolute; left:2px; top:.55em; width:6px; height:6px; border-radius:50%;
+  background:var(--ai-accent); box-shadow:0 0 0 3px rgba(56,189,248,.16), 0 0 12px rgba(56,189,248,.6);
+  animation:ai-breathe 2.6s ease-in-out infinite;
+}
+@keyframes ai-breathe{ 0%,100%{opacity:.55;transform:scale(.85)} 50%{opacity:1;transform:scale(1.15)} }
+@media(prefers-reduced-motion:reduce){ #page-dashboard .hero-status::before{animation:none} }
+/* 时间轴：精密仪器刻度感 */
+#page-dashboard .hero-timeline__dot{ width:5px;height:5px;box-shadow:0 0 0 2px rgba(125,211,252,.18) }
+/* 自动签到状态卡：玻璃拟物但收紧 */
+#page-dashboard .hero-auto{
+  background:rgba(255,255,255,.03); border:1px solid rgba(148,180,220,.12);
+  border-radius:12px; padding:11px 13px; margin-top:14px;
+}
+#page-dashboard .hero-auto .badge-success{
+  background:rgba(56,189,248,.12); color:#7dd3fc; border-color:rgba(56,189,248,.28);
+}
+/* 签到主按钮：青蓝强调 + 微光 */
+#page-dashboard .hero-actions .btn-primary{
+  background:linear-gradient(180deg,#38bdf8,#0ea5e9); border-color:#38bdf8; color:#06121f;
+  font-weight:800; box-shadow:0 6px 18px -8px rgba(56,189,248,.65), inset 0 1px 0 rgba(255,255,255,.35);
+}
+#page-dashboard .hero-actions .btn-primary:hover{ background:linear-gradient(180deg,#7dd3fc,#38bdf8); }
+/* 次级按钮：绝缘感 */
+#page-dashboard .hero-actions .btn:not(.btn-primary){
+  border-color:rgba(148,180,220,.22); color:#cbd5e1;
+}
+
+/* ---- 卡片：去杂色，统一灰阶 + 精密细边 ---- */
+#page-dashboard .card{
+  border-radius:14px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.6), 0 1px 2px rgba(16,24,40,.03);
+}
+body.dark #page-dashboard .card{ box-shadow:inset 0 1px 0 rgba(255,255,255,.04), 0 1px 2px rgba(0,0,0,.3); }
+/* 所有多色图标统一收敛为墨灰（签到主按钮除外） */
+#page-dashboard .card .card-heading .ico,
+#page-dashboard #sponsorCardTitle ~ .ico,
+#page-dashboard .tile-link > .ico{ color:#64748b !important; }
+/* 关键数字：等宽精密 */
+#page-dashboard .stat-num,
+#page-dashboard #creditsCount,
+#page-dashboard #streakCount{
+  font-family:var(--mono); font-weight:700; letter-spacing:-.05em;
+  font-feature-settings:"tnum";
+}
+#page-dashboard .stat-row .stat--main .stat-num{ color:#0ea5e9; }
+/* 邀请横幅：黄色去饱和成中性暖灰，只保留一点暖意 */
+#page-dashboard .invite-hero{
+  background:linear-gradient(135deg,#fffdf9,#fff9f2);
+  border-color:#e8e0d4;
+}
+body.dark #page-dashboard .invite-hero{ background:linear-gradient(135deg,#171511,#100e0b); border-color:#3a342a; }
+#page-dashboard .invite-hero__tile{ background:#f2ede5; color:#78716c; }
+#page-dashboard .invite-hero__pill{ background:#f5f0e8; color:#78716c; border-color:#e5ddd0; }
+/* QQ 频道行：中性 */
+#page-dashboard .channel-row__tile{ background:#f1f5f9; color:#475569; }
+/* 工具卡：细线仪器感 */
+#page-dashboard .tile-link{ border-radius:14px; }
+#page-dashboard .tile-link b{ letter-spacing:-.01em; }
+
 </style>
 </head>
 <body>
