@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh">
 <head>
 <meta charset="UTF-8">
@@ -1400,6 +1400,44 @@ body.dark #page-dashboard .invite-hero{background:linear-gradient(135deg,#151923
   border:1px solid var(--q-line);border-radius:8px;color:var(--q-ink);
 }
 @media(prefers-reduced-motion:reduce){#page-dashboard .hero::before{opacity:1}}
+
+
+/* ===== v4 清晰液态玻璃：去掉模糊光晕，文字锐利 ===== */
+#page-dashboard .hero{
+  background:
+    linear-gradient(135deg, rgba(255,255,255,.09) 0%, rgba(255,255,255,.02) 40%, transparent 62%),
+    radial-gradient(110% 150% at 100% 0%, rgba(99,102,241,.24) 0%, transparent 55%),
+    linear-gradient(155deg,#1e293b 0%,#1e1b4b 52%,#111827 100%);
+  border:1px solid rgba(148,163,184,.32);
+  border-top-color:rgba(255,255,255,.45);
+  border-left-color:rgba(255,255,255,.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.32),
+    inset 1px 0 0 rgba(255,255,255,.1),
+    inset 0 -1px 0 rgba(0,0,0,.3),
+    0 22px 44px -28px rgba(15,23,42,.8);
+}
+/* 去掉大范围模糊光晕，换成清晰斜切高光带 */
+#page-dashboard .hero::before{
+  background:linear-gradient(112deg, transparent 0%, transparent 33%, rgba(255,255,255,.075) 39%, rgba(255,255,255,.02) 46%, transparent 53%);
+  opacity:1;
+}
+/* AG 水印保留但更克制，移到底部右侧不干扰文字 */
+#page-dashboard .hero::after{
+  right:16px; bottom:-30px; top:auto;
+  font-size:100px; color:rgba(148,163,184,.065);
+}
+/* 自动签到条：清晰边框，去掉 backdrop-filter */
+#page-dashboard .hero-auto,#page-dashboard .hero__side > *{
+  background:rgba(255,255,255,.07);
+  border:1px solid rgba(148,163,184,.26);
+  border-radius:12px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14);
+  backdrop-filter:none; -webkit-backdrop-filter:none;
+}
+/* 文字锐利高对比 */
+#page-dashboard .hero h2{color:#fff;font-weight:700}
+#page-dashboard .hero-status,#page-dashboard .hero .lede,#page-dashboard .hero p{color:#e2e8f0}
 
 </style>
 </head>
