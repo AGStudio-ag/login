@@ -1162,6 +1162,11 @@ body.dark #page-dashboard .invite-hero{ background:linear-gradient(135deg,#17151
 }
 @keyframes fx-flow{ 0%,100%{background-position:120% 0} 50%{background-position:-20% 0} }
 @media(prefers-reduced-motion:reduce){ #page-dashboard .hero::after{animation:none}; #page-dashboard .hero{transform:none} }
+/* Tour 期间：关闭 Hero 景深变换，避免 getBoundingClientRect 被 3D 变换偏移 */
+body.tour-running #page-dashboard .hero{ transform:none !important; }
+body.tour-running #page-dashboard .hero > div:first-child{ transform:none !important; }
+body.tour-running #page-dashboard .hero-actions{ transform:none !important; }
+.tour-spot.is-scrolling{ opacity:0; }
 /* 引导弹窗（浮层）：靠右下，避免遮挡 Hero 签到按钮 */
 .tour-root.is-centered .tour-pop{ left:auto; right:24px; top:auto; bottom:90px; transform:none; }
 @media(max-width:719px){ .tour-root.is-centered .tour-pop{ left:12px; right:12px; bottom:calc(var(--tabbar-h,64px) + 16px); width:auto; } }
@@ -2504,12 +2509,21 @@ function tourPosition() {
     return;
   }
 
-  const r = target.getBoundingClientRect();
-  // 目标不在可视区时先滚进来，scroll 事件会再次触发定位
-  if (r.top < 72 || r.bottom > window.innerHeight - 80) {
+  // 目标不在可视区：先滚动，滚动结束后再定位（避免用旧坐标画框造成卡顿滑动）
+  var pre = target.getBoundingClientRect();
+  if (pre.top < 72 || pre.bottom > window.innerHeight - 80) {
+    spot.classList.add('is-scrolling');
     target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    var settle = function(){
+      spot.classList.remove('is-scrolling');
+      tourPosition();
+    };
+    if ('onscrollend' in window) window.addEventListener('scrollend', settle, {once:true});
+    else setTimeout(settle, 420);
+    return;
   }
 
+  const r = pre;
   const pad = 6;
   const left = Math.max(4, r.left - pad);
   const top = Math.max(4, r.top - pad);
@@ -2582,6 +2596,7 @@ function openTour(opts) {
   tourLastFocus = document.activeElement;
   root.classList.add('is-open');
   root.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('tour-running');
   document.body.style.overflow = 'hidden';
   tourRender();
   setTimeout(() => {
@@ -2596,6 +2611,7 @@ function closeTour() {
   tourActive = false;
   const root = document.getElementById('tourRoot');
   if (root) { root.classList.remove('is-open'); root.setAttribute('aria-hidden', 'true'); }
+  document.body.classList.remove('tour-running');
   document.body.style.overflow = '';
   if (!tourReplay) {
     localStorage.setItem(tourDismissKey(), '1');

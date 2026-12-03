@@ -134,6 +134,13 @@ h2{font-size:24px;font-weight:900;line-height:1.3}
   background:radial-gradient(circle,rgba(242,187,65,.22) 0%,rgba(143,217,195,.16) 38%,transparent 70%);
   transform:translate(-50%,-50%);transition:opacity .45s ease;mix-blend-mode:multiply}
 .auth-glow.on{opacity:1}
+/* 液态玻璃跟随：光晕移到光标位置 */
+.auth-glow{
+  left:var(--lx,50%); top:var(--ly,30%);
+  background:radial-gradient(circle, rgba(56,189,248,.16) 0%, rgba(125,211,252,.09) 34%, rgba(143,217,195,.05) 52%, transparent 70%);
+  transition:left .25s cubic-bezier(.22,1,.36,1), top .25s cubic-bezier(.22,1,.36,1), opacity .45s ease;
+  mix-blend-mode:normal;
+}
 .auth .wrap{position:relative;z-index:1}
 /* 导航下划线 */
 .nav a{position:relative;padding-bottom:3px}
@@ -651,48 +658,17 @@ async function submitLogin(e){
 })();
 </script>
 <script>
-/* 特效层 · 磁力微点向量场（仅背景，pointer-events 由父级 auth-glow 保证） */
+/* 特效层 · 液态玻璃鼠标跟随（替代原磁力点阵，纯 CSS 变量，无 Canvas） */
 (function(){
-  var host = document.getElementById('authGlow');
-  if (!host || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  var cv = document.createElement('canvas');
-  cv.setAttribute('aria-hidden','true');
-  cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;';
-  var ctx = cv.getContext ? cv.getContext('2d') : null;
-  if (!ctx) return;
-  host.appendChild(cv);
-  var W=0,H=0,pts=[],mx=-999,my=-999,raf=0;
-  function resize(){
-    var r=host.getBoundingClientRect(); W=Math.max(1,Math.floor(r.width)); H=Math.max(1,Math.floor(r.height));
-    var dpr=Math.min(window.devicePixelRatio||1,2);
-    cv.width=W*dpr; cv.height=H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
-    pts=[]; var step=22;
-    for(var y=step/2;y<H;y+=step) for(var x=step/2;x<W;x+=step) pts.push({x:x,y:y,r:1.1});
+  var stage = document.querySelector('.auth') || document.body;
+  function move(e){
+    var r = stage.getBoundingClientRect();
+    stage.style.setProperty('--lx', (((e.clientX-r.left)/r.width)*100).toFixed(1)+'%');
+    stage.style.setProperty('--ly', (((e.clientY-r.top)/r.height)*100).toFixed(1)+'%');
   }
-  function tick(){
-    ctx.clearRect(0,0,W,H);
-    var near = mx>-900;
-    for(var i=0;i<pts.length;i++){
-      var p=pts[i],dx=p.x-mx,dy=p.y-my,d=Math.sqrt(dx*dx+dy*dy)||1;
-      var f = near ? Math.exp(-(d*d)/(2*90*90)) : 0;
-      var ox = near ? (dx/d)*f*9 : 0, oy = near ? (dy/d)*f*9 : 0;
-      var rad = 1.1 + f*1.9;
-      ctx.beginPath(); ctx.arc(p.x+ox,p.y+oy,rad,0,Math.PI*2);
-      ctx.fillStyle = f>.05 ? 'rgba(56,189,248,'+(0.28+f*0.5)+')' : 'rgba(148,180,220,.16)';
-      ctx.fill();
-    }
-    raf=requestAnimationFrame(tick);
-  }
-  resize(); tick();
-  window.addEventListener('resize',resize,{passive:true});
-  window.addEventListener('pointermove',function(e){
-    var r=host.getBoundingClientRect();
-    mx=e.clientX-r.left; my=e.clientY-r.top;
-  },{passive:true});
-  window.addEventListener('pointerleave',function(){ mx=my=-999; });
-  document.addEventListener('visibilitychange',function(){
-    if(document.hidden){ cancelAnimationFrame(raf); }
-    else { raf=requestAnimationFrame(tick); }
+  stage.addEventListener('pointermove', move, {passive:true});
+  stage.addEventListener('pointerleave', function(){
+    stage.style.setProperty('--lx','50%'); stage.style.setProperty('--ly','30%');
   });
 })();
 </script>
