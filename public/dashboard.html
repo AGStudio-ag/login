@@ -1439,6 +1439,87 @@ body.dark #page-dashboard .invite-hero{background:linear-gradient(135deg,#151923
 #page-dashboard .hero h2{color:#fff;font-weight:700}
 #page-dashboard .hero-status,#page-dashboard .hero .lede,#page-dashboard .hero p{color:#e2e8f0}
 
+
+/* ============================================================
+   v5 首屏减负 + 焦点强化 + 触控区达标
+   纯样式层，不改结构/文案/JS
+   ============================================================ */
+/* ---------- 1. 顶部提示条收紧，把首屏还给内容 ---------- */
+#page-dashboard ~ .net-tip,
+.net-tip{ padding:9px 12px; margin-bottom:10px; font-size:12px; line-height:1.5; gap:8px; }
+.net-tip__close{ min-width:44px; min-height:44px; margin:-10px -8px -10px 0; display:grid; place-items:center; }
+#noticeCard{ margin-bottom:12px !important; }
+#noticeCard .card-heading{ margin-bottom:6px; }
+/* 网络重试条同理 */
+.data-retry{ padding:9px 12px; margin-bottom:10px; font-size:12px; }
+.data-retry button{ min-height:44px; padding:0 14px; }
+
+/* ---------- 2. Hero 重整：主信息突出、次信息收敛、底部不被裁 ---------- */
+#page-dashboard .hero{ padding:22px 24px 24px; }
+/* 问候语：更大更明确，成为视觉起点 */
+#page-dashboard .hero h2{
+  font-size:clamp(22px,3.6vw,28px); font-weight:700; letter-spacing:-.035em;
+  line-height:1.25; margin:0 0 6px;
+}
+/* 状态行：紧跟问候，作为主信息 */
+#page-dashboard .hero-status{ font-size:14px; margin:0 0 14px; }
+/* 时间轴：降为一行细刻度，弱化（信息重复，不再抢视线） */
+#page-dashboard .hero-timeline{
+  margin:0 0 14px; font-size:11px; opacity:.72; gap:0;
+}
+#page-dashboard .hero-timeline__sep{ margin:0 6px; }
+/* 自动签到条：主信息卡，边框更明确 */
+#page-dashboard .hero-auto{
+  margin:0 0 18px; padding:12px 14px;
+  background:rgba(255,255,255,.08);
+  border:1px solid rgba(148,163,184,.3);
+  border-radius:12px;
+}
+#page-dashboard .hero-auto .row-title{ font-size:14px; font-weight:600; }
+#page-dashboard .hero-auto__link{ min-height:44px; padding:0 14px; border-radius:9px; }
+/* 主按钮：占满一行、更高，明确唯一焦点 */
+#page-dashboard .hero-actions{ gap:12px; margin:0; }
+#page-dashboard .hero-actions .btn-primary{
+  min-height:52px; font-size:16px; font-weight:700; border-radius:13px;
+}
+#page-dashboard .hero-actions .btn:not(.btn-primary){
+  min-height:44px; padding:0 16px; border-radius:10px;
+}
+/* 水印更克制，移出内容区 */
+#page-dashboard .hero::after{
+  right:-8px; bottom:-44px; font-size:120px; color:rgba(148,163,184,.05);
+}
+
+/* ---------- 3. 卡片间距统一，层级清晰 ---------- */
+#page-dashboard > * + *{ margin-top:18px; }
+/* 邀请横幅：更紧凑，按钮达标 */
+#page-dashboard .invite-hero{ padding:16px 18px; }
+#page-dashboard .invite-hero .btn-primary{ min-height:44px; padding:0 18px; }
+#page-dashboard .invite-hero .btn-ghost,
+#page-dashboard .invite-hero__row .btn{
+  min-height:44px; min-width:44px; padding:0 14px; border-radius:9px;
+}
+/* QQ 频道行：紧凑 */
+#page-dashboard .channel-row{ padding:13px 16px; }
+/* 工具卡按钮达标 */
+#page-dashboard .tile-link > button,
+#page-dashboard #kaoyanBtn{ min-height:44px; padding:0 16px; }
+/* 打卡/会员按钮达标 */
+#page-dashboard #checkinBtn,
+#page-dashboard #sponsorCardBtn{ min-height:44px; padding:0 16px; }
+
+/* ---------- 4. 手机端：赞助球避开 tabbar ---------- */
+@media(max-width:899px){
+  .ag-assist{ bottom:calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 16px) !important; }
+  #page-dashboard .hero{ padding:18px 18px 20px; }
+  #page-dashboard .hero-actions .btn-primary{ width:100%; }
+  /* 主按钮占满，次按钮同行右侧（省 60px 首屏高度） */
+  #page-dashboard .hero-actions{ flex-direction:row; align-items:center; gap:10px; }
+  #page-dashboard .hero-actions .btn-primary{ flex:1 1 auto; width:auto; }
+  #page-dashboard .hero-actions .btn:not(.btn-primary){ flex:0 0 auto; width:auto; padding:0 14px; }
+  #page-dashboard > * + *{ margin-top:14px; }
+}
+
 </style>
 </head>
 <body>
