@@ -182,13 +182,13 @@ body{
 <header class="masthead">
   <div class="topbar">
     <div class="brand"><span class="mark">27</span><span class="name">研考备考资料库</span><span class="en sans">Study Archive</span></div>
-    <div class="topmeta sans">2027 考研 · 个人复习资料 · 进度存于本机</div>
+    <div class="topmeta sans">政治 · 英语 · 数学 · 免费开放 · 进度存于本机</div>
   </div>
 </header>
 
 <section class="hero">
   <div>
-    <p class="kicker sans">DEMO · THREE SUBJECTS · ONE PLACE</p>
+    <p class="kicker sans">FREE · THREE SUBJECTS · ONE PLACE</p>
     <h1>把三科资料<br>收进<em>一个书架</em></h1>
     <p class="lede">政治、英语、数学——每科都有独立主页，进去之后板块之间随手切换，<b>不必再退回这里找入口</b>。手册、题库、真题、图表，都放在它该在的地方。</p>
   </div>
@@ -198,9 +198,9 @@ body{
 <section class="cdbar">
   <div class="cdinner">
     <div class="cd-left">
-      <p class="cd-kicker sans">COUNTDOWN TO EXAM</p>
-      <h2>距 2027 考研初试</h2>
-      <p class="cd-date sans" id="cdDate">2026 年 12 月 19 日</p>
+      <p class="cd-kicker sans">COUNTDOWN TO GRADUATION</p>
+      <h2>距 2027 毕业</h2>
+      <p class="cd-date sans" id="cdDate">2027 年 6 月 20 日</p>
       <span class="cd-phase sans" id="cdPhase">—</span>
     </div>
     <div class="cd-timer" id="cdTimer" aria-live="polite">
@@ -256,36 +256,36 @@ body{
 </main>
 
 <footer class="foot">
-  <span>个人备考资料，仅供自己复习使用。</span>
-  <span class="sans">PROGRESS SAVED LOCALLY · 2027</span>
+  <span>AG 工作室 · 免费开放的学习资料库。</span>
+  <span class="sans">PROGRESS SAVED LOCALLY · FREE TO USE</span>
 </footer>
 <script src="./portal.js?v=d9e06705a1"></script>
 <script>
-/* 2027 考研初试倒计时：2026-12-19 上午 8:30 开考 */
+/* 2027 毕业倒计时：2027-06-20 上午 9:00 */
 (function(){
-  var target = new Date(2026, 11, 19, 8, 30, 0);
+  var target = new Date(2027, 5, 20, 9, 0, 0);
   var dEl=document.getElementById('cdD'),hEl=document.getElementById('cdH'),
       mEl=document.getElementById('cdM'),sEl=document.getElementById('cdS'),
       phEl=document.getElementById('cdPhase'),dtEl=document.getElementById('cdDate'),
       tmEl=document.getElementById('cdTimer');
   if(!dEl) return;
   var wd=['日','一','二','三','四','五','六'];
-  dtEl.textContent='2026 年 12 月 19 日 · 周'+wd[target.getDay()]+' · 上午 8:30 开考';
+  dtEl.textContent='2027 年 6 月 20 日 · 周'+wd[target.getDay()]+' · 上午 9:00';
   function pad(n){return n<10?'0'+n:''+n}
   function phase(days){
-    if(days>120)return '基础期 · 还有充裕时间';
-    if(days>60) return '强化期 · 建议进入专项突破';
-    if(days>30) return '冲刺前期 · 真题为主';
-    if(days>14) return '冲刺期 · 高频考点复盘';
-    if(days>7)  return '最后两周 · 错题优先';
-    if(days>0)  return '最后一周 · 只看速记表';
-    return '初试进行中/已结束';
+    if(days>180)return '新旅程 · 慢慢来';
+    if(days>120)return '学期中 · 按自己的节奏走';
+    if(days>60) return '下半场 · 实习与论文并行';
+    if(days>30) return '毕业季 · 论文定稿与答辩';
+    if(days>7)  return '最后一周 · 收拾行囊';
+    if(days>0)  return '就在眼前 · 前程似锦';
+    return '已毕业 · 江湖再见';
   }
   function tick(){
     var now=Date.now(),diff=target.getTime()-now;
     if(diff<=0){
-      tmEl.innerHTML='<span class="cd-done">初试已开始 · 稳住心态</span>';
-      phEl.textContent='初试进行中/已结束';
+      tmEl.innerHTML='<span class="cd-done">毕业快乐 · 前程似锦</span>';
+      phEl.textContent='已毕业 · 江湖再见';
       return;
     }
     var d=Math.floor(diff/86400000),

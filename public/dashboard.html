@@ -1764,11 +1764,11 @@ body.dark #page-dashboard .invite-hero{background:linear-gradient(135deg,#151923
         </div>
 
         <div class="home-grid">
-          <div class="tile-link" id="kaoyanCard" onclick="goPage('feedback')">
+          <div class="tile-link" id="kaoyanCard" onclick="window.open('/kaoyan/','_blank')">
             <svg class="ico" style="color:var(--purple);"><use href="#i-star"/></svg>
-            <b>考研意向预约</b>
-            <p class="tile-desc" style="font-size:11.5px;line-height:1.5;color:var(--text-secondary);margin:0;">正在筹备考研项目。有意向的同学点一下预约，我们上线时会第一时间通知你。</p>
-            <button class="btn btn-primary btn-sm" id="kaoyanBtn" onclick="event.stopPropagation();reserveKaoyan()" style="align-self:flex-start;">我要考研</button>
+            <b>考研资料库</b>
+            <p class="tile-desc" style="font-size:11.5px;line-height:1.5;color:var(--text-secondary);margin:0;">政治、英语、数学三科资料，手册、题库、真题一站齐备，免费开放。</p>
+            <button class="btn btn-primary btn-sm" id="kaoyanBtn" onclick="event.stopPropagation();window.open('/kaoyan/','_blank')" style="align-self:flex-start;">进入资料库</button>
             <svg class="ico tile-arrow"><use href="#i-chevron-right"/></svg>
           </div>
           <div class="tile-link" onclick="goPage('feedback')">
@@ -2696,23 +2696,16 @@ if (document.startViewTransition) { document.documentElement.classList.add('has-
 applyTheme(localStorage.getItem('dashboardTheme') || 'light');
 
 /* ============================================================
-   考研意向预约
+   考研资料库入口（已开放）
    ============================================================ */
 function renderKaoyan() {
+  // 资料库已开放：入口固定为跳转，不再显示旧的"意向预约"状态
   const btn = document.getElementById('kaoyanBtn');
   if (!btn) return;
-  const done = !!(currentUser && currentUser.kaoyanIntent);
-  btn.textContent = done ? '✓ 已预约' : '我要考研';
-  btn.disabled = done;
-  btn.classList.toggle('btn-secondary', done);
-  btn.classList.toggle('btn-primary', !done);
-  const card = document.getElementById('kaoyanCard');
-  if (card) {
-    const p = card.querySelector('p');
-    if (p) p.textContent = done
-      ? '已预约成功！考研项目上线后会第一时间通知你，感谢支持。'
-      : '正在筹备考研项目。有意向的同学点一下预约，我们上线时会第一时间通知你。';
-  }
+  btn.textContent = '进入资料库';
+  btn.disabled = false;
+  btn.classList.remove('btn-secondary');
+  btn.classList.add('btn-primary');
 }
 
 async function reserveKaoyan() {
