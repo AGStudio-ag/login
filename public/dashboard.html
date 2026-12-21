@@ -1764,11 +1764,11 @@ body.dark #page-dashboard .invite-hero{background:linear-gradient(135deg,#151923
         </div>
 
         <div class="home-grid">
-          <div class="tile-link" id="kaoyanCard" onclick="window.open('/kaoyan/','_blank')">
+          <div class="tile-link" id="kaoyanCard" onclick="openKaoyan()">
             <svg class="ico" style="color:var(--purple);"><use href="#i-star"/></svg>
             <b>考研资料库</b>
-            <p class="tile-desc" style="font-size:11.5px;line-height:1.5;color:var(--text-secondary);margin:0;">政治、英语、数学三科资料，手册、题库、真题一站齐备，免费开放。</p>
-            <button class="btn btn-primary btn-sm" id="kaoyanBtn" onclick="event.stopPropagation();window.open('/kaoyan/','_blank')" style="align-self:flex-start;">进入资料库</button>
+            <p class="tile-desc" style="font-size:11.5px;line-height:1.5;color:var(--text-secondary);margin:0;">政治、英语、数学、数电、文职五科资料，手册、题库、真题一站齐备，免费开放。</p>
+            <button class="btn btn-primary btn-sm" id="kaoyanBtn" onclick="event.stopPropagation();openKaoyan()" style="align-self:flex-start;">进入资料库</button>
             <svg class="ico tile-arrow"><use href="#i-chevron-right"/></svg>
           </div>
           <div class="tile-link" onclick="goPage('feedback')">
@@ -2698,6 +2698,14 @@ applyTheme(localStorage.getItem('dashboardTheme') || 'light');
 /* ============================================================
    考研资料库入口（已开放）
    ============================================================ */
+// 统一入口：跳转到对外完全开放的完整资料站（新标签页）
+function openKaoyan() {
+  var url = 'https://dbzz.agai.online/';
+  var w = window.open(url, '_blank', 'noopener,noreferrer');
+  // 少数浏览器/环境拦截 window.open 时，降级为同页跳转，保证入口永远可用
+  if (!w) { window.location.href = url; }
+}
+
 function renderKaoyan() {
   // 资料库已开放：入口固定为跳转，不再显示旧的"意向预约"状态
   const btn = document.getElementById('kaoyanBtn');
