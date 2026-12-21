@@ -2701,9 +2701,17 @@ applyTheme(localStorage.getItem('dashboardTheme') || 'light');
 // 统一入口：跳转到对外完全开放的完整资料站（新标签页）
 function openKaoyan() {
   var url = 'https://dbzz.agai.online/';
-  var w = window.open(url, '_blank', 'noopener,noreferrer');
-  // 少数浏览器/环境拦截 window.open 时，降级为同页跳转，保证入口永远可用
-  if (!w) { window.location.href = url; }
+  // 用 <a target=_blank> 模拟点击：始终新开标签，绝不覆盖当前仪表盘页面。
+  // 注意：不要用 window.open(url,'_blank','noopener')——带 noopener 时它返回 null，
+  // 若据此判断"被拦截"降级为 location.href 会把用户当前页也跳走（曾踩坑）。
+  var a = document.createElement('a');
+  a.href = url;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
 }
 
 function renderKaoyan() {
