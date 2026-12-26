@@ -45,6 +45,7 @@ function getServiceHealth(mongoose) {
     nginx: host ? host.nginx : null,
     containers: host && Array.isArray(host.containers) ? host.containers : [],
     endpoints: host && Array.isArray(host.endpoints) ? host.endpoints : [],
+    aiUsage: (host && host.aiUsage) || null,
     database: { connected: dbState === 1, state: dbState, name: mongoose.connection.name },
     backups: { count: files.length, latest: files[0] || null, files },
     billing: {

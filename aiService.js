@@ -61,6 +61,30 @@ async function draftFeedbackReply({ title, content, studentId }) {
   }
 }
 
+async function assistantAnswer({ question, facts }) {
+  const sys = '你是「AG 智能考勤」网站的用户助手，只根据下面提供的站内事实回答，用简洁礼貌的中文，不超过 180 字。'
+    + '不要编造任何政策、补偿、价格、权限或功能；不要输出 Markdown 标题或列表符号；不要索要或复述密码、学号、邮箱、验证码。'
+    + '如果用户问题超出事实范围，回答：「这个问题我暂时不确定，建议点『留言反馈』联系管理员，我们会尽快回复。」\n\n'
+    + '【站内事实】\n' + String(facts || '').slice(0, 2500);
+  const text = await chat([
+    { role: 'system', content: sys },
+    { role: 'user', content: redact(question).slice(0, 500) }
+  ], { timeout: 20000 });
+  return String(text).replace(/^```|```$/g, '').trim().slice(0, 600);
+}
+
+async function polishNotice({ text, scene = 'notice' }) {
+  const sceneDesc = scene === 'email' ? '群发邮件正文' : scene === 'sponsor' ? '给赞助者的专属通知' : '站内公告通知';
+  const sys = '你是中文文案助手。把用户给的原稿润色成适合作为「' + sceneDesc + '」发布的版本：'
+    + '语气礼貌、简洁清晰、段落分明，保留原意与所有具体数字/时间，不新增任何承诺、补偿或未提供的信息。'
+    + '只输出润色后的正文，不要解释、不要加标题。';
+  const out = await chat([
+    { role: 'system', content: sys },
+    { role: 'user', content: redact(text).slice(0, 1800) }
+  ], { timeout: 20000 });
+  return String(out).trim().slice(0, 2000);
+}
+
 function getStatus() {
   return {
     configured: !!AI_KEY,
@@ -70,4 +94,4 @@ function getStatus() {
   };
 }
 
-module.exports = { getStatus, draftFeedbackReply, chat };
+module.exports = { getStatus, draftFeedbackReply, assistantAnswer, polishNotice, chat };

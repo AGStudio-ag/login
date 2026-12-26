@@ -845,7 +845,9 @@
           <div class="card-header"><h3><i class="fas fa-envelope"></i> 群发邮件通知</h3></div>
           <div class="muted-box" id="emailRecipientStats" style="margin-bottom:18px;color:var(--muted);font-size:13px;">加载中...</div>
           <div class="form-group"><label>邮件主题 *</label><input type="text" id="emailSubject" placeholder="例如：系统维护通知"></div>
-          <div class="form-group"><label>邮件内容 *</label>
+          <div class="form-group"><label style="display:flex;align-items:center;justify-content:space-between;">邮件内容 *
+            <button type="button" class="btn btn-outline btn-sm" onclick="aiPolish('emailContent','email',this)"><i class="fas fa-wand-magic-sparkles"></i> AI 润色</button>
+          </label>
             <textarea id="emailContent" rows="8" placeholder="支持纯文本，换行会保留。&#10;&#10;示例：&#10;同学们好，今晚22:00-23:00系统升级维护，期间签到服务暂停。"></textarea>
           </div>
           <div class="form-row">
@@ -989,6 +991,8 @@
           <div class="stat-card"><div class="stat-icon" style="background:#fffbeb;color:#d97706;"><i class="fas fa-hard-drive"></i></div><div class="stat-value" id="opsStatDisk">--</div><div class="stat-label">磁盘使用率</div><div class="stat-sub" id="opsStatDiskSub">--</div></div>
         </div>
 
+        <div id="opsAiUsage" class="hidden" style="margin-bottom:18px;"></div>
+
         <div class="card-header" style="margin:22px 0 12px;">
           <h3><i class="fas fa-heart-pulse"></i> 服务健康总览</h3>
           <div class="card-actions">
@@ -1096,7 +1100,9 @@
             <div class="card-header"><h3><i class="fas fa-bullhorn"></i> 仪表盘通知设置</h3></div>
             <div class="form-group"><label>启用通知</label><select id="noticeEnabled"><option value="true">是</option><option value="false">否</option></select></div>
             <div class="form-group"><label>通知标题</label><input type="text" id="noticeTitleInput"></div>
-            <div class="form-group"><label>通知内容</label><textarea id="noticeContentInput" rows="4"></textarea></div>
+            <div class="form-group"><label style="display:flex;align-items:center;justify-content:space-between;">通知内容
+              <button type="button" class="btn btn-outline btn-sm" onclick="aiPolish('noticeContentInput','notice',this)"><i class="fas fa-wand-magic-sparkles"></i> AI 润色</button>
+            </label><textarea id="noticeContentInput" rows="4"></textarea></div>
             <div class="form-group"><label>通知样式</label><select id="noticeStyle"><option value="info">📘 信息</option><option value="success">✅ 成功</option><option value="warning">⚠️ 警告</option><option value="error">❌ 错误</option></select></div>
             <button class="btn btn-primary" onclick="saveNoticeConfig()"><i class="fas fa-save"></i> 保存通知设置</button>
           </div>
@@ -1140,7 +1146,9 @@
               <div class="form-group"><label>启用通知</label><select id="sponsorNoticeEnabled"><option value="true">是</option><option value="false">否</option></select></div>
               <div class="form-group"><label>通知标题</label><input type="text" id="sponsorNoticeTitle" placeholder="感谢您的赞助！"></div>
             </div>
-            <div class="form-group"><label>通知内容（支持换行）</label><textarea id="sponsorNoticeContent" rows="4" placeholder="输入想对赞助者说的话..."></textarea></div>
+            <div class="form-group"><label style="display:flex;align-items:center;justify-content:space-between;">通知内容（支持换行）
+              <button type="button" class="btn btn-outline btn-sm" onclick="aiPolish('sponsorNoticeContent','sponsor',this)"><i class="fas fa-wand-magic-sparkles"></i> AI 润色</button>
+            </label><textarea id="sponsorNoticeContent" rows="4" placeholder="输入想对赞助者说的话..."></textarea></div>
             <div class="form-group"><label>通知样式</label><select id="sponsorNoticeStyle"><option value="info">📘 信息</option><option value="success">✅ 成功</option><option value="warning">⚠️ 警告</option><option value="error">❌ 错误</option></select></div>
             <div class="chip-row">
               <button class="btn btn-gold" onclick="saveSponsorNotice()"><i class="fas fa-save"></i> 保存并发送邮件通知</button>
@@ -1688,6 +1696,20 @@
         if (h.billing) {
           document.getElementById('opsShape').textContent = h.billing.shape || '未知规格';
           document.getElementById('opsBillingText').textContent = h.billing.warning || '';
+        }
+        const aiBox = document.getElementById('opsAiUsage');
+        if (aiBox) {
+          if (h.aiUsage) {
+            const u = h.aiUsage;
+            const pct = u.maxBudget ? Math.min(100, (u.spend / u.maxBudget) * 100) : 0;
+            aiBox.classList.remove('hidden');
+            aiBox.innerHTML = `<div class="muted-box" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:12.5px;">
+              <i class="fas fa-wand-magic-sparkles" style="color:var(--brand);"></i>
+              <b>AI 网关用量</b>
+              <span style="color:var(--muted);">模型 ${opsEsc((u.models || []).join(' / '))}</span>
+              <span style="margin-left:auto;">本期已用 <b>$${Number(u.spend).toFixed(4)}</b> / 预算 $${Number(u.maxBudget || 0).toFixed(2)}（${pct.toFixed(1)}%）</span>
+            </div>`;
+          } else aiBox.classList.add('hidden');
         }
         document.getElementById('opsContainers').innerHTML = h.containers.length ? h.containers.map(c => {
           const t = tone(c.running && !/unhealthy/i.test(c.status));
@@ -3051,7 +3073,14 @@
               <tr>
                 <td>${typeMap[f.type]||'📝'}</td>
                 <td>${f.userId?.name || f.userId?.studentId || '未知'}</td>
-                <td>${f.title}</td>
+                <td>
+                  <div>${f.title}</div>
+                  ${f.aiSummary ? `<div style="margin-top:4px;display:flex;gap:5px;align-items:center;flex-wrap:wrap;font-size:11px;color:var(--muted);">
+                    ${f.aiCategory ? `<span class="badge badge-info" style="font-size:10.5px;padding:1px 7px;">${opsEsc(f.aiCategory)}</span>` : ''}
+                    ${f.aiPriority === 'high' ? '<span class="badge badge-danger" style="font-size:10.5px;padding:1px 7px;">优先</span>' : ''}
+                    <span>AI：${opsEsc(f.aiSummary)}</span>
+                  </div>` : ''}
+                </td>
                 <td>${statusMap[f.status]}</td>
                 <td>${new Date(f.createdAt).toLocaleString()}</td>
                 <td>
@@ -3130,6 +3159,26 @@
         showToast('AI 生成失败：' + e.message, 'error');
       } finally {
         if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-wand-magic-sparkles"></i> AI 生成回复草稿'; }
+      }
+    }
+
+    async function aiPolish(targetId, scene, btn) {
+      const box = document.getElementById(targetId);
+      if (!box) return;
+      const text = box.value.trim();
+      if (!text) { showToast('请先输入文案内容', 'warning'); return; }
+      if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 润色中...'; }
+      try {
+        const d = await opsApi('/ai/polish', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, scene })
+        });
+        box.value = d.text || text;
+        showToast('AI 润色完成，请核对后保存', 'success');
+      } catch (e) { showToast('AI 润色失败：' + e.message, 'error'); }
+      finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-wand-magic-sparkles"></i> AI 润色'; }
       }
     }
 

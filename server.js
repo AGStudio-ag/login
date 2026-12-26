@@ -464,6 +464,9 @@ const feedbackSchema = new mongoose.Schema({
   content: { type: String, required: true },
   type: { type: String, enum: ['bug', 'suggestion', 'question', 'other'], default: 'other' },
   status: { type: String, enum: ['pending', 'read', 'replied', 'closed'], default: 'pending' },
+  aiCategory: { type: String, default: '' },
+  aiPriority: { type: String, default: '' },
+  aiSummary: { type: String, default: '' },
   adminReply: { type: String, default: '' },
   repliedAt: { type: Date },
   repliedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
@@ -3248,6 +3251,13 @@ app.post('/api/feedback', authMiddleware, async (req, res) => {
     
     await feedback.save();
 
+    // AI 自动打标（分类/优先级/摘要）：只补元数据，不自动回复、不影响主流程
+    aiService.draftFeedbackReply({ title, content, studentId: '' })
+      .then(d => Feedback.updateOne({ _id: feedback._id }, {
+        $set: { aiCategory: d.category, aiPriority: d.priority, aiSummary: d.summary }
+      }))
+      .catch(() => {});
+
     // 即时提醒管理员：WebSocket 实时推送 + 邮件/Webhook
     try {
       const adminIds = await User.find({ studentId: { $in: [...ADMIN_CREDENTIALS.keys()] } }).select('_id studentId').lean();
@@ -3461,6 +3471,54 @@ let aiDraftBusy = false;
 app.get('/api/admin/ai/status', adminMiddleware, async (req, res) => {
   res.json({ success: true, status: aiService.getStatus() });
 });
+// 管理员：通知/邮件文案 AI 润色（只返回草稿，人工确认后发送）
+app.post('/api/admin/ai/polish', adminMiddleware, async (req, res) => {
+  try {
+    const text = String(req.body.text || '').trim();
+    if (!text) return res.status(400).json({ success: false, message: '请先输入文案内容' });
+    const polished = await aiService.polishNotice({ text, scene: String(req.body.scene || 'notice') });
+    res.json({ success: true, text: polished });
+  } catch (e) { res.status(500).json({ success: false, message: e.message || '润色失败' }); }
+});
+
+// 用户侧：站内 AI 助教（基于真实站点事实，限流，不接触个人敏感信息）
+const aiUserRate = new Map();
+async function buildAssistantFacts() {
+  const plans = membership.planMetaList()
+    .map(p => `${p.name} ¥${p.price}${p.durationLabel ? '（' + p.durationLabel + '）' : ''}`).join('；');
+  const rc = await SystemConfig.findOne({ key: 'invite_reward_days' }).lean().catch(() => null);
+  const reward = rc ? rc.value : 10;
+  return [
+    '网站：AG 智能考勤，登录与仪表盘 https://login.agai.online/ 。',
+    '自动签到：每天 21:35 自动执行；21:50 与 22:20 有补签兜底；21:00 校准权限。',
+    '手动签到：已开通自动签到权限的用户可在仪表盘点「立即签到」；免费用户需先绑定邮箱并手动签到一次，之后可开启自动签到。',
+    '会员套餐（以仪表盘实际展示为准）：' + plans,
+    '邀请奖励：每成功邀请 1 位用户，奖励 ' + reward + ' 天会员。',
+    '通知渠道：支持 WxPusher 微信推送与邮箱通知，可在仪表盘/设置中配置。',
+    '二手市场：https://login.agai.online/market.html ，与考勤账号体系独立，目前建设中。',
+    '考研资料库：https://dbzz.agai.online ，仪表盘有考研预约入口。',
+    '问题反馈：仪表盘点「留言反馈」提交，管理员会在后台查看并回复；也可在 WxPusher 公众号发送「#145060 内容」联系管理员。',
+    '能力边界：不能查询个人签到明细、不能修改会员或发补偿、不能处理支付退款；这类需求请提交留言反馈。'
+  ].join('\n');
+}
+app.post('/api/ai/assistant', authMiddleware, async (req, res) => {
+  try {
+    const key = String(req.user._id);
+    const now = Date.now();
+    const hits = (aiUserRate.get(key) || []).filter(t => now - t < 60000);
+    if (hits.length >= 12) return res.status(429).json({ success: false, message: '提问太频繁了，请稍后再试' });
+    hits.push(now); aiUserRate.set(key, hits);
+    if (aiUserRate.size > 2000) {
+      for (const [k, v] of aiUserRate) if (now - v[v.length - 1] > 60000) aiUserRate.delete(k);
+    }
+    const question = String(req.body.question || '').trim();
+    if (!question) return res.status(400).json({ success: false, message: '请输入问题' });
+    const facts = await buildAssistantFacts();
+    const answer = await aiService.assistantAnswer({ question, facts });
+    res.json({ success: true, answer });
+  } catch (e) { res.status(500).json({ success: false, message: e.message || '助手暂时不可用' }); }
+});
+
 app.post('/api/admin/ai/draft', adminMiddleware, async (req, res) => {
   if (aiDraftBusy) return res.status(429).json({ success: false, message: '正在生成中，请稍候' });
   aiDraftBusy = true;
