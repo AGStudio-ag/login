@@ -13,6 +13,7 @@ const { spawn } = require('child_process');
 const path = require('path');
 const crypto = require('crypto');
 const wxpusher = require('./wxpusherService');
+const opsService = require('./opsService');
 const fs = require('fs');
 const http = require('http');
 const uploadsDir = path.join(__dirname, 'uploads');
@@ -3403,6 +3404,55 @@ app.post('/api/admin/server-metrics/refresh', adminMiddleware, async (req, res) 
     return res.status(500).json({ success: false, message: '采集失败，请查看服务器日志' });
   }
   res.json({ success: true, message: '已刷新', metrics: data });
+});
+
+// ============ 超级管理终端 · 运维中心 API ============
+// 宿主机采集脚本 collect-ops.py 每 5 分钟写入 uploads/ops/（已挂载到容器）。
+// 所有接口挂 adminMiddleware，密钥与宿主机文件不直接暴露。
+app.get('/api/admin/service-health', adminMiddleware, async (req, res) => {
+  try {
+    res.json({ success: true, health: opsService.getServiceHealth(mongoose) });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+app.get('/api/admin/logs', adminMiddleware, async (req, res) => {
+  try {
+    const data = opsService.getLogs({
+      level: String(req.query.level || ''),
+      q: String(req.query.q || '').slice(0, 100),
+      limit: req.query.limit
+    });
+    res.json({ success: true, ...data });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+app.get('/api/admin/backups', adminMiddleware, async (req, res) => {
+  try { res.json({ success: true, backups: opsService.listBackups() }); }
+  catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+app.post('/api/admin/backup', adminMiddleware, async (req, res) => {
+  try {
+    const out = await opsService.createBackup(mongoose);
+    console.log('💾 管理员手动备份完成:', out.name, `${out.docs} 条文档`);
+    res.json({ success: true, message: '备份完成', ...out });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+app.get('/api/admin/backups/:name/download', adminMiddleware, async (req, res) => {
+  const full = opsService.getBackupPath(req.params.name);
+  if (!full) return res.status(404).json({ success: false, message: '备份文件不存在' });
+  res.setHeader('Content-Type', 'application/gzip');
+  res.setHeader('Content-Disposition', `attachment; filename="${req.params.name}"`);
+  fs.createReadStream(full).pipe(res);
+});
+
+app.post('/api/admin/ops/check', adminMiddleware, async (req, res) => {
+  try {
+    // 手动巡检只返回结果、不推送手机，避免重复打扰；只有每天 08:00 自动巡检异常时才推送
+    const result = await opsService.runDailyOpsCheck(mongoose, null);
+    res.json({ success: true, ...result });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
 });
 
 // ============ 访客面板 API ============
@@ -6825,6 +6875,14 @@ cron.schedule(AUTO_SIGN_CRON, () => {
 }, { timezone: "Asia/Shanghai" });
 
 cron.schedule('0 10 * * *', () => { checkRenewalReminders().catch(err => console.error('续费提醒任务失败:', err.message)); }, { timezone: "Asia/Shanghai" });
+// 超级管理终端：每天 08:00 自动巡检（服务/域名/磁盘/备份新鲜度），异常推送手机
+cron.schedule('0 8 * * *', () => { opsService.runDailyOpsCheck(mongoose, notifyAdmin).catch(err => console.error('运维巡检失败:', err.message)); }, { timezone: "Asia/Shanghai" });
+// 超级管理终端：每天 03:00 自动逻辑备份（保留最近 7 份）
+cron.schedule('0 3 * * *', () => {
+  opsService.createBackup(mongoose)
+    .then(out => console.log('💾 自动备份完成:', out.name, `${out.docs} 条文档`))
+    .catch(err => console.error('自动备份失败:', err.message));
+}, { timezone: "Asia/Shanghai" });
 
 // 每天 23:59 汇总当天（保证当天必发；已发过则跳过）
 cron.schedule('59 23 * * *', () => { maybeSendAdminSignSummary(new Date(), { force: true }).catch(err => console.error('管理员汇总（当天 23:59）失败:', err.message)); }, { timezone: "Asia/Shanghai" });

@@ -379,6 +379,29 @@
     .sv-quota-v { font-size:17px; font-weight:700; color:#1e293b; margin-top:4px; }
     .sv-quota-v small { font-size:11px; color:#10b981; font-weight:600; margin-left:4px; }
 
+    /* ===== 运维中心 ===== */
+    .ops-warn {
+      display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+      background: #fffbeb; border: 1px solid #fde68a; border-radius: var(--r);
+      padding: 15px 18px; margin-bottom: 20px; color: #92400e; font-size: 13px;
+    }
+    .ops-warn-icon { width: 36px; height: 36px; border-radius: 10px; background: #f59e0b; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0; }
+    .ops-warn b { font-size: 14px; }
+    .ops-warn div div { color: #b45309; font-size: 12px; margin-top: 3px; line-height: 1.6; }
+    .ops-row { display: flex; align-items: center; gap: 11px; padding: 11px 12px; border: 1px solid var(--line-2); border-radius: 11px; background: var(--surface-2); margin-bottom: 9px; }
+    .ops-row:last-child { margin-bottom: 0; }
+    .ops-row-icon { width: 32px; height: 32px; border-radius: 9px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 13px; }
+    .ops-row-main { flex: 1; min-width: 0; }
+    .ops-row-main b { display: block; font-size: 13px; font-weight: 650; color: var(--ink); }
+    .ops-row-main small { display: block; font-size: 11.5px; color: var(--faint); margin-top: 2px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .ops-log-row { display: flex; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--line-2); font-size: 12.5px; align-items: flex-start; }
+    .ops-log-row:hover { background: var(--surface-2); }
+    .ops-log-row:last-child { border-bottom: none; }
+    .ops-log-ts { color: var(--faint); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; white-space: nowrap; flex-shrink: 0; }
+    .ops-log-text { flex: 1; min-width: 0; color: var(--ink-2); word-break: break-word; }
+    .ops-check-ok { background: #ecfdf5; border: 1px solid #a7f3d0; color: #047857; padding: 12px 16px; border-radius: 12px; font-size: 13px; font-weight: 600; }
+    .ops-check-bad { background: #fff1f2; border: 1px solid #fecdd3; color: #be123c; padding: 12px 16px; border-radius: 12px; font-size: 13px; line-height: 1.8; }
+
     /* ===== 消息提醒：顶栏铃铛 / 气泡 / 仪表盘待办 ===== */
     .msg-bell { position: relative; }
     .msg-bell-badge {
@@ -517,6 +540,7 @@
         <div class="nav-section">总览与监控</div>
         <div class="menu-item active" data-page="dashboard"><i class="fas fa-tachometer-alt"></i> 仪表盘</div>
         <div class="menu-item" data-page="server"><i class="fas fa-server"></i> 服务器资源</div>
+        <div class="menu-item" data-page="ops"><i class="fas fa-satellite-dish"></i> 运维中心</div>
         <div class="menu-item" data-page="visitors"><i class="fas fa-eye"></i> 访客监控</div>
 
         <div class="nav-section">用户与内容</div>
@@ -869,9 +893,9 @@
               <div>
                 <div class="sv-hero-title">Oracle Cloud · 应用服务器</div>
                 <div class="sv-hero-sub">
-                  <span class="sv-pill sv-pill--free"><i class="fas fa-infinity"></i> Always Free 永久免费</span>
+                  <span class="sv-pill"><i class="fas fa-microchip"></i> VM.Standard.E5.Flex</span>
                   <span class="sv-pill"><i class="fas fa-globe-americas"></i> US-Sanjose-1</span>
-                  <span class="sv-pill"><i class="fas fa-shield-alt"></i> 无到期 · 无扣费</span>
+                  <span class="sv-pill"><i class="fas fa-circle-exclamation" style="color:#fbbf24;"></i> 账单口径待核实</span>
                 </div>
               </div>
             </div>
@@ -933,17 +957,82 @@
             <div id="serverDetail" class="sv-detail-grid">加载中...</div>
           </div>
           <div class="content-card">
-            <div class="card-header"><h3><i class="fas fa-receipt"></i> 费用与免费额度</h3><span id="billAlert" class="badge badge-success">Always Free</span></div>
-            <div class="sv-free-banner">
-              <div class="sv-free-icon"><i class="fas fa-gem"></i></div>
+            <div class="card-header"><h3><i class="fas fa-receipt"></i> 计费核实与免费额度</h3><span id="billAlert" class="badge badge-warning">计费待核实</span></div>
+            <div class="sv-free-banner" style="background:linear-gradient(135deg,#fffbeb 0%,#fef3c7 60%,#f0f9ff 100%);border-color:#fde68a;">
+              <div class="sv-free-icon" style="background:#d97706;"><i class="fas fa-triangle-exclamation"></i></div>
               <div>
-                <div class="sv-free-title">Oracle Cloud Always Free · 永久零费用</div>
-                <div class="sv-free-desc" id="svFreeDesc">当前实例在甲骨文永久免费额度内运行，无到期时间、无自动扣费、无预算上限压力。</div>
+                <div class="sv-free-title" style="color:#92400e;">VM.Standard.E5.Flex · 请核实 OCI 账单</div>
+                <div class="sv-free-desc" id="svFreeDesc" style="color:#b45309;">当前实例为付费 Flex 机型，不属于 OCI 永久免费清单；此前显示的 ¥0 为采集脚本固定值，请到 OCI 控制台账单页确认是否由免费试用额度抵扣。</div>
               </div>
-              <div class="sv-free-amount"><b id="billThisMonth">¥0.00</b><span>本月费用</span></div>
+              <div class="sv-free-amount"><b id="billThisMonth">--</b><span>请以 OCI 账单为准</span></div>
             </div>
             <div class="sv-quota-grid" id="svQuotaGrid"></div>
           </div>
+        </div>
+      </div>
+
+      <!-- ===== 运维中心 ===== -->
+      <div id="page-ops" class="hidden">
+        <div class="ops-warn" id="opsBillingWarn">
+          <div class="ops-warn-icon"><i class="fas fa-triangle-exclamation"></i></div>
+          <div>
+            <b>计费口径待核实 · <span id="opsShape">VM.Standard.E5.Flex</span></b>
+            <div id="opsBillingText">当前实例为付费 Flex 机型，不属于 OCI 永久免费清单。此前面板显示的 ¥0 为采集脚本固定值，请到 OCI 控制台账单页确认是否由免费试用额度抵扣。</div>
+          </div>
+          <button class="btn btn-outline btn-sm" onclick="navigateAdmin('server')" style="margin-left:auto;">查看服务器资源</button>
+        </div>
+
+        <div class="stats-grid" id="opsStatCards">
+          <div class="stat-card"><div class="stat-icon" style="background:#eef2ff;color:#4f46e5;"><i class="fas fa-cubes"></i></div><div class="stat-value" id="opsStatContainers">--</div><div class="stat-label">容器在线</div><div class="stat-sub" id="opsStatContainersSub">共 3 个服务</div></div>
+          <div class="stat-card"><div class="stat-icon" style="background:#ecfdf5;color:#059669;"><i class="fas fa-globe"></i></div><div class="stat-value" id="opsStatEndpoints">--</div><div class="stat-label">外网端点正常</div><div class="stat-sub" id="opsStatEndpointsSub">共 4 个地址</div></div>
+          <div class="stat-card"><div class="stat-icon" style="background:#f0f9ff;color:#0284c7;"><i class="fas fa-database"></i></div><div class="stat-value" id="opsStatDb">--</div><div class="stat-label">数据库连接</div><div class="stat-sub" id="opsStatDbSub">MongoDB Atlas</div></div>
+          <div class="stat-card"><div class="stat-icon" style="background:#fffbeb;color:#d97706;"><i class="fas fa-hard-drive"></i></div><div class="stat-value" id="opsStatDisk">--</div><div class="stat-label">磁盘使用率</div><div class="stat-sub" id="opsStatDiskSub">--</div></div>
+        </div>
+
+        <div class="card-header" style="margin:22px 0 12px;">
+          <h3><i class="fas fa-heart-pulse"></i> 服务健康总览</h3>
+          <div class="card-actions">
+            <span class="hint-text" id="opsCollectedAt">采集时间：--</span>
+            <button class="btn btn-outline btn-sm" onclick="loadOpsCenter()"><i class="fas fa-sync-alt"></i> 刷新</button>
+            <button class="btn btn-primary btn-sm" onclick="runOpsCheckNow()"><i class="fas fa-shield-halved"></i> 立即巡检</button>
+          </div>
+        </div>
+        <div id="opsCheckResult" class="hidden" style="margin-bottom:16px;"></div>
+        <div class="sv-grid-2" style="margin-bottom:18px;">
+          <div class="content-card">
+            <div class="card-header"><h3><i class="fas fa-cubes"></i> 容器运行状态</h3></div>
+            <div id="opsContainers">加载中...</div>
+          </div>
+          <div class="content-card">
+            <div class="card-header"><h3><i class="fas fa-globe"></i> 外网端点连通</h3></div>
+            <div id="opsEndpoints">加载中...</div>
+          </div>
+        </div>
+
+        <div class="content-card">
+          <div class="card-header">
+            <h3><i class="fas fa-file-lines"></i> 日志中心 <span class="badge badge-warning" id="opsLogCount">0</span></h3>
+            <div class="card-actions">
+              <select id="opsLogLevel" onchange="loadOpsLogs()"><option value="all">全部等级</option><option value="error">错误</option><option value="warn">告警</option></select>
+              <input type="text" id="opsLogQuery" placeholder="搜索关键词..." style="height:38px;padding:0 12px;border:1.5px solid #dfe6f0;border-radius:10px;font-size:13px;outline:none;min-width:180px;" onkeypress="if(event.key==='Enter')loadOpsLogs()">
+              <button class="btn btn-outline btn-sm" onclick="loadOpsLogs()"><i class="fas fa-search"></i> 筛选</button>
+            </div>
+          </div>
+          <p class="hint-text" style="margin-bottom:12px;">自动摘录近 24 小时容器日志中的错误与告警，已脱敏（隐藏邮箱、手机号、令牌），最多保留 200 条。</p>
+          <div id="opsLogs">加载中...</div>
+        </div>
+
+        <div class="content-card">
+          <div class="card-header">
+            <h3><i class="fas fa-floppy-disk"></i> 数据库备份管理</h3>
+            <div class="card-actions">
+              <button class="btn btn-primary" onclick="createBackupNow()" id="btnCreateBackup"><i class="fas fa-download"></i> 立即备份</button>
+              <button class="btn btn-outline" onclick="loadOpsBackups()"><i class="fas fa-sync-alt"></i> 刷新</button>
+            </div>
+          </div>
+          <p class="hint-text" style="margin-bottom:14px;">每天 03:00 自动全量逻辑备份（保留最近 7 份），每天 08:00 自动巡检，异常会推送手机。建议偶尔点「下载」把备份另存一份到本机或网盘，避免与服务器同机风险。</p>
+          <div id="opsBackupResult" style="margin-bottom:12px;"></div>
+          <div id="opsBackups">加载中...</div>
         </div>
       </div>
 
@@ -1316,7 +1405,8 @@
       feedback: ['留言管理', '网站留言与微信公众号消息'],
       email: ['群发邮件', '按用户范围批量发送通知邮件'],
       'sign-mgmt': ['签到管理', '自动签到覆盖、汇总与补签工具'],
-      server: ['服务器资源', 'Oracle Cloud 实例运行状态与免费额度'],
+      server: ['服务器资源', 'Oracle Cloud 实例运行状态与计费核实'],
+      ops: ['运维中心', '服务健康、日志中心与数据库备份'],
       visitors: ['访客监控', '实时访问来源、设备与地区分布'],
       settings: ['系统设置', '配置通知、提醒、奖励与维护操作']
     };
@@ -1336,6 +1426,7 @@
       else if (page === 'email') loadEmailStats();
       else if (page === 'sign-mgmt') loadSignReport();
       else if (page === 'server') loadServerMetrics();
+      else if (page === 'ops') loadOpsCenter();
       else if (page === 'visitors') loadVisitors();
       else if (page === 'settings') { loadSettings(); loadSponsorNotice(); }
     }
@@ -1560,6 +1651,147 @@
     }
     setInterval(() => { if (!document.hidden) checkAdminMessages(); }, 60000);
 
+    // ========== 运维中心（服务健康 / 日志中心 / 数据库备份）==========
+    function opsEsc(s) {
+      return String(s == null ? '--' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    }
+    async function opsApi(path, opts = {}) {
+      const res = await fetch(`${API_BASE}/admin${path}`, {
+        ...opts,
+        headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}`, ...(opts.headers || {}) }
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) throw new Error(data.message || ('HTTP ' + res.status));
+      return data;
+    }
+    function loadOpsCenter() { loadServiceHealth(); loadOpsLogs(); loadOpsBackups(); }
+
+    async function loadServiceHealth() {
+      try {
+        const { health: h } = await opsApi('/service-health');
+        const tone = (ok) => ok
+          ? { bg:'#ecfdf5', fg:'#047857', bd:'#a7f3d0' }
+          : { bg:'#fff1f2', fg:'#be123c', bd:'#fecdd3' };
+        const cOk = h.containers.filter(c => c.running && !/unhealthy/i.test(c.status)).length;
+        const eOk = h.endpoints.filter(e => e.ok).length;
+        document.getElementById('opsStatContainers').textContent = `${cOk}/${h.containers.length || 3}`;
+        document.getElementById('opsStatContainersSub').textContent = cOk === h.containers.length ? '全部服务在线' : '存在异常容器';
+        document.getElementById('opsStatEndpoints').textContent = `${eOk}/${h.endpoints.length || 4}`;
+        document.getElementById('opsStatEndpointsSub').textContent = eOk === h.endpoints.length ? '域名全部可达' : '存在不可达端点';
+        document.getElementById('opsStatDb').textContent = h.database.connected ? '正常' : '断开';
+        document.getElementById('opsStatDbSub').textContent = h.database.name || 'MongoDB Atlas';
+        document.getElementById('opsStatDisk').textContent = h.host ? h.host.diskUsedPct + '%' : '--';
+        document.getElementById('opsStatDiskSub').textContent = h.host ? `${h.host.diskUsedGB} / ${h.host.diskTotalGB} GB（剩 ${h.host.diskFreeGB} GB）` : '--';
+        document.getElementById('opsCollectedAt').textContent = h.collectedAt
+          ? `采集时间：${new Date(h.collectedAt).toLocaleString('zh-CN')}（${h.ageSeconds} 秒前）`
+          : '采集时间：尚无数据';
+        if (h.billing) {
+          document.getElementById('opsShape').textContent = h.billing.shape || '未知规格';
+          document.getElementById('opsBillingText').textContent = h.billing.warning || '';
+        }
+        document.getElementById('opsContainers').innerHTML = h.containers.length ? h.containers.map(c => {
+          const t = tone(c.running && !/unhealthy/i.test(c.status));
+          return `<div class="ops-row">
+            <span class="ops-row-icon" style="background:${t.bg};color:${t.fg};border:1px solid ${t.bd};"><i class="fas fa-cube"></i></span>
+            <div class="ops-row-main"><b>${opsEsc(c.name)}</b><small>${opsEsc(c.status)} · CPU ${c.cpuPct}% · 内存 ${opsEsc(c.memUsage)}</small></div>
+            <span class="badge ${c.running && !/unhealthy/i.test(c.status) ? 'badge-success' : 'badge-danger'}">${c.running && !/unhealthy/i.test(c.status) ? '在线' : '异常'}</span>
+          </div>`;
+        }).join('') : '<p class="empty">暂无容器数据</p>';
+        document.getElementById('opsEndpoints').innerHTML = h.endpoints.length ? h.endpoints.map(e => {
+          const t = tone(e.ok);
+          return `<div class="ops-row">
+            <span class="ops-row-icon" style="background:${t.bg};color:${t.fg};border:1px solid ${t.bd};"><i class="fas ${e.ok ? 'fa-circle-check' : 'fa-circle-xmark'}"></i></span>
+            <div class="ops-row-main"><b>${opsEsc(e.name)}</b><small>${opsEsc(e.url)} · ${e.latencyMs}ms</small></div>
+            <span class="badge ${e.ok ? 'badge-success' : 'badge-danger'}">${e.statusCode || '超时'}</span>
+          </div>`;
+        }).join('') : '<p class="empty">暂无端点数据</p>';
+      } catch (e) {
+        document.getElementById('opsContainers').innerHTML = `<p class="empty">加载失败：${opsEsc(e.message)}</p>`;
+      }
+    }
+
+    async function loadOpsLogs() {
+      try {
+        const q = new URLSearchParams();
+        const lvl = document.getElementById('opsLogLevel')?.value || 'all';
+        const kw = (document.getElementById('opsLogQuery')?.value || '').trim();
+        if (lvl !== 'all') q.set('level', lvl);
+        if (kw) q.set('q', kw);
+        const d = await opsApi('/logs?' + q.toString());
+        document.getElementById('opsLogCount').textContent = d.total;
+        document.getElementById('opsLogs').innerHTML = d.lines.length ? d.lines.map(x => `
+          <div class="ops-log-row">
+            <span class="ops-log-ts">${opsEsc(String(x.ts).slice(5, 19).replace('T', ' '))}</span>
+            <span class="badge ${x.level === 'error' ? 'badge-danger' : 'badge-warning'}">${x.level === 'error' ? '错误' : '告警'}</span>
+            <span class="ops-log-text"><b style="color:var(--muted);font-size:11px;">[${opsEsc(x.source)}]</b> ${opsEsc(x.text)}</span>
+          </div>`).join('') : '<p class="empty">暂无匹配的异常日志</p>';
+      } catch (e) {
+        document.getElementById('opsLogs').innerHTML = `<p class="empty">加载失败：${opsEsc(e.message)}</p>`;
+      }
+    }
+
+    async function loadOpsBackups() {
+      try {
+        const d = await opsApi('/backups');
+        document.getElementById('opsBackups').innerHTML = d.backups.length ? `
+          <table><thead><tr><th>备份文件</th><th>大小</th><th>生成时间</th><th>操作</th></tr></thead><tbody>
+          ${d.backups.map(b => `<tr>
+            <td style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;">${opsEsc(b.name)}</td>
+            <td>${b.sizeMB} MB</td>
+            <td>${new Date(b.createdAt).toLocaleString('zh-CN')}</td>
+            <td><button class="btn btn-outline btn-sm" onclick="downloadBackup('${opsEsc(b.name)}')"><i class="fas fa-download"></i> 下载</button></td>
+          </tr>`).join('')}
+          </tbody></table>` : '<p class="empty">暂无备份，点击右上角「立即备份」创建首份快照</p>';
+      } catch (e) {
+        document.getElementById('opsBackups').innerHTML = `<p class="empty">加载失败：${opsEsc(e.message)}</p>`;
+      }
+    }
+
+    async function createBackupNow() {
+      const btn = document.getElementById('btnCreateBackup');
+      const out = document.getElementById('opsBackupResult');
+      if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 备份中...'; }
+      try {
+        const d = await opsApi('/backup', { method: 'POST' });
+        if (out) out.innerHTML = `<div class="ops-check-ok">✅ 备份完成：${opsEsc(d.name)} · ${d.collections} 个集合 / ${d.docs} 条文档 / ${d.sizeMB} MB${d.pruned ? ` · 已自动清理 ${d.pruned} 份旧备份` : ''}</div>`;
+        showToast('数据库备份完成', 'success');
+        loadOpsBackups();
+      } catch (e) {
+        if (out) out.innerHTML = `<div class="ops-check-bad">❌ 备份失败：${opsEsc(e.message)}</div>`;
+        showToast('备份失败：' + e.message, 'error');
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-download"></i> 立即备份'; }
+      }
+    }
+
+    async function runOpsCheckNow() {
+      const out = document.getElementById('opsCheckResult');
+      if (out) { out.classList.remove('hidden'); out.innerHTML = '<div class="muted-box">巡检中...</div>'; }
+      try {
+        const d = await opsApi('/ops/check', { method: 'POST' });
+        if (out) out.innerHTML = d.ok
+          ? '<div class="ops-check-ok">✅ 巡检通过：容器、域名、数据库、磁盘与备份均正常</div>'
+          : `<div class="ops-check-bad"><b>⚠️ 发现 ${d.issues.length} 项异常：</b><br>${d.issues.map(opsEsc).join('<br>')}</div>`;
+      } catch (e) {
+        if (out) out.innerHTML = `<div class="ops-check-bad">❌ 巡检失败：${opsEsc(e.message)}</div>`;
+      }
+    }
+
+    async function downloadBackup(name) {
+      try {
+        showToast('正在下载备份...', 'info');
+        const res = await fetch(`${API_BASE}/admin/backups/${encodeURIComponent(name)}/download`, {
+          headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}` }
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+      } catch (e) { showToast('下载失败：' + e.message, 'error'); }
+    }
+
     // ========== 服务器资源监控 ==========
     function fmtBytesGB(v) { return (v == null) ? '--' : (v >= 1 ? v.toFixed(1) + ' GB' : Math.round(v * 1024) + ' MB'); }
     function fmtUptime(sec) {
@@ -1673,15 +1905,14 @@
           chart.innerHTML = '<span style="color:#888;">暂无监控数据</span>';
         }
 
-        // 费用与免费额度
+        // 计费口径：不写死「永久免费」，如实提示需在 OCI 控制台核实
         const bill = m.billing || {};
-        document.getElementById('billThisMonth').textContent = '¥' + (bill.thisMonthSpend ?? 0).toFixed(2);
+        document.getElementById('billThisMonth').textContent = '--';
         const alertEl = document.getElementById('billAlert');
-        alertEl.className = 'badge badge-success';
-        alertEl.textContent = 'Always Free · 零费用';
+        alertEl.className = 'badge badge-warning';
+        alertEl.textContent = '计费待核实';
         document.getElementById('svFreeDesc').textContent = bill.note
-          ? '当前运行于甲骨文永久免费额度内，无到期时间、无自动扣费。' + bill.note
-          : '当前实例在甲骨文永久免费额度内运行，无到期时间、无自动扣费、无预算上限压力。';
+          || '当前实例为 VM.Standard.E5.Flex 付费 Flex 机型，请在 OCI 控制台账单页确认计费口径。';
         const quota = [
           ['计算', `${inst.cpu || 2} vCPU`],
           ['内存', `${inst.memoryGB || 11} GB`],
