@@ -11,6 +11,60 @@
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * 安徽工业大学校历档期表（来源：教务处「学年校历」，党委办公室/校长办公室印制）。
+ * 学期卡默认对齐到「本学期最后一日 23:59:59（北京时间）」——即寒暑假开始前一日。
+ * 每年新校历发布后，在此追加对应学期即可，无需改动业务代码。
+ *   - 2026-2027 第一学期：8/31 上课，寒假自 2027-01-16 开始 → 末日 2027-01-15
+ *   - 2026-2027 第二学期：2/22 上课，暑假自 2027-07-03 开始 → 末日 2027-07-02
+ *   - 2025-2026 第二学期：暑假自 2026-07-11 开始 → 末日 2026-07-10（历史订单核算用）
+ */
+const SEMESTERS = [
+  { id: '2025-2026-2', name: '2025-2026 学年第二学期', start: '2026-02-23', end: '2026-07-10' },
+  { id: '2026-2027-1', name: '2026-2027 学年第一学期', start: '2026-08-31', end: '2027-01-15' },
+  { id: '2026-2027-2', name: '2026-2027 学年第二学期', start: '2027-02-22', end: '2027-07-02' }
+];
+
+/** 按日期查找所属学期；落在寒暑假时取「即将开始的下一学期」，晚于全部档期则返回 null */
+function semesterForDate(date = new Date()) {
+  const t = new Date(date).getTime();
+  if (!Number.isFinite(t)) return null;
+  for (const s of SEMESTERS) {
+    const st = new Date(s.start + 'T00:00:00+08:00').getTime();
+    const en = new Date(s.end + 'T23:59:59+08:00').getTime();
+    if (t >= st && t <= en) return s;
+  }
+  // 假期：取第一个开始时间晚于当前日期的学期
+  for (const s of SEMESTERS) {
+    const st = new Date(s.start + 'T00:00:00+08:00').getTime();
+    if (t < st) return s;
+  }
+  return null;
+}
+
+/** 返回给定日期所属学期的最后一日（23:59:59+08:00），查不到档期返回 null */
+function semesterEndForDate(date = new Date()) {
+  const s = semesterForDate(date);
+  return s ? new Date(s.end + 'T23:59:59+08:00') : null;
+}
+
+/**
+ * 应用校历覆盖（来自用户反馈自动校正，形如 { '2026-2027-1': '2027-01-20' }）。
+ * 单次最多顺延 30 天，避免误填导致校历被拉得过长。
+ */
+function applySemesterOverrides(overrides) {
+  if (!overrides || typeof overrides !== 'object') return;
+  for (const s of SEMESTERS) {
+    const next = overrides[s.id];
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(next || '')) continue;
+    const base = new Date(s.end + 'T00:00:00+08:00').getTime();
+    const target = new Date(next + 'T00:00:00+08:00').getTime();
+    if (Number.isFinite(target) && target > base && target - base <= 30 * DAY_MS) {
+      s.end = next;
+    }
+  }
+}
+
 // 等级常量（user.vipTier 的合法值）
 const TIERS = {
   FREE: 'FREE',
@@ -69,8 +123,8 @@ const PLANS = [
     customTime: false,
     audience: '不限',
     badge: '性价比',
-    durationLabel: '一学期（120 天）',
-    description: '一学期会员，覆盖整个学期',
+    durationLabel: '本学期至校历结束',
+    description: '一学期会员，到期日自动对齐学校校历最后一日',
     sort: 2
   },
   {
@@ -328,12 +382,20 @@ function graduationDate(studentId) {
 
 /**
  * 计算某套餐的到期时间（不落库，调用方负责保存）。
+ * - 学期卡（code='term'）：对齐到所属学期校历最后一日 23:59:59；不叠加已有剩余天数
+ *   （校历档期缺失时退回 base + days 兜底）
  * - 固定天数套餐：base + days（base 默认 now；会员未到期时传现有到期时间即"叠加"）
  * - 年级套餐：min(毕业日期, base + years*365)，毕业日期取不到时退回 base + years*365
  */
 function computeExpireAt(plan, user, now = new Date(), base = null) {
   if (!plan) return null;
   const origin = (base && base.getTime() > now.getTime()) ? new Date(base.getTime()) : new Date(now.getTime());
+
+  if (plan.code === 'term') {
+    const semEnd = semesterEndForDate(now);
+    if (semEnd) return semEnd;
+    return new Date(origin.getTime() + (Number(plan.days) || 120) * DAY_MS);
+  }
 
   if (plan.kind === 'grade') {
     const cap = new Date(origin.getTime() + plan.years * 365 * DAY_MS);
@@ -392,6 +454,10 @@ module.exports = {
   DAY_MS,
   TIERS,
   TIER_VALUES,
+  SEMESTERS,
+  semesterForDate,
+  semesterEndForDate,
+  applySemesterOverrides,
   PLANS,
   PLAN_BY_CODE,
   PLAN_BY_TIER,

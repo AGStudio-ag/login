@@ -55,8 +55,24 @@ test('旧 VIP 映射为学年卡 Pro，SVIP 保持历史含义', () => {
 test('固定天数套餐到期时间', () => {
   const user = { studentId: '23xxxx', isVip: true, vipExpireAt: new Date(NOW.getTime() + 999 * M.DAY_MS) };
   assert.equal(M.computeExpireAt(M.planForCode('monthly'), user, NOW).toISOString(), new Date('2026-12-01T02:00:00.000Z').toISOString());
-  assert.equal(M.computeExpireAt(M.planForCode('term'), user, NOW).toISOString(), new Date('2027-03-01T02:00:00.000Z').toISOString());
   assert.equal(M.computeExpireAt(M.planForCode('yearly'), user, NOW).toISOString(), new Date('2027-11-01T02:00:00.000Z').toISOString());
+});
+
+test('学期卡到期日自动对齐校历最后一日（不叠加剩余天数）', () => {
+  const user = { studentId: '23xxxx', isVip: true, vipExpireAt: new Date(NOW.getTime() + 999 * M.DAY_MS) };
+  const term = M.planForCode('term');
+  // 2026 秋季：校历末日 2027-01-15 23:59:59 北京时间 = 2027-01-15T15:59:59Z
+  assert.equal(M.computeExpireAt(term, user, NOW).toISOString(), new Date('2027-01-15T15:59:59.000Z').toISOString());
+  // 2027 春季：校历末日 2027-07-02 23:59:59 北京时间 = 2027-07-02T15:59:59Z
+  const spring = new Date('2027-03-10T10:00:00+08:00');
+  assert.equal(M.computeExpireAt(term, user, spring).toISOString(), new Date('2027-07-02T15:59:59.000Z').toISOString());
+  // 寒假期间购买 → 落到下一学期末
+  const winter = new Date('2027-01-20T10:00:00+08:00');
+  assert.equal(M.computeExpireAt(term, user, winter).toISOString(), new Date('2027-07-02T15:59:59.000Z').toISOString());
+  // 学期识别与末日函数
+  assert.equal(M.semesterForDate(NOW).id, '2026-2027-1');
+  assert.equal(M.semesterForDate(spring).id, '2026-2027-2');
+  assert.equal(M.semesterForDate(winter).id, '2026-2027-2');
 });
 
 test('年级套餐按毕业日期计算（2026 级大一 -> 2030-07-15）', () => {

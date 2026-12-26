@@ -1927,7 +1927,7 @@ body.dark #page-dashboard .invite-hero{background:linear-gradient(135deg,#151923
             </div>
           </div>
           <div style="margin-top:24px;padding-top:16px;border-top:1px solid rgba(255,255,255,0.1);display:flex;gap:24px;flex-wrap:wrap;font-size:13px;color:#a1a1aa;font-family:var(--mono);">
-            <span>到期 <strong id="memberExpire" style="color:#fff">--</strong></span>
+            <span>到期 <strong id="memberExpire" style="color:#fff">--</strong><button type="button" id="termCalFeedbackBtn" onclick="openTermCalFeedback()" title="学期截止日不对？点此反馈" aria-label="反馈学期截止日" style="display:none;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);color:#fff;width:20px;height:20px;line-height:18px;border-radius:50%;font-size:12px;font-weight:700;padding:0;margin-left:7px;cursor:pointer;vertical-align:1px;">?</button></span>
             <span>次数卡 <strong id="memberCredits" style="color:#fff">0 次</strong></span>
             <span>邀请码 <strong id="memberInvite" style="color:#fff">--</strong></span>
           </div>
@@ -2275,6 +2275,28 @@ body.dark #page-dashboard .invite-hero{background:linear-gradient(135deg,#151923
     <div class="modal-note" id="feedbackModalBody"></div>
     <div class="modal-actions">
       <button class="btn btn-secondary btn-block" onclick="closeFeedbackModal()">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 校历截止日反馈 Modal ================= -->
+<div class="modal-mask" id="termCalModal" style="display:none;">
+  <div class="modal">
+    <button class="modal-close" onclick="closeTermCalModal()">&times;</button>
+    <h2>学期截止日反馈</h2>
+    <div class="modal-note" id="termCalModalBody">加载中…</div>
+    <div class="field" style="margin-top:14px;">
+      <label for="termCalDate">学校实际学期结束日</label>
+      <input type="date" id="termCalDate">
+    </div>
+    <div class="field">
+      <label for="termCalNote">补充说明（选填）</label>
+      <input type="text" id="termCalNote" placeholder="如：学校校历已更新" maxlength="200">
+    </div>
+    <p style="font-size:12px;color:var(--text-secondary);margin:10px 0 0;line-height:1.6;">若学校校历调整导致放假晚于本站，可填写实际结束日，提交后会自动延长你的会员到期日。为避免误填，最多可顺延 30 天，且需晚于当前截止日；同一学期仅可提交一次。</p>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeTermCalModal()">取消</button>
+      <button class="btn btn-primary" id="termCalSubmitBtn" onclick="submitTermCalFeedback()">提交并自动延长</button>
     </div>
   </div>
 </div>
@@ -2698,6 +2720,55 @@ applyTheme(localStorage.getItem('dashboardTheme') || 'light');
 /* ============================================================
    考研资料库入口（已开放）
    ============================================================ */
+/* ============================================================
+   校历截止日反馈（学期会员专用）
+   ============================================================ */
+let _termCalInfo = null;
+async function openTermCalFeedback(){
+  const m=document.getElementById('termCalModal'); if(!m)return;
+  m.style.display='flex';
+  const body=document.getElementById('termCalModalBody'),dateEl=document.getElementById('termCalDate'),btn=document.getElementById('termCalSubmitBtn');
+  body.textContent='加载校历信息…'; if(btn)btn.disabled=true;
+  try{
+    const d=await api('/user/term-expire-info');
+    if(!d||!d.success)throw new Error((d&&d.message)||'读取失败');
+    _termCalInfo=d;
+    body.innerHTML='当前校历：<b>'+escHtml(d.semesterName||'本学期')+'</b> · 截止日 <b>'+escHtml(d.currentEnd||'—')+'</b>'+
+      (d.submitted?'<br><span style="color:var(--amber)">你本学期已提交过反馈（'+escHtml(d.submittedEnd||'')+'），如需调整请联系管理员。</span>':'');
+    if(dateEl){
+      dateEl.min=d.currentEnd?nextDay(d.currentEnd):'';
+      dateEl.max=d.maxEnd||'';
+      dateEl.value=d.currentEnd?nextDay(d.currentEnd):'';
+      dateEl.disabled=!!d.submitted;
+    }
+    if(btn)btn.disabled=!!d.submitted;
+    const noteEl=document.getElementById('termCalNote'); if(noteEl)noteEl.value='';
+  }catch(e){
+    body.textContent='加载失败：'+(e.message||'请稍后重试'); if(btn)btn.disabled=true;
+  }
+}
+function closeTermCalModal(){const m=document.getElementById('termCalModal');if(m)m.style.display='none';}
+function nextDay(ymd){const d=new Date(ymd+'T00:00:00+08:00');d.setDate(d.getDate()+1);return d.toISOString().slice(0,10);}
+function escHtml(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+async function submitTermCalFeedback(){
+  const dateEl=document.getElementById('termCalDate'),noteEl=document.getElementById('termCalNote'),btn=document.getElementById('termCalSubmitBtn');
+  const endDate=dateEl?dateEl.value:'',note=noteEl?noteEl.value:'';
+  if(!endDate){showToast('请选择学校实际学期结束日','error');return;}
+  if(btn)btn.disabled=true;
+  try{
+    const d=await api('/user/term-expire-feedback',{method:'POST',body:{endDate,note}});
+    if(!d||!d.success)throw new Error((d&&d.message)||'提交失败');
+    showToast(d.message||'已自动延长到期日','success');
+    if(d.membership){currentUser.vipExpireAt=d.membership.expireAt||d.vipExpireAt;try{localStorage.setItem('user',JSON.stringify(currentUser));}catch(e){}}
+    closeTermCalModal();
+    if(typeof loadUserInfo==='function')await loadUserInfo();
+    if(typeof renderProfile==='function')renderProfile();
+  }catch(e){
+    showToast(e.message||'提交失败，请重试','error');
+    if(btn)btn.disabled=false;
+  }
+}
+
 // 统一入口：跳转到对外完全开放的完整资料站（新标签页）
 function openKaoyan() {
   var url = 'https://dbzz.agai.online/';
@@ -3382,6 +3453,10 @@ function renderSponsorCard() {
   const isVip = !!currentUser.isVip;
   const tierName = (typeof currentPlanName === 'function') ? currentPlanName() : '';
   const exp = parseVipExpire(currentUser.vipExpireAt);
+  const calBtn = document.getElementById('termCalFeedbackBtn');
+  if (calBtn) {
+    calBtn.style.display = (isVip && currentUser.vipTier === 'TERM' && exp && exp.getTime() > Date.now()) ? 'inline-block' : 'none';
+  }
   if (isVip) {
     const expText = exp ? exp.toLocaleDateString('zh-CN') : '长期';
     title.textContent = (tierName ? tierName + ' · ' : '') + '有效期至 ' + expText;

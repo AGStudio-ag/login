@@ -759,6 +759,18 @@ const SystemConfig = mongoose.models.SystemConfig || mongoose.model('SystemConfi
 const InviteLog = mongoose.models.InviteLog || mongoose.model('InviteLog', inviteLogSchema);
 const Feedback = mongoose.models.Feedback || mongoose.model('Feedback', feedbackSchema);
 
+/* 校历截止日反馈：学期会员发现实际放假晚于本站校历时可提交，用于自动校正本人到期日与校历 */
+const calendarFeedbackSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  studentId: { type: String, required: true },
+  semesterId: { type: String, required: true, index: true },
+  currentEnd: { type: String, required: true },
+  reportedEnd: { type: String, required: true },
+  note: { type: String, default: '' },
+  createdAt: { type: Date, default: Date.now }
+});
+const CalendarFeedback = mongoose.models.CalendarFeedback || mongoose.model('CalendarFeedback', calendarFeedbackSchema);
+
 // 微信上行消息反馈（用户在 WxPusher 公众号里发 "#145060 内容"）
 const userFeedbackSchema = new mongoose.Schema({
   uid: { type: String, default: '', index: true },
@@ -850,7 +862,8 @@ async function computeOtherOrdersContribution(user, excludeOrderId) {
       const p = effectivePlanForOrder(o);
       if (!p) continue;
       const g = new Date(o.grantedAt || o.paidAt || o.createdAt || Date.now());
-      const e = p.kind === 'grade'
+      // 学期卡按校历对齐，年级卡按毕业日约束，其余按固定天数；统一走 computeExpireAt
+      const e = (p.kind === 'grade' || p.code === 'term')
         ? membership.computeExpireAt(p, user, g)
         : new Date(g.getTime() + Number(p.days || 0) * membership.DAY_MS);
       if (!out.expiry || e.getTime() > out.expiry.getTime()) out.expiry = e;
@@ -879,8 +892,9 @@ async function grantMembership(user, planOrTier, opts = {}) {
     : (membership.planForCode(planOrTier) || membership.planForTier(planOrTier));
 
   // 体验会员升级/续费：剩余天数保留（叠加），身份标签改为实际购买的套餐
+  // 例外：学期卡按校历对齐到本学期末，不叠加已有剩余天数（避免跨学期叠加）
   const wasTrial = membership.isTrialMembership(user, now);
-  const stackBase = (opts.stack === false)
+  const stackBase = (opts.stack === false || (plan && plan.code === 'term'))
     ? null
     : (user.isVip && user.vipExpireAt && new Date(user.vipExpireAt) > now ? new Date(user.vipExpireAt) : null);
 
@@ -4358,6 +4372,41 @@ async function ensureSponsorPackages() {
   }
 }
 
+// 一次性迁移：把 DB 里残留的旧「120 天」学期卡文案更新为校历口径（仅匹配旧值，不覆盖管理员自定义）
+let termLabelMigrationPromise = null;
+function migrateTermLabel() {
+  if (!termLabelMigrationPromise) {
+    termLabelMigrationPromise = (async () => {
+      const flag = await SystemConfig.findOne({ key: 'term_label_semester_v1' });
+      if (flag) return;
+      const plan = membership.planForCode('term');
+      const r = await SponsorPackage.updateMany(
+        { planCode: 'term', durationLabel: '一学期（120 天）' },
+        { $set: { durationLabel: plan.durationLabel, description: plan.description } }
+      );
+      await SystemConfig.updateOne(
+        { key: 'term_label_semester_v1' },
+        { $setOnInsert: { value: true, updatedAt: new Date() } },
+        { upsert: true }
+      );
+      console.log(`📅 学期卡文案迁移完成：${r.modifiedCount} 条`);
+    })().catch(e => { termLabelMigrationPromise = null; console.error('学期卡文案迁移失败:', e.message); });
+  }
+  return termLabelMigrationPromise;
+}
+
+// 加载用户反馈自动校正后的校历覆盖（见 POST /api/user/term-expire-feedback）
+function loadCalendarOverrides() {
+  return SystemConfig.findOne({ key: 'calendar_overrides' })
+    .then(cfg => {
+      if (cfg && cfg.value && typeof cfg.value === 'object') {
+        membership.applySemesterOverrides(cfg.value);
+        console.log('📅 已加载校历覆盖:', cfg.value);
+      }
+    })
+    .catch(e => console.error('校历覆盖加载失败:', e.message));
+}
+
 // 一次性迁移：通知默认值改为「邮件全开 + 成功失败都发」
 // 只处理从未自定义过的用户（notifyUpdatedAt 为空、notifyChannels 未显式设置），
 // 已选「仅失败时通知」的用户保持原样。
@@ -5242,6 +5291,123 @@ app.get('/api/payment/order/:orderNo', authMiddleware, async (req, res) => {
 });
 
 // 当前用户自己的支付记录：成功/失败/过期都返回，按创建时间倒序
+/* ---------- 校历截止日查询与反馈（学期会员专用） ---------- */
+// 校历可能晚于本站更新：用户可反馈「实际学期结束日晚于本站」，最多顺延 30 天且不跨学期。
+// 同一学期同一日期累计 3 人反馈 → 自动更新校历档期，供后续购买者使用。
+const CALENDAR_FEEDBACK_MAX_EXTEND_DAYS = 30;
+const CALENDAR_FEEDBACK_AUTO_THRESHOLD = 3;
+
+app.get('/api/user/term-expire-info', authMiddleware, async (req, res) => {
+  try {
+    const now = new Date();
+    const u = req.user;
+    const sem = membership.semesterForDate(now);
+    const currentEnd = sem ? sem.end : null;
+    const isTerm = u.vipTier === 'TERM' && !!u.isVip && u.vipExpireAt && new Date(u.vipExpireAt) > now;
+    const prev = isTerm && sem
+      ? await CalendarFeedback.findOne({ userId: u._id, semesterId: sem.id }).lean()
+      : null;
+    const maxEnd = currentEnd
+      ? new Date(new Date(currentEnd + 'T00:00:00+08:00').getTime() + CALENDAR_FEEDBACK_MAX_EXTEND_DAYS * membership.DAY_MS)
+          .toISOString().slice(0, 10)
+      : null;
+    res.json({
+      success: true,
+      isTerm: !!isTerm,
+      semesterId: sem ? sem.id : '',
+      semesterName: sem ? sem.name : '',
+      currentEnd,
+      maxEnd,
+      maxExtendDays: CALENDAR_FEEDBACK_MAX_EXTEND_DAYS,
+      submitted: !!prev,
+      submittedEnd: prev ? prev.reportedEnd : null,
+      userExpireAt: u.vipExpireAt || null
+    });
+  } catch (e) {
+    res.status(500).json({ success: false, message: e.message });
+  }
+});
+
+app.post('/api/user/term-expire-feedback', authMiddleware, async (req, res) => {
+  try {
+    const now = new Date();
+    const u = await User.findById(req.user._id);
+    if (!u) return res.status(404).json({ success: false, message: '用户不存在' });
+    if (u.vipTier !== 'TERM' || !u.isVip || !u.vipExpireAt || new Date(u.vipExpireAt) <= now) {
+      return res.status(400).json({ success: false, message: '仅有效学期会员可反馈校历截止日' });
+    }
+    const sem = membership.semesterForDate(now);
+    if (!sem) return res.status(400).json({ success: false, message: '当前无对应校历档期' });
+
+    const reportedEnd = String((req.body && req.body.endDate) || '').trim();
+    const note = String((req.body && req.body.note) || '').trim().slice(0, 200);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(reportedEnd)) {
+      return res.status(400).json({ success: false, message: '请填写正确的日期（YYYY-MM-DD）' });
+    }
+    const base = new Date(sem.end + 'T00:00:00+08:00').getTime();
+    const target = new Date(reportedEnd + 'T00:00:00+08:00').getTime();
+    if (!Number.isFinite(target)) {
+      return res.status(400).json({ success: false, message: '日期无效' });
+    }
+    const deltaDays = Math.round((target - base) / membership.DAY_MS);
+    if (deltaDays <= 0) {
+      return res.status(400).json({ success: false, message: '填写的日期需晚于当前校历截止日 ' + sem.end });
+    }
+    if (deltaDays > CALENDAR_FEEDBACK_MAX_EXTEND_DAYS) {
+      return res.status(400).json({ success: false, message: '顺延幅度不能超过 ' + CALENDAR_FEEDBACK_MAX_EXTEND_DAYS + ' 天' });
+    }
+
+    const dup = await CalendarFeedback.findOne({ userId: u._id, semesterId: sem.id });
+    if (dup) return res.status(400).json({ success: false, message: '本学期已提交过校历反馈，感谢你的帮助' });
+
+    await CalendarFeedback.create({
+      userId: u._id, studentId: u.studentId, semesterId: sem.id,
+      currentEnd: sem.end, reportedEnd, note
+    });
+
+    // 1) 立即自动校正本人到期日
+    const newExpire = new Date(reportedEnd + 'T23:59:59+08:00');
+    if (newExpire.getTime() > new Date(u.vipExpireAt).getTime()) {
+      u.vipExpireAt = newExpire;
+      u.lastRenewalReminderDays = 0;
+      u.lastRenewalReminderAt = null;
+      await u.save();
+      await reconcileUserSignAccess(u).catch(() => {});
+    }
+
+    // 2) 同一学期、同一日期累计达阈值 → 自动更新校历档期（供后续购买者）
+    const sameCount = await CalendarFeedback.countDocuments({ semesterId: sem.id, reportedEnd });
+    let calendarUpdated = false;
+    if (sameCount >= CALENDAR_FEEDBACK_AUTO_THRESHOLD) {
+      const cfg = await SystemConfig.findOne({ key: 'calendar_overrides' });
+      const overrides = (cfg && cfg.value && typeof cfg.value === 'object') ? { ...cfg.value } : {};
+      if (overrides[sem.id] !== reportedEnd) {
+        overrides[sem.id] = reportedEnd;
+        await SystemConfig.updateOne(
+          { key: 'calendar_overrides' },
+          { $set: { value: overrides, updatedAt: new Date() } },
+          { upsert: true }
+        );
+        membership.applySemesterOverrides(overrides);
+        calendarUpdated = true;
+        console.log(`📅 校历自动校正：${sem.id} 截止日 ${sem.end} -> ${reportedEnd}（${sameCount} 人反馈）`);
+      }
+    }
+
+    res.json({
+      success: true,
+      message: calendarUpdated
+        ? '感谢反馈！已延长你的到期日，并同步校正了校历。'
+        : '感谢反馈！已按你填写的日期自动延长到期日。',
+      vipExpireAt: u.vipExpireAt,
+      calendarUpdated,
+      membership: membership.membershipView(u)
+    });
+  } catch (e) {
+    res.status(500).json({ success: false, message: e.message });
+  }
+});
+
 app.get('/api/payment/orders', authMiddleware, async (req, res) => {
   try {
     const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 50));
@@ -6703,6 +6869,8 @@ server.listen(PORT, '0.0.0.0', () => {
 });
 
 initSystemConfig()
+  .then(() => loadCalendarOverrides())
+  .then(() => migrateTermLabel())
   .then(() => migrateMembershipV2())
   .then(() => migrateAutoSignDaily())
   .then(() => migrateNotifyDefaults())
@@ -6713,6 +6881,8 @@ initSystemConfig()
 
 // 数据库稍后就绪时也补跑一次（迁移内部有幂等标记）
 mongoose.connection.on('connected', () => {
+  loadCalendarOverrides().catch(() => {});
+  migrateTermLabel().catch(() => {});
   migrateMembershipV2().catch(err => console.error('会员套餐迁移失败:', err.message));
   migrateAutoSignDaily().catch(err => console.error('自动签到每日迁移失败:', err.message));
   migrateNotifyDefaults().catch(err => console.error('通知默认值迁移失败:', err.message));
