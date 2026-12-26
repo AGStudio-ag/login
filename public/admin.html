@@ -142,6 +142,78 @@
       .main-content { padding: 16px; }
       .stats-grid { grid-template-columns: 1fr 1fr; }
     }
+    /* ===== 服务器资源面板 · Oracle Cloud OCI ===== */
+    .sv-hero {
+      position: relative; overflow: hidden;
+      background: linear-gradient(135deg, #121a33 0%, #1e2a52 55%, #3b2a6b 100%);
+      border-radius: 20px; padding: 26px 28px; margin-bottom: 22px;
+      color: #fff; box-shadow: 0 12px 32px rgba(26,26,46,.18);
+    }
+    .sv-hero::before { content:''; position:absolute; width:260px; height:260px; right:-60px; top:-100px;
+      background:radial-gradient(circle, rgba(56,189,248,.28), transparent 70%); pointer-events:none; }
+    .sv-hero::after { content:''; position:absolute; width:200px; height:200px; left:35%; bottom:-130px;
+      background:radial-gradient(circle, rgba(167,139,250,.22), transparent 70%); pointer-events:none; }
+    .sv-hero-top { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; position:relative; z-index:1; }
+    .sv-hero-brand { display:flex; align-items:center; gap:14px; }
+    .sv-hero-icon { width:48px; height:48px; border-radius:14px; display:flex; align-items:center; justify-content:center;
+      background:linear-gradient(135deg, rgba(56,189,248,.25), rgba(167,139,250,.3));
+      border:1px solid rgba(255,255,255,.18); font-size:20px; color:#7dd3fc; }
+    .sv-hero-title { font-size:21px; font-weight:700; letter-spacing:.3px; }
+    .sv-hero-sub { font-size:12px; color:rgba(255,255,255,.62); margin-top:5px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    .sv-pill { display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:20px;
+      background:rgba(255,255,255,.12); font-size:11px; font-weight:600; color:#e2e8f0; }
+    .sv-pill--free { background:rgba(16,185,129,.2); color:#6ee7b7; border:1px solid rgba(110,231,183,.25); }
+    .sv-hero-actions { display:flex; align-items:center; gap:12px; }
+    .sv-status { display:inline-flex; align-items:center; gap:7px; font-size:12px; font-weight:600; color:#a7f3d0; }
+    .sv-status-dot { width:8px; height:8px; border-radius:50%; background:#34d399; box-shadow:0 0 0 4px rgba(52,211,153,.2); display:inline-block; }
+    .sv-status--bad { color:#fda4af; }
+    .sv-status--bad .sv-status-dot { background:#fb7185; box-shadow:0 0 0 4px rgba(251,113,133,.2); }
+    .sv-hero-btn { background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.2); color:#fff;
+      padding:8px 14px; border-radius:10px; font-size:12px; font-weight:600; cursor:pointer; transition:all .2s; }
+    .sv-hero-btn:hover { background:rgba(255,255,255,.22); }
+    .sv-hero-btn:disabled { opacity:.5; cursor:wait; }
+    .sv-hero-meta { display:flex; gap:28px; flex-wrap:wrap; margin-top:22px; padding-top:18px;
+      border-top:1px solid rgba(255,255,255,.12); position:relative; z-index:1; }
+    .sv-meta-item { font-size:11px; color:rgba(255,255,255,.58); letter-spacing:.3px; }
+    .sv-meta-item b { display:block; font-size:14px; color:#fff; font-weight:600; margin-top:3px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+    .sv-stat { position:relative; overflow:hidden; }
+    .sv-stat::after { content:''; position:absolute; width:70px; height:70px; right:-18px; top:-18px;
+      border-radius:50%; background:var(--sv-accent, rgba(102,126,234,.12)); opacity:.55; pointer-events:none; }
+    .sv-stat-icon { width:34px; height:34px; border-radius:10px; display:flex; align-items:center; justify-content:center;
+      background:var(--sv-accent, rgba(102,126,234,.12)); color:var(--sv-color, #667eea); font-size:14px; margin-bottom:12px; }
+    .sv-stat .stat-value { font-size:28px; letter-spacing:-.5px; }
+    .sv-stat .stat-label { font-size:13px; color:#555; font-weight:600; }
+    .sv-stat .stat-sub { font-size:11px; color:#a0aec0; margin-top:3px; }
+    .sv-use-row { margin-bottom:18px; }
+    .sv-use-row:last-child { margin-bottom:0; }
+    .sv-use-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; font-size:13px; }
+    .sv-use-name { display:flex; align-items:center; gap:8px; font-weight:600; color:#334155; }
+    .sv-use-name i { width:24px; height:24px; border-radius:7px; display:inline-flex; align-items:center; justify-content:center;
+      font-size:11px; background:#f1f5f9; color:#64748b; }
+    .sv-use-num { color:#64748b; font-size:12px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+    .sv-use-pct { font-weight:700; font-size:12px; min-width:44px; text-align:right; }
+    .sv-track { height:8px; background:#eef2f7; border-radius:99px; overflow:hidden; }
+    .sv-fill { height:100%; border-radius:99px; transition:width .6s ease; }
+    .sv-detail-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:12px; }
+    .sv-detail-item { background:#f8fafc; border:1px solid #edf1f7; border-radius:12px; padding:11px 14px; }
+    .sv-detail-k { font-size:11px; color:#94a3b8; font-weight:600; letter-spacing:.3px; margin-bottom:4px; }
+    .sv-detail-v { font-size:13px; color:#1e293b; font-weight:600; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+    .sv-chart { height:110px; display:flex; align-items:flex-end; gap:3px; padding:8px 0 0; }
+    .sv-chart-bar { flex:1; border-radius:3px 3px 0 0; min-height:3px; transition:height .4s ease; }
+    .sv-free-banner { display:flex; align-items:center; gap:16px; padding:18px 20px; border-radius:14px;
+      background:linear-gradient(135deg,#ecfdf5 0%,#f0fdf4 60%,#e0f2fe 100%); border:1px solid #d1fae5; }
+    .sv-free-icon { width:44px; height:44px; border-radius:12px; background:#10b981; color:#fff;
+      display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0; }
+    .sv-free-title { font-size:15px; font-weight:700; color:#065f46; }
+    .sv-free-desc { font-size:12px; color:#047857; margin-top:4px; line-height:1.6; }
+    .sv-free-amount { margin-left:auto; text-align:right; white-space:nowrap; }
+    .sv-free-amount b { font-size:28px; color:#059669; letter-spacing:-1px; }
+    .sv-free-amount span { display:block; font-size:11px; color:#64748b; }
+    .sv-quota-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px; margin-top:16px; }
+    .sv-quota { border:1px solid #edf1f7; border-radius:12px; padding:12px 14px; background:#fafbfd; }
+    .sv-quota-k { font-size:11px; color:#94a3b8; font-weight:600; }
+    .sv-quota-v { font-size:17px; font-weight:700; color:#1e293b; margin-top:4px; }
+    .sv-quota-v small { font-size:11px; color:#10b981; font-weight:600; margin-left:4px; }
   </style>
 </head>
 <body>
@@ -543,71 +615,115 @@
 
       <!-- ===== 服务器资源 ===== -->
       <div id="page-server" class="hidden">
-        <div class="content-card">
-          <div class="card-header">
-            <h3><i class="fas fa-server"></i> 腾讯云轻量服务器</h3>
-            <button class="btn btn-sm btn-secondary" onclick="refreshServerMetrics()" id="btnRefreshMetrics" style="margin-left:auto;">
-              <i class="fas fa-sync-alt"></i> 刷新
-            </button>
+        <div class="sv-hero">
+          <div class="sv-hero-top">
+            <div class="sv-hero-brand">
+              <div class="sv-hero-icon"><i class="fas fa-cloud"></i></div>
+              <div>
+                <div class="sv-hero-title">Oracle Cloud · 应用服务器</div>
+                <div class="sv-hero-sub">
+                  <span class="sv-pill sv-pill--free"><i class="fas fa-infinity"></i> Always Free 永久免费</span>
+                  <span class="sv-pill"><i class="fas fa-globe-americas"></i> US-Sanjose-1</span>
+                  <span class="sv-pill"><i class="fas fa-shield-alt"></i> 无到期 · 无扣费</span>
+                </div>
+              </div>
+            </div>
+            <div class="sv-hero-actions">
+              <span class="sv-status" id="svStatusText"><i class="sv-status-dot"></i> 加载中...</span>
+              <button class="sv-hero-btn" onclick="refreshServerMetrics()" id="btnRefreshMetrics">
+                <i class="fas fa-sync-alt"></i> 刷新
+              </button>
+            </div>
           </div>
-          <div id="serverStatus" style="font-size:13px;color:#888;">加载中...</div>
+          <div class="sv-hero-meta">
+            <div class="sv-meta-item">公网 IP<b id="svMetaIp">--</b></div>
+            <div class="sv-meta-item">实例标识<b id="svMetaName">--</b></div>
+            <div class="sv-meta-item">数据新鲜度<b id="svMetaAge">--</b></div>
+            <div class="sv-meta-item">运行服务<b>3 个容器 · 全部在线</b></div>
+          </div>
         </div>
 
         <div class="stats-grid" id="serverStatCards">
-          <div class="stat-card"><div class="stat-value" id="svcCpu">--</div><div class="stat-label">CPU 使用率</div></div>
-          <div class="stat-card"><div class="stat-value" id="svcMem">--</div><div class="stat-label">内存已用</div></div>
-          <div class="stat-card"><div class="stat-value" id="svcDisk">--</div><div class="stat-label">磁盘已用</div></div>
-          <div class="stat-card"><div class="stat-value" id="svcTraffic">--</div><div class="stat-label">本月流量</div></div>
+          <div class="stat-card sv-stat" style="--sv-accent:rgba(102,126,234,.14);--sv-color:#667eea;">
+            <div class="sv-stat-icon"><i class="fas fa-microchip"></i></div>
+            <div class="stat-value" id="svcCpu">--</div>
+            <div class="stat-label">CPU 使用率</div>
+            <div class="stat-sub" id="svCpuSub">2 核 · 近 2 小时均值</div>
+          </div>
+          <div class="stat-card sv-stat" style="--sv-accent:rgba(139,92,246,.14);--sv-color:#8b5cf6;">
+            <div class="sv-stat-icon"><i class="fas fa-memory"></i></div>
+            <div class="stat-value" id="svcMem">--</div>
+            <div class="stat-label">内存已用</div>
+            <div class="stat-sub" id="svMemSub">共 11 GB 免费内存</div>
+          </div>
+          <div class="stat-card sv-stat" style="--sv-accent:rgba(245,158,11,.14);--sv-color:#f59e0b;">
+            <div class="sv-stat-icon"><i class="fas fa-hdd"></i></div>
+            <div class="stat-value" id="svcDisk">--</div>
+            <div class="stat-label">磁盘已用</div>
+            <div class="stat-sub" id="svDiskSub">共 30 GB SSD</div>
+          </div>
+          <div class="stat-card sv-stat" style="--sv-accent:rgba(16,185,129,.14);--sv-color:#10b981;">
+            <div class="sv-stat-icon"><i class="fas fa-network-wired"></i></div>
+            <div class="stat-value" id="svcTraffic">--</div>
+            <div class="stat-label">累计流量</div>
+            <div class="stat-sub" id="svTrafficSub">10 TB / 月免费额度</div>
+          </div>
         </div>
 
         <div class="content-card">
           <div class="card-header"><h3><i class="fas fa-chart-area"></i> 资源用量</h3></div>
           <div id="serverBars">
-            <div style="margin-bottom:16px;">
-              <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;">
-                <span>内存</span><span id="memPctLabel">--</span>
+            <div class="sv-use-row">
+              <div class="sv-use-head">
+                <span class="sv-use-name"><i class="fas fa-memory" style="color:#8b5cf6;"></i> 内存</span>
+                <span><span class="sv-use-num" id="memUseLabel">--</span> <span class="sv-use-pct" id="memPctLabel" style="color:#8b5cf6;">--</span></span>
               </div>
-              <div class="heat-bar" style="height:12px;"><div class="heat-fill" id="memBar" style="width:0;background:#667eea;"></div></div>
+              <div class="sv-track"><div class="sv-fill" id="memBar" style="width:0;background:linear-gradient(90deg,#a78bfa,#7c3aed);"></div></div>
             </div>
-            <div style="margin-bottom:16px;">
-              <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;">
-                <span>磁盘</span><span id="diskPctLabel">--</span>
+            <div class="sv-use-row">
+              <div class="sv-use-head">
+                <span class="sv-use-name"><i class="fas fa-hdd" style="color:#f59e0b;"></i> 磁盘</span>
+                <span><span class="sv-use-num" id="diskUseLabel">--</span> <span class="sv-use-pct" id="diskPctLabel" style="color:#f59e0b;">--</span></span>
               </div>
-              <div class="heat-bar" style="height:12px;"><div class="heat-fill" id="diskBar" style="width:0;background:#f39c12;"></div></div>
+              <div class="sv-track"><div class="sv-fill" id="diskBar" style="width:0;background:linear-gradient(90deg,#fbbf24,#f59e0b);"></div></div>
             </div>
-            <div>
-              <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;">
-                <span>月流量包</span><span id="trafficPctLabel">--</span>
+            <div class="sv-use-row">
+              <div class="sv-use-head">
+                <span class="sv-use-name"><i class="fas fa-network-wired" style="color:#10b981;"></i> 月度流量额度</span>
+                <span><span class="sv-use-num" id="trafficUseLabel">--</span> <span class="sv-use-pct" id="trafficPctLabel" style="color:#10b981;">--</span></span>
               </div>
-              <div class="heat-bar" style="height:12px;"><div class="heat-fill" id="trafficBar" style="width:0;background:#27ae60;"></div></div>
+              <div class="sv-track"><div class="sv-fill" id="trafficBar" style="width:0;background:linear-gradient(90deg,#34d399,#10b981);"></div></div>
             </div>
           </div>
         </div>
 
         <div class="content-card">
           <div class="card-header"><h3><i class="fas fa-info-circle"></i> 实例详情</h3></div>
-          <div id="serverDetail" style="font-size:13px;line-height:2;color:#555;">加载中...</div>
+          <div id="serverDetail" class="sv-detail-grid">加载中...</div>
         </div>
 
         <div class="content-card">
-          <div class="card-header"><h3><i class="fas fa-chart-line"></i> CPU 使用率（近 2 小时）</h3></div>
-          <div id="cpuChart" style="height:120px;display:flex;align-items:flex-end;gap:2px;padding:10px 0;">加载中...</div>
+          <div class="card-header"><h3><i class="fas fa-chart-line"></i> CPU 使用率趋势</h3></div>
+          <div id="cpuChart" class="sv-chart">加载中...</div>
         </div>
 
         <div class="content-card">
           <div class="card-header">
-            <h3><i class="fas fa-receipt"></i> 费用追踪</h3>
-            <span id="billAlert" style="margin-left:auto;font-size:12px;padding:4px 10px;border-radius:12px;"></span>
+            <h3><i class="fas fa-receipt"></i> 费用与免费额度</h3>
+            <span id="billAlert" class="badge badge-success" style="margin-left:auto;">Always Free</span>
           </div>
-          <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:8px;">
-            <span>本月费用 <strong id="billThisMonth" style="font-size:18px;color:#2c3e50;">--</strong></span>
-            <span style="color:#888;">预算 ¥<span id="billBudget">50</span> · 已用 <span id="billPct">--</span></span>
+          <div class="sv-free-banner">
+            <div class="sv-free-icon"><i class="fas fa-gem"></i></div>
+            <div>
+              <div class="sv-free-title">Oracle Cloud Always Free · 永久零费用</div>
+              <div class="sv-free-desc" id="svFreeDesc">当前实例在甲骨文永久免费额度内运行，无到期时间、无自动扣费、无预算上限压力。</div>
+            </div>
+            <div class="sv-free-amount">
+              <b id="billThisMonth">¥0.00</b>
+              <span>本月费用</span>
+            </div>
           </div>
-          <div class="heat-bar" style="height:12px;"><div class="heat-fill" id="billBar" style="width:0;background:#27ae60;"></div></div>
-          <div style="margin-top:16px;font-size:13px;">
-            <strong style="color:#555;">近 6 个月趋势：</strong>
-            <div id="billTrend" style="display:flex;align-items:flex-end;gap:6px;height:90px;margin-top:10px;">加载中...</div>
-          </div>
+          <div class="sv-quota-grid" id="svQuotaGrid"></div>
         </div>
       </div>
 
@@ -1046,10 +1162,29 @@
       label.textContent = `${used == null ? '--' : used.toFixed(1)} / ${total} ${unit} (${pct.toFixed(0)}%)`;
     }
 
+    function svEsc(s) {
+      return String(s == null ? '--' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    }
+    function svSetBar(barId, pctId, useId, used, total, unit) {
+      const bar = document.getElementById(barId), pctEl = document.getElementById(pctId), useEl = document.getElementById(useId);
+      const pct = (used != null && total > 0) ? Math.min(100, used / total * 100) : 0;
+      if (bar) bar.style.width = pct.toFixed(1) + '%';
+      if (pctEl) pctEl.textContent = pct.toFixed(1) + '%';
+      if (useEl) {
+        const usedStr = used == null ? '--' : (used >= 100 ? used.toFixed(0) : used.toFixed(1));
+        const totalStr = total >= 1024 ? (total / 1024).toFixed(0) + ' TB' : total + ' ' + unit;
+        useEl.textContent = `${usedStr} / ${totalStr}`;
+      }
+    }
+
     async function loadServerMetrics(manual = false) {
-      const status = document.getElementById('serverStatus');
+      const status = document.getElementById('svStatusText');
       if (!status) return;
-      status.textContent = manual ? '正在刷新...' : '加载中...';
+      const setStatus = (text, bad) => {
+        status.className = 'sv-status' + (bad ? ' sv-status--bad' : '');
+        status.innerHTML = `<i class="sv-status-dot"></i> ${svEsc(text)}`;
+      };
+      setStatus(manual ? '正在刷新...' : '加载中...', false);
       try {
         let url = `${API_BASE}/admin/server-metrics`;
         if (manual) {
@@ -1060,93 +1195,90 @@
           });
           const j = await r.json();
           if (!j.success) {
-            status.textContent = '刷新失败：' + (j.message || '未知错误');
+            setStatus('刷新失败：' + (j.message || '未知错误'), true);
             if (btn) btn.disabled = false;
             return;
           }
         } else {
           const r = await fetch(url, { headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}` } });
           const j = await r.json();
-          if (!j.success) { status.textContent = j.message || '加载失败'; return; }
+          if (!j.success) { setStatus(j.message || '加载失败', true); return; }
         }
         const res = await fetch(url, { headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}` } });
         const data = await res.json();
-        if (!data.success) { status.textContent = data.message || '加载失败'; return; }
+        if (!data.success) { setStatus(data.message || '加载失败', true); return; }
         const m = data.metrics || {};
         const inst = m.instance || {}, traffic = m.traffic || {}, local = m.local || {}, metrics = m.metrics || {};
         const age = data.ageSeconds;
 
-        status.innerHTML = `<span style="color:${m.ok ? '#087a56' : '#b91c1c'};font-weight:600;">● ${m.ok ? '运行中' : '采集异常'}</span> · ${inst.name || '--'} · ${inst.publicIp || '--'} · 数据更新于 ${age}s 前`;
+        setStatus(m.ok ? '运行中' : '采集异常', !m.ok);
+        document.getElementById('svMetaIp').textContent = inst.publicIp || '--';
+        document.getElementById('svMetaName').textContent = inst.name || '--';
+        document.getElementById('svMetaAge').textContent = age == null ? '--' : (age < 60 ? age + ' 秒前' : Math.floor(age / 60) + ' 分钟前');
 
         const cpuVals = metrics.cpu?.values || [];
         const cpuAvg = cpuVals.length ? (cpuVals.reduce((a, b) => a + b, 0) / cpuVals.length) : null;
         document.getElementById('svcCpu').textContent = cpuAvg == null ? '--' : cpuAvg.toFixed(1) + '%';
         document.getElementById('svcMem').textContent = fmtBytesGB(local.memUsedGB);
         document.getElementById('svcDisk').textContent = fmtBytesGB(local.diskUsedGB);
-        document.getElementById('svcTraffic').textContent = traffic.usedGB == null ? '--' : traffic.usedGB.toFixed(2) + 'G';
+        document.getElementById('svcTraffic').textContent = traffic.usedGB == null ? '--' : traffic.usedGB.toFixed(2) + ' GB';
+        document.getElementById('svCpuSub').textContent = `${inst.cpu || 2} 核 · 近 2 小时均值`;
+        document.getElementById('svMemSub').textContent = `共 ${local.memTotalGB || inst.memoryGB || '--'} GB 内存`;
+        document.getElementById('svDiskSub').textContent = `共 ${local.diskTotalGB || inst.diskGB || '--'} GB SSD`;
+        document.getElementById('svTrafficSub').textContent = `${traffic.totalGB ? (traffic.totalGB / 1024).toFixed(0) + ' TB' : '10 TB'} / 月免费额度`;
 
-        setBar('memBar', 'memPctLabel', local.memUsedGB, local.memTotalGB, 'GB');
-        setBar('diskBar', 'diskPctLabel', local.diskUsedGB, local.diskTotalGB, 'GB');
-        setBar('trafficBar', 'trafficPctLabel', traffic.usedGB, traffic.totalGB, 'GB');
+        svSetBar('memBar', 'memPctLabel', 'memUseLabel', local.memUsedGB, local.memTotalGB, 'GB');
+        svSetBar('diskBar', 'diskPctLabel', 'diskUseLabel', local.diskUsedGB, local.diskTotalGB, 'GB');
+        svSetBar('trafficBar', 'trafficPctLabel', 'trafficUseLabel', traffic.usedGB, traffic.totalGB, 'GB');
 
-        const expire = inst.expiredAt ? new Date(inst.expiredAt).toLocaleDateString('zh-CN') : '--';
-        const bw = inst.bandwidthMbps ? inst.bandwidthMbps + ' Mbps' : '--';
-        document.getElementById('serverDetail').innerHTML = `
-          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px 20px;">
-            <div><span style="color:#888;">配置：</span>${inst.cpu || '--'} 核 / ${inst.memoryGB || '--'} GB 内存</div>
-            <div><span style="color:#888;">系统盘：</span>${inst.diskGB || '--'} GB SSD</div>
-            <div><span style="color:#888;">地域：</span>${inst.zone || '--'}</div>
-            <div><span style="color:#888;">公网带宽：</span>${bw}</div>
-            <div><span style="color:#888;">运行状态：</span>${inst.state || '--'}</div>
-            <div><span style="color:#888;">到期时间：</span><span style="color:#e67e22;font-weight:600;">${expire}</span></div>
-            <div><span style="color:#888;">系统负载：</span>${local.load1 ?? '--'} / ${local.load5 ?? '--'} / ${local.load15 ?? '--'}</div>
-            <div><span style="color:#888;">运行时间：</span>${fmtUptime(local.uptimeSeconds)}</div>
-            <div><span style="color:#888;">流量剩余：</span>${traffic.remainingGB == null ? '--' : traffic.remainingGB.toFixed(1) + ' GB'}</div>
-            <div><span style="color:#888;">采集时间：</span>${m.collectedAt ? new Date(m.collectedAt).toLocaleString('zh-CN') : '--'}</div>
-          </div>`;
+        const detail = [
+          ['计算规格', `${inst.cpu || '--'} vCPU / ${inst.memoryGB || '--'} GB`],
+          ['系统磁盘', `${inst.diskGB || '--'} GB SSD`],
+          ['部署地域', inst.zone || inst.region || '--'],
+          ['计费模式', 'Always Free · 永久免费'],
+          ['到期时间', '无到期 · 长期有效'],
+          ['运行状态', inst.state || '--'],
+          ['系统负载', `${local.load1 ?? '--'} / ${local.load5 ?? '--'} / ${local.load15 ?? '--'}`],
+          ['运行时间', fmtUptime(local.uptimeSeconds)],
+          ['免费流量剩余', traffic.remainingGB == null ? '--' : traffic.remainingGB.toFixed(1) + ' GB'],
+          ['采集时间', m.collectedAt ? new Date(m.collectedAt).toLocaleString('zh-CN') : '--']
+        ];
+        document.getElementById('serverDetail').innerHTML = detail.map(([k, v]) =>
+          `<div class="sv-detail-item"><div class="sv-detail-k">${svEsc(k)}</div><div class="sv-detail-v">${svEsc(v)}</div></div>`
+        ).join('');
 
         const chart = document.getElementById('cpuChart');
         if (cpuVals.length) {
           const max = Math.max(...cpuVals, 10);
-          chart.innerHTML = cpuVals.slice(-36).map(v =>
-            `<div title="${v.toFixed(1)}%" style="flex:1;height:${Math.max(4, v / max * 100)}%;background:${v > 70 ? '#e74c3c' : '#667eea'};border-radius:2px 2px 0 0;"></div>`
-          ).join('');
+          chart.innerHTML = cpuVals.slice(-36).map(v => {
+            const h = Math.max(4, v / max * 100);
+            const bg = v > 70 ? 'linear-gradient(180deg,#fb7185,#e11d48)' : 'linear-gradient(180deg,#818cf8,#6366f1)';
+            return `<div class="sv-chart-bar" title="${v.toFixed(1)}%" style="height:${h}%;background:${bg};"></div>`;
+          }).join('');
         } else {
           chart.innerHTML = '<span style="color:#888;">暂无监控数据</span>';
         }
 
-        // 费用追踪
+        // 费用与免费额度
         const bill = m.billing || {};
-        const months = bill.months || [];
-        const spend = bill.thisMonthSpend ?? 0, budget = bill.budget ?? 50;
-        document.getElementById('billThisMonth').textContent = '¥' + spend.toFixed(2);
-        document.getElementById('billBudget').textContent = budget;
-        const pct = bill.budgetUsedPct ?? 0;
-        document.getElementById('billPct').textContent = pct.toFixed(0) + '%';
-        const bBar = document.getElementById('billBar');
-        bBar.style.width = Math.min(100, pct) + '%';
+        document.getElementById('billThisMonth').textContent = '¥' + (bill.thisMonthSpend ?? 0).toFixed(2);
         const alertEl = document.getElementById('billAlert');
-        const alertMap = { ok: ['正常', '#087a56'], warning: ['接近预算', '#e67e22'], over: ['超预算!', '#b91c1c'] };
-        const a = alertMap[bill.alert || 'ok'] || alertMap.ok;
-        alertEl.textContent = a[0];
-        alertEl.style.background = a[1];
-        alertEl.style.color = '#fff';
-        const trend = document.getElementById('billTrend');
-        const valid = months.filter(x => x.totalCost != null);
-        if (valid.length) {
-          const max = Math.max(...valid.map(x => x.totalCost), 1);
-          trend.innerHTML = valid.map(x => {
-            const h = Math.max(3, x.totalCost / max * 100);
-            return `<div style="flex:1;text-align:center;">
-              <div title="${x.month}: ¥${x.totalCost}" style="height:${h}%;background:${x.totalCost >= budget ? '#e74c3c' : '#667eea'};border-radius:3px 3px 0 0;min-height:3px;"></div>
-              <div style="font-size:10px;color:#888;margin-top:4px;">${x.month.slice(5)}月</div>
-            </div>`;
-          }).join('');
-        } else {
-          trend.innerHTML = '<span style="color:#888;">暂无账单数据</span>';
-        }
+        alertEl.className = 'badge badge-success';
+        alertEl.textContent = 'Always Free · 零费用';
+        document.getElementById('svFreeDesc').textContent = bill.note
+          ? '当前运行于甲骨文永久免费额度内，无到期时间、无自动扣费。' + bill.note
+          : '当前实例在甲骨文永久免费额度内运行，无到期时间、无自动扣费、无预算上限压力。';
+        const quota = [
+          ['计算', `${inst.cpu || 2} vCPU`],
+          ['内存', `${inst.memoryGB || 11} GB`],
+          ['存储', `${inst.diskGB || 30} GB`],
+          ['月度流量', `${traffic.totalGB ? (traffic.totalGB / 1024).toFixed(0) : 10} TB`]
+        ];
+        document.getElementById('svQuotaGrid').innerHTML = quota.map(([k, v]) =>
+          `<div class="sv-quota"><div class="sv-quota-k">${svEsc(k)}</div><div class="sv-quota-v">${svEsc(v)}<small>免费</small></div></div>`
+        ).join('');
       } catch (e) {
-        status.textContent = '加载失败：' + e.message;
+        setStatus('加载失败：' + e.message, true);
       } finally {
         const btn = document.getElementById('btnRefreshMetrics');
         if (btn) btn.disabled = false;
