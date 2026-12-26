@@ -14,6 +14,7 @@ const path = require('path');
 const crypto = require('crypto');
 const wxpusher = require('./wxpusherService');
 const opsService = require('./opsService');
+const aiService = require('./aiService');
 const fs = require('fs');
 const http = require('http');
 const uploadsDir = path.join(__dirname, 'uploads');
@@ -3453,6 +3454,34 @@ app.post('/api/admin/ops/check', adminMiddleware, async (req, res) => {
     const result = await opsService.runDailyOpsCheck(mongoose, null);
     res.json({ success: true, ...result });
   } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+// ============ AI 助手（管理员侧：留言分类与回复草稿，人工确认后才发送）============
+let aiDraftBusy = false;
+app.get('/api/admin/ai/status', adminMiddleware, async (req, res) => {
+  res.json({ success: true, status: aiService.getStatus() });
+});
+app.post('/api/admin/ai/draft', adminMiddleware, async (req, res) => {
+  if (aiDraftBusy) return res.status(429).json({ success: false, message: '正在生成中，请稍候' });
+  aiDraftBusy = true;
+  try {
+    let title = String(req.body.title || '');
+    let content = String(req.body.content || '');
+    let studentId = String(req.body.studentId || '');
+    const feedbackId = String(req.body.feedbackId || '');
+    if (feedbackId) {
+      const f = await Feedback.findById(feedbackId).lean();
+      if (!f) return res.status(404).json({ success: false, message: '留言不存在' });
+      title = f.title || '';
+      content = f.content || '';
+      studentId = f.userId?.studentId || String(f.userId || '');
+    }
+    if (!content.trim()) return res.status(400).json({ success: false, message: '留言内容为空' });
+    const data = await aiService.draftFeedbackReply({ title, content, studentId });
+    res.json({ success: true, data });
+  } catch (e) {
+    res.status(500).json({ success: false, message: e.message || 'AI 生成失败' });
+  } finally { aiDraftBusy = false; }
 });
 
 // ============ 访客面板 API ============

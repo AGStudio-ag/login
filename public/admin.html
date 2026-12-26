@@ -3091,12 +3091,46 @@
             <p><strong>用户：</strong>${f.userId?.name || f.userId?.studentId}</p>
             <p><strong>标题：</strong>${f.title}</p>
             <div style="background:#f5f7fa;padding:12px;border-radius:8px;margin:15px 0;">${f.content.replace(/\n/g,'<br>')}</div>
-            <div class="form-group"><label>回复内容</label><textarea id="replyContent" rows="5" style="width:100%;padding:12px;border-radius:8px;">${f.adminReply||''}</textarea></div>
-            <button class="btn btn-primary" onclick="submitReply('${f._id}')"><i class="fas fa-paper-plane"></i> 提交回复</button>
-            ${f.status==='pending' ? `<button class="btn btn-outline" onclick="markAsRead('${f._id}')" style="margin-left:10px;"><i class="fas fa-check"></i> 标记为已读</button>` : ''}`;
+            <div id="aiDraftInfo" class="hidden" style="margin-bottom:12px;"></div>
+            <div class="form-group"><label>回复内容 <span style="font-weight:400;color:var(--faint);">（AI 草稿需你确认修改后再发送）</span></label><textarea id="replyContent" rows="5" style="width:100%;padding:12px;border-radius:8px;">${f.adminReply||''}</textarea></div>
+            <div class="chip-row">
+              <button class="btn btn-primary" onclick="submitReply('${f._id}')"><i class="fas fa-paper-plane"></i> 提交回复</button>
+              <button class="btn btn-outline" id="btnAiDraft" onclick="generateAiDraft('${f._id}')"><i class="fas fa-wand-magic-sparkles"></i> AI 生成回复草稿</button>
+              ${f.status==='pending' ? `<button class="btn btn-outline" onclick="markAsRead('${f._id}')"><i class="fas fa-check"></i> 标记为已读</button>` : ''}
+            </div>`;
           document.getElementById('replyModal').classList.add('show');
         }
       } catch (e) {}
+    }
+
+    async function generateAiDraft(id) {
+      const btn = document.getElementById('btnAiDraft');
+      const info = document.getElementById('aiDraftInfo');
+      const box = document.getElementById('replyContent');
+      if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> AI 生成中...'; }
+      if (info) { info.classList.remove('hidden'); info.innerHTML = '<div class="muted-box hint-text">正在读取留言并生成草稿...</div>'; }
+      try {
+        const res = await fetch(`${API_BASE}/admin/ai/draft`, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ feedbackId: id })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.message || '生成失败');
+        const d = data.data || {};
+        if (info) info.innerHTML = `<div class="muted-box" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;">
+          <span class="badge badge-info">${opsEsc(d.category)}</span>
+          ${d.priority === 'high' ? '<span class="badge badge-danger">需优先处理</span>' : '<span class="badge badge-success">常规</span>'}
+          <span style="color:var(--muted);">${opsEsc(d.summary)}</span>
+        </div>`;
+        if (box && d.draft) box.value = d.draft;
+        showToast('AI 草稿已生成，请核对后发送', 'success');
+      } catch (e) {
+        if (info) info.innerHTML = `<div class="ops-check-bad">❌ AI 草稿生成失败：${opsEsc(e.message)}</div>`;
+        showToast('AI 生成失败：' + e.message, 'error');
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-wand-magic-sparkles"></i> AI 生成回复草稿'; }
+      }
     }
 
     async function submitReply(id) {
