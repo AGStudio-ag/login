@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh">
 <head>
 <meta charset="UTF-8">
@@ -289,29 +289,15 @@ a{color:inherit;text-decoration:none}
 /* ============================================================
    Hero
    ============================================================ */
+/* 反相面板：墨黑底、白字、发丝线，一页最多一块（DESIGN.md） */
 .hero{
-  background:
-    radial-gradient(120% 120% at 88% 6%, rgba(79,70,229,.30) 0%, rgba(79,70,229,0) 56%),
-    radial-gradient(90% 90% at 0% 100%, rgba(37,99,235,.24) 0%, rgba(37,99,235,0) 62%),
-    #09090b;
+  background: #09090b;
   color: #fff; border-radius: var(--radius-lg);
   padding: var(--s-6); margin-bottom: var(--s-5); display: flex; justify-content: space-between;
   align-items: flex-end; gap: var(--s-5); flex-wrap: wrap; border: 1px solid #27272a; position: relative; overflow: hidden;
 }
-/* 网格纹理 + 品牌水印：只做氛围，不承载任何信息 */
-.hero::before{
-  content:""; position:absolute; inset:0; pointer-events:none;
-  background-image:
-    linear-gradient(rgba(255,255,255,.055) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255,255,255,.055) 1px, transparent 1px);
-  background-size: 28px 28px;
-  -webkit-mask-image: radial-gradient(120% 110% at 72% 0%, #000 26%, transparent 76%);
-  mask-image: radial-gradient(120% 110% at 72% 0%, #000 26%, transparent 76%);
-}
-.hero .hero-mark{
-  position:absolute; right:-22px; bottom:-30px; width:158px; height:158px; z-index:0;
-  fill: #fff; stroke: none; opacity:.075; pointer-events:none;
-}
+.hero::before{ display:none; }
+.hero .hero-mark{ display:none; }
 
 /* hero 里的自动签到状态条（内容由 loadActiveSubs 渲染，这里只做深色适配） */
 .hero-auto{
@@ -1520,6 +1506,98 @@ body.dark #page-dashboard .invite-hero{background:linear-gradient(135deg,#151923
   #page-dashboard > * + *{ margin-top:14px; }
 }
 
+
+/* ---------- 帮助与联系 ---------- */
+.help-head{ display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:18px; }
+.help-search{ display:flex; align-items:center; gap:8px; height:44px; padding:0 14px; border:1px solid var(--border); border-radius:10px; background:var(--surface); min-width:240px; flex:1; max-width:400px; }
+.help-search:focus-within{ border-color:var(--blue); box-shadow:0 0 0 3px rgba(37,99,235,.10); }
+.help-search .ico{ color:var(--text-tertiary); flex:none; font-size:15px; }
+.help-search input{ border:0; outline:none; background:transparent; width:100%; font-size:14px; color:var(--text-primary); }
+.help-cats{ display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
+.help-cat{ padding:7px 14px; min-height:36px; border:1px solid var(--border); border-radius:999px; background:var(--surface); color:var(--text-secondary); font-size:13px; font-weight:500; transition:all .15s; }
+.help-cat:hover{ border-color:var(--border-dark); color:var(--text-primary); }
+.help-cat.active{ background:var(--text-primary); border-color:var(--text-primary); color:var(--bg); }
+.help-list{ border:1px solid var(--border); border-radius:var(--radius-md); overflow:hidden; background:var(--surface); }
+.help-item{ border-bottom:1px solid var(--border); }
+.help-item:last-child{ border-bottom:0; }
+.help-q{ width:100%; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 18px; text-align:left; background:transparent; border:0; color:var(--text-primary); font-size:14px; font-weight:600; min-height:52px; }
+.help-q:hover{ background:var(--surface-hover); }
+.help-q .ico{ color:var(--text-tertiary); font-size:14px; transition:transform .18s; flex:none; }
+.help-item.open .help-q .ico{ transform:rotate(180deg); color:var(--blue); }
+.help-a{ display:none; padding:0 18px 16px; font-size:13.5px; line-height:1.75; color:var(--text-secondary); }
+.help-item.open .help-a{ display:block; }
+.help-a code{ font-family:var(--mono); font-size:12.5px; background:var(--surface-hover); padding:2px 6px; border-radius:5px; border:1px solid var(--border); }
+.help-empty{ padding:36px 16px; text-align:center; color:var(--text-tertiary); font-size:13.5px; }
+.help-contact-grid{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.help-ct{ display:flex; align-items:center; gap:12px; width:100%; padding:13px 15px; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--text-primary); text-align:left; min-height:62px; transition:border-color .15s; }
+.help-ct:hover{ border-color:var(--blue); }
+.help-ct__ico{ width:36px; height:36px; border-radius:9px; background:var(--surface-hover); display:flex; align-items:center; justify-content:center; font-size:17px; color:var(--text-primary); flex:none; }
+.help-ct__body{ flex:1; min-width:0; }
+.help-ct__body b{ display:block; font-size:13.5px; font-weight:650; }
+.help-ct__body small{ display:block; font-size:12px; color:var(--text-secondary); margin-top:2px; font-family:var(--mono); }
+.help-ct__act{ font-size:12px; color:var(--blue); font-weight:600; flex:none; }
+.help-legal{ display:flex; gap:18px; flex-wrap:wrap; margin-top:16px; font-size:12.5px; color:var(--text-tertiary); }
+.help-legal a{ color:var(--text-secondary); text-decoration:underline; text-underline-offset:3px; }
+.help-modal{ position:fixed; inset:0; z-index:3000; display:none; align-items:center; justify-content:center; padding:20px; background:rgba(9,9,11,.56); }
+.help-modal.show{ display:flex; }
+.help-modal__card{ background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg); padding:22px; width:min(320px,100%); text-align:center; }
+.help-modal__card h3{ font-size:16px; margin-bottom:14px; }
+.help-modal__card img{ width:100%; border-radius:8px; display:block; }
+.help-modal__card p{ font-size:12.5px; color:var(--text-secondary); margin:12px 0 16px; }
+.help-entry{ grid-column:1/-1; width:100%; display:flex; align-items:center; gap:12px; margin-top:2px; padding:14px 16px; border:1px solid var(--border); border-radius:var(--radius-md); background:var(--surface); color:var(--text-primary); text-align:left; min-height:56px; }
+.help-entry:hover{ border-color:var(--border-dark); }
+.help-entry .ico:first-child{ color:var(--text-secondary); font-size:18px; flex:none; }
+.help-entry b{ font-size:13.5px; font-weight:650; }
+.help-entry small{ display:block; font-size:12px; color:var(--text-secondary); margin-top:2px; }
+.help-entry .ico:last-child{ margin-left:auto; color:var(--text-tertiary); flex:none; }
+@media(max-width:640px){ .help-contact-grid{ grid-template-columns:1fr; } .help-head{ align-items:stretch; } .help-search{ max-width:none; width:100%; } }
+
+/* ---------- 首页视觉收敛（DESIGN.md：白底墨黑一个蓝，不做渐变/发光/纹理） ---------- */
+#page-dashboard .hero::before{ display:none !important; }
+#page-dashboard .hero .hero-mark,
+#page-dashboard .hero::after{ display:none !important; }
+#page-dashboard .hero-actions .btn-primary{
+  background:#fff !important; border-color:#fff !important; color:#09090b !important;
+  box-shadow:none !important; border-radius:10px !important;
+}
+#page-dashboard .hero-actions .btn-primary:hover{ background:#e4e4e7 !important; border-color:#e4e4e7 !important; }
+#page-dashboard .hero-actions .btn:not(.btn-primary){
+  background:transparent !important; border:1px solid rgba(255,255,255,.24) !important;
+  color:#fff !important; box-shadow:none !important; border-radius:10px !important;
+}
+#page-dashboard .invite-hero .btn-primary{
+  background:var(--blue) !important; border-color:var(--blue) !important;
+  color:#fff !important; box-shadow:none !important;
+}
+#page-dashboard .invite-hero .btn-primary:hover{ background:#1d4ed8 !important; }
+#page-dashboard .hero{ background:#09090b !important; }
+body.dark #page-dashboard .hero{ background:#111 !important; }
+#page-dashboard .hero-kicker{ font-family:var(--sans); font-size:12px; letter-spacing:0; color:rgba(255,255,255,.52); font-weight:500; }
+#page-dashboard .hero-timeline{ font-size:11px; color:rgba(255,255,255,.45) !important; }
+#page-dashboard .hero-timeline__dot{ background:rgba(255,255,255,.4) !important; box-shadow:none !important; }
+#page-dashboard .tile-link > .ico{ color:var(--blue); }
+.home-band{ grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); }
+@media(max-width:899px){ .home-band{ grid-template-columns:1fr; } }
+.invite-hero{
+  border:1px solid var(--border) !important; background:var(--surface) !important;
+  box-shadow:none !important; border-radius:var(--radius-md) !important;
+}
+body.dark .invite-hero{ border-color:var(--border) !important; background:var(--surface) !important; }
+.invite-hero__tile{
+  background:var(--blue-subtle) !important; color:var(--blue) !important;
+  box-shadow:none !important; border-radius:9px;
+}
+.invite-hero__pill{
+  color:var(--text-secondary) !important; background:transparent !important;
+  border:1px solid var(--border) !important; font-weight:500;
+}
+body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background:transparent !important; border-color:var(--border) !important; }
+.invite-hero__row{ border-top:1px solid var(--border) !important; margin-top:12px; padding-top:12px; }
+.channel-row{ box-shadow:none !important; }
+.channel-row:hover{ transform:none !important; box-shadow:none !important; }
+@media (hover: hover) and (pointer: fine){
+  .card:hover{ transform:none !important; box-shadow:none !important; border-color:var(--border-dark) !important; }
+}
 </style>
 </head>
 <body>
@@ -1528,6 +1606,7 @@ body.dark #page-dashboard .invite-hero{background:linear-gradient(135deg,#151923
      SVG Sprite：包含标准的 1.5px 线条与实心图标
      ============================================================ -->
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></symbol>
   <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></symbol>
   <symbol id="i-calendar" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/><path d="m9 16 2 2 4-4"/></symbol>
   <symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
@@ -1600,6 +1679,7 @@ body.dark #page-dashboard .invite-hero{background:linear-gradient(135deg,#151923
       <a class="side-item" href="/market"><svg class="ico"><use href="#i-store"/></svg> 二手市场 <span style="font-size:10px;opacity:.6;font-weight:400;">（建设中）</span></a>
 
       <div class="side-group-label">支持</div>
+      <button class="side-item" data-nav="help"><svg class="ico"><use href="#i-info"/></svg> 帮助与联系</button>
       <button class="side-item" data-nav="buy" style="color: var(--heart);">
         <svg class="ico" style="color: var(--heart); fill: currentColor; stroke: none;"><use href="#i-heart-fill"/></svg> 赞助支持
       </button>
@@ -1658,7 +1738,7 @@ body.dark #page-dashboard .invite-hero{background:linear-gradient(135deg,#151923
 
         <div class="hero">
           <div>
-            <p class="hero-kicker">AG Attendance · Today</p>
+            <p class="hero-kicker">今日签到</p>
             <h2>你好，<span id="welcomeName">同学</span></h2>
             <p class="hero-status" id="welcomeStatus" aria-live="polite">正在读取今日签到状态…</p>
             <div class="hero-timeline">
@@ -1777,6 +1857,11 @@ body.dark #page-dashboard .invite-hero{background:linear-gradient(135deg,#151923
             <small>功能建议、BUG 反馈、投诉都可以在这里提。<span id="feedbackHomeHint" style="color:var(--red);font-weight:700;display:none;"> · 有你的新回复</span></small>
             <svg class="ico tile-arrow"><use href="#i-chevron-right"/></svg>
           </div>
+        <button class="help-entry" onclick="goPage('help')">
+          <svg class="ico"><use href="#i-info"/></svg>
+          <span><b>常见问题与联系我们</b><small>签到、密码、会员、通知等疑问，或查看 QQ 频道与邮箱</small></span>
+          <svg class="ico"><use href="#i-chevron-right"/></svg>
+        </button>
         </div>
       </div>
 
@@ -2004,6 +2089,11 @@ body.dark #page-dashboard .invite-hero{background:linear-gradient(135deg,#151923
               <span>二手市场 <span style="font-size:10px;opacity:.6;">（建设中）</span></span>
               <small>校园闲置交易·暂未开放</small>
             </a>
+            <button class="more-item" data-nav="help">
+              <svg class="ico" style="color:var(--text-secondary);"><use href="#i-info"/></svg>
+              <span>帮助与联系</span>
+              <small>常见问题与联系方式</small>
+            </button>
             <a class="more-item" href="https://pd.qq.com/s/9fkh0w8xw" target="_blank" rel="noopener">
               <svg class="ico qq-ico" style="color:var(--blue);"><use href="#i-qq"/></svg>
               <span>QQ 频道</span>
@@ -2016,6 +2106,67 @@ body.dark #page-dashboard .invite-hero{background:linear-gradient(135deg,#151923
           <h2 class="card-heading"><svg class="ico" style="color:var(--text-secondary);"><use href="#i-info"/></svg> 帮助</h2>
           <p style="font-size:13px;color:var(--text-secondary);margin:0 0 12px;">第一次使用？跟着引导快速认识签到、打卡和自动签到的入口。</p>
           <button class="btn btn-secondary btn-sm" onclick="startTourReplay()">重新查看新手引导</button>
+        </div>
+      </div>
+
+      <!-- ================= 帮助与联系 ================= -->
+      <div id="page-help" class="page">
+        <div class="help-head">
+          <div>
+            <h1 class="page-title">帮助与联系</h1>
+            <p class="page-sub">常见问题自助查询，或直接联系我们。</p>
+          </div>
+          <label class="help-search">
+            <svg class="ico"><use href="#i-search"/></svg>
+            <input id="helpSearch" type="search" placeholder="搜索问题关键词…" oninput="renderHelpFaq()" autocomplete="off" aria-label="搜索常见问题">
+          </label>
+        </div>
+        <div class="help-cats" id="helpCats"></div>
+        <div class="help-list" id="helpFaqList"></div>
+
+        <div class="card" style="margin-top:20px;">
+          <h2 class="card-heading"><svg class="ico" style="color:var(--blue);"><use href="#i-message"/></svg> 联系我们</h2>
+          <p style="font-size:13px;color:var(--text-secondary);margin:0 0 14px;">有任何问题，可在 QQ 频道留言或发送邮件；需要人工处理请点「留言反馈」。</p>
+          <div class="help-contact-grid">
+            <a class="help-ct" href="https://pd.qq.com/s/9fkh0w8xw" target="_blank" rel="noopener">
+              <span class="help-ct__ico"><svg class="ico"><use href="#i-qq"/></svg></span>
+              <span class="help-ct__body"><b>QQ 频道</b><small>aggzs66666</small></span>
+              <span class="help-ct__act">打开</span>
+            </a>
+            <a class="help-ct" href="https://qm.qq.com/q/yBoRfiIT8k" target="_blank" rel="noopener">
+              <span class="help-ct__ico"><svg class="ico"><use href="#i-qq"/></svg></span>
+              <span class="help-ct__body"><b>QQ 群</b><small>1107914277</small></span>
+              <span class="help-ct__act">打开</span>
+            </a>
+            <button class="help-ct" type="button" onclick="helpOpenQR()">
+              <span class="help-ct__ico"><svg class="ico"><use href="#i-qrcode"/></svg></span>
+              <span class="help-ct__body"><b>群二维码</b><small>AG工作室股东大会</small></span>
+              <span class="help-ct__act">放大</span>
+            </button>
+            <button class="help-ct" type="button" onclick="helpCopyEmail()">
+              <span class="help-ct__ico"><svg class="ico"><use href="#i-mail"/></svg></span>
+              <span class="help-ct__body"><b>邮箱</b><small>support@agai.online</small></span>
+              <span class="help-ct__act">复制</span>
+            </button>
+          </div>
+          <div style="margin-top:12px;">
+            <button class="btn btn-secondary btn-sm" onclick="goPage('feedback')"><svg class="ico"><use href="#i-message"/></svg> 去留言反馈</button>
+          </div>
+        </div>
+
+        <div class="help-legal">
+          <a href="/terms.html" target="_blank" rel="noopener">用户协议</a>
+          <a href="/privacy.html" target="_blank" rel="noopener">隐私政策</a>
+          <span>AG工作室 · 个人开发者运营</span>
+        </div>
+      </div>
+
+      <div class="help-modal" id="helpQrModal" onclick="helpCloseQR(event)" role="dialog" aria-modal="true" aria-label="群二维码">
+        <div class="help-modal__card" onclick="event.stopPropagation()">
+          <h3>AG工作室股东大会</h3>
+          <img src="/qq_group_qr.png" alt="QQ 群二维码" onerror="this.style.display='none';document.getElementById('helpQrTip').textContent='二维码加载失败，请通过上方 QQ 群按钮加入'">
+          <p id="helpQrTip">长按识别或截图保存，用 QQ 扫码加入</p>
+          <button class="btn btn-secondary btn-sm" type="button" onclick="helpCloseQR()">关闭</button>
         </div>
       </div>
 
@@ -2226,20 +2377,20 @@ body.dark #page-dashboard .invite-hero{background:linear-gradient(135deg,#151923
       <div class="ag-assist__avatar" aria-hidden="true"><svg class="ico"><use href="#i-ag"/></svg></div>
       <div class="ag-assist__meta">
         <div class="ag-assist__name">AG 助手</div>
-        <div class="ag-assist__sub"><span class="ag-assist__live"></span>常见问题秒回 · 需要人工可直接留言</div>
+        <div class="ag-assist__sub"><span class="ag-assist__live"></span>常见问题秒回 · 其他问题随时问</div>
       </div>
       <button class="ag-assist__close" type="button" onclick="agAssistClose()" aria-label="关闭">&times;</button>
     </header>
     <div class="ag-assist__body" id="agAssistBody"></div>
     <div class="ag-assist__chips">
-      <button class="ag-chip" type="button" onclick="agAssistAsk('sign')">签到没成功</button>
-      <button class="ag-chip" type="button" onclick="agAssistAsk('notify')">收不到通知</button>
+      <button class="ag-chip" type="button" onclick="agAssistAsk('sign')">自动签到几点？</button>
+      <button class="ag-chip" type="button" onclick="agAssistAsk('notify')">收不到通知？</button>
       <button class="ag-chip" type="button" onclick="agAssistAsk('plan')">会员 / 套餐</button>
-      <button class="ag-chip" type="button" onclick="agAssistAsk('other')">其他问题</button>
+      <button class="ag-chip" type="button" onclick="agAssistAsk('other')">邀请奖励多少天？</button>
     </div>
-    <p class="ag-assist__note">答复是常见问题引导；要人工处理点「去留言」，管理员会回复你。</p>
+    <p class="ag-assist__note">回答仅供参考；涉及个人权益或异常，点「去留言」由管理员处理。</p>
     <form class="ag-assist__foot" onsubmit="agAssistSend(event)">
-      <input class="ag-assist__input" id="agAssistInput" type="text" maxlength="80" placeholder="简单说下你的问题…" autocomplete="off" aria-label="问题描述">
+      <input class="ag-assist__input" id="agAssistInput" type="text" maxlength="200" placeholder="直接输入你的问题…" autocomplete="off" aria-label="问题描述">
       <button class="ag-assist__send" type="submit" aria-label="发送"><svg class="ico" style="width:16px;height:16px;"><use href="#i-chevron-right"/></svg></button>
     </form>
   </section>
@@ -4125,12 +4276,12 @@ function closeFeedbackModal() {
 }
 
 /* ============================================================
-   AG 助手（纯前端引导）
-   - 不请求任何模型接口：答复是写死的常见问题文案
-   - 每条答复带按钮，跳到对应页面，或跳到留言页并预填类型/原文
+   AG 助手（站内 AI 实时答疑，复用原 AG 图标与气泡交互）
+   - 答案来自 /api/ai/assistant，基于服务端真实规则与套餐数据
+   - 每条答复保留「去留言」入口，涉及个人权益由管理员人工处理
    ============================================================ */
 var AG_ASSIST_REPLIES = {
-  greet: '你好，我是 AG 助手 👋 先看看是哪类问题：点下面的标签，或者直接把问题写在输入框里发给我。',
+  greet: '你好，我是 AG 助手 👋 现在可以实时回答签到、套餐、邀请、通知等站内问题。点下面的标签或直接输入问题，涉及个人权益我会引导你去留言。',
   sign: '签到窗口是 21:30–22:50；自动签到由服务器在 21:35 统一执行，失败会在 22:00 和 22:40 各补签一次。如果「签到日志」里仍显示失败，可以带上那句失败原因留言，方便定位。',
   notify: '通知有两条通道：微信（WxPusher）和邮箱。微信已暂停直接下发，需要装 WxPusher APP 并登录绑定；邮箱要先在「邮箱」页收验证码完成验证。两边都没绑，就收不到任何签到结果。',
   plan: '套餐和权益都从服务端实时读取，「赞助支持」页上的价格就是当前生效价。权益按学号对应的毕业日封顶；赞助完全自愿，不影响正常签到。',
@@ -4228,23 +4379,106 @@ function agAssistThinking(cb) {
   setTimeout(function () { row.remove(); cb(); }, 520);
 }
 
+var AG_ASSIST_QUESTIONS = {
+  sign: '自动签到几点？',
+  notify: '为什么收不到签到通知？',
+  plan: '有哪些会员套餐？',
+  other: '邀请好友奖励多少天？'
+};
+
+/* 常见问题本地预设：秒回、零延迟、不依赖网络与模型；未命中才走 AI 兜底 */
+var AG_ASSIST_FAQ = [
+  { keys: ['自动签到', '几点', '签到时间', '补签', '定时任务'],
+    answer: '自动签到每天 21:35 统一执行；若未成功，21:50 和 22:20 还会各补签一次；21:00 先校准权限。当天成功一次即可，不会重复签到。',
+    cta: '<button class="ag-msg__btn" type="button" onclick="agAssistJump(\'logs\')">查签到日志</button>' },
+  { keys: ['签到失败', '没签到', '漏签', '网络错误', '加载中', '转圈', '点不动', '签到不了'],
+    answer: '先刷新页面、检查网络后重试；21:50 和 22:20 系统会自动补签兜底。若仍失败，点「去留言」并附上失败提示，管理员会帮你排查。',
+    cta: '<button class="ag-msg__btn" type="button" onclick="agAssistJump(\'logs\')">查签到日志</button><button class="ag-msg__btn ag-msg__btn--solid" type="button" onclick="agAssistToFeedback(\'bug\',\'签到失败\')">去留言</button>' },
+  { keys: ['套餐', '会员', '价格', '多少钱', '赞助', '月卡', '学年卡', '毕业'],
+    answer: '套餐与价格请以「赞助支持」页实时展示为准；赞助完全自愿，不影响正常签到。会员权益按学号对应毕业日封顶。',
+    cta: '<button class="ag-msg__btn ag-msg__btn--solid" type="button" onclick="agAssistJump(\'buy\')">看套餐</button><button class="ag-msg__btn" type="button" onclick="agAssistJump(\'profile\')">我的权益</button>' },
+  { keys: ['邀请', '奖励', '好友', '推荐'],
+    answer: '每成功邀请 1 位用户奖励 10 天会员（以页面实际展示为准），邀请记录可在仪表盘查看。',
+    cta: '<button class="ag-msg__btn ag-msg__btn--solid" type="button" onclick="agAssistJump(\'invite\')">立即邀请</button>' },
+  { keys: ['通知', '收不到', '微信', '邮箱', '绑定', 'wxpusher', '推送'],
+    answer: '通知有微信（WxPusher）和邮箱两条通道：微信需安装 WxPusher APP 并扫码绑定；邮箱需先完成验证。两边都没绑就收不到签到结果。',
+    cta: '<button class="ag-msg__btn" type="button" onclick="agAssistJump(\'subscriptions\')">去绑微信</button><button class="ag-msg__btn" type="button" onclick="agAssistJump(\'email\')">去绑邮箱</button>' },
+  { keys: ['密码', '登录', '学号', '改密码', '重置', '忘记'],
+    answer: '用学号和登录密码登录；修改密码在仪表盘「个人设置」。忘记密码或需要重置，请点「去留言」说明学号，管理员会协助处理；请不要把密码发在留言里。',
+    cta: '<button class="ag-msg__btn" type="button" onclick="agAssistJump(\'profile\')">个人设置</button><button class="ag-msg__btn ag-msg__btn--solid" type="button" onclick="agAssistToFeedback()">去留言</button>' },
+  { keys: ['发票', '退款', '退费', '开票', '收据'],
+    answer: '站点暂不支持自助开票或自助退款。如需核实订单、发票或退款，请点「去留言」并附上订单信息，管理员核实后回复你。',
+    cta: '<button class="ag-msg__btn ag-msg__btn--solid" type="button" onclick="agAssistToFeedback()">去留言</button>' },
+  { keys: ['签到记录', '日志', '明细', '查记录', '哪天签了'],
+    answer: '个人签到明细在仪表盘「签到记录」页，可按日期查看成功/失败状态；21:50 和 22:20 还有自动补签兜底。',
+    cta: '<button class="ag-msg__btn ag-msg__btn--solid" type="button" onclick="agAssistJump(\'logs\')">查签到日志</button>' },
+  { keys: ['ai', '助手', '机器人', '智能', '怎么用', '试运行'],
+    answer: '右下角 AG 助手已上线试运行：常见问题可直接问，其他问题也欢迎提问；回答仅供参考，涉及个人权益请点「去留言」由管理员确认。',
+    cta: '<button class="ag-msg__btn ag-msg__btn--solid" type="button" onclick="agAssistToFeedback()">去留言</button>' },
+  { keys: ['考研', '政治', '数学', '资料库', '真题', '预约'],
+    answer: '考研资料库在 dbzz.agai.online，仪表盘也有考研预约入口，含政治速记、数学二真题与解析等资料。',
+    cta: '<button class="ag-msg__btn ag-msg__btn--solid" type="button" onclick="window.open(\'https://dbzz.agai.online\',\'_blank\')">打开考研资料库</button>' },
+  { keys: ['二手', '市场', '交易', '商品'],
+    answer: '二手市场入口在 login.agai.online/market.html，与考勤账号体系独立，目前建设中。',
+    cta: '<button class="ag-msg__btn" type="button" onclick="window.open(\'/market.html\',\'_blank\')">打开二手市场</button>' },
+  { keys: ['留言', '人工', '客服', '管理员', '投诉', '反馈'],
+    answer: '需要人工处理请点「去留言」，标题写清楚问题，管理员会在后台查看并回复。',
+    cta: '<button class="ag-msg__btn ag-msg__btn--solid" type="button" onclick="agAssistToFeedback()">去留言</button>' },
+  { keys: ['你好', '在吗', 'hi', 'hello', '测试', '谢谢'],
+    answer: '你好，我是 AG 助手 👋 签到、套餐、邀请、通知这类问题我秒回；其他问题可以输入，我再帮你解答或引导留言。',
+    cta: '' }
+];
+function agAssistMatchFaq(text) {
+  var t = String(text || '').toLowerCase();
+  var best = null, bestHits = 0;
+  AG_ASSIST_FAQ.forEach(function (item) {
+    var hits = 0;
+    item.keys.forEach(function (k) { if (t.indexOf(k.toLowerCase()) >= 0) hits++; });
+    if (hits > bestHits) { bestHits = hits; best = item; }
+  });
+  return bestHits > 0 ? best : null;
+}
+function agAssistCta(text) {
+  var isSign = /签到|失败|漏签/.test(text);
+  var isNotify = /通知|微信|邮箱|推送/.test(text);
+  var isPlan = /套餐|会员|价格/.test(text);
+  var btns = '<button class="ag-msg__btn ag-msg__btn--solid" type="button" onclick="agAssistToFeedback()">去留言</button>';
+  if (isSign) btns = '<button class="ag-msg__btn" type="button" onclick="agAssistJump(\'logs\')">查签到日志</button>' + btns;
+  else if (isNotify) btns = '<button class="ag-msg__btn" type="button" onclick="agAssistJump(\'subscriptions\')">去绑微信</button><button class="ag-msg__btn" type="button" onclick="agAssistJump(\'email\')">去绑邮箱</button>' + btns;
+  else if (isPlan) btns = '<button class="ag-msg__btn" type="button" onclick="agAssistJump(\'buy\')">看套餐</button>' + btns;
+  return btns;
+}
+
 function agAssistAsk(key) {
-  if (agAssistBusy) return;
+  agAssistAskAI(AG_ASSIST_QUESTIONS[key] || AG_ASSIST_QUESTIONS.sign);
+}
+
+function agAssistAskAI(question) {
+  question = String(question || '').trim();
+  if (!question || agAssistBusy) return;
+  agAssistEcho(question);
+  agAssistPending = question;
+  var faq = agAssistMatchFaq(question);
+  if (faq) { agAssistSay(faq.answer, faq.cta || agAssistCta(question)); return; }
   agAssistBusy = true;
-  var labels = { sign: '签到没成功', notify: '收不到通知', plan: '会员 / 套餐', other: '其他问题' };
-  agAssistEcho(labels[key] || '其他问题');
   agAssistThinking(function () {
-    var cta = {
-      sign: '<button class="ag-msg__btn" type="button" onclick="agAssistJump(\'logs\')">查签到日志</button>'
-          + '<button class="ag-msg__btn ag-msg__btn--solid" type="button" onclick="agAssistToFeedback(\'bug\',\'签到失败\')">去留言</button>',
-      notify: '<button class="ag-msg__btn ag-msg__btn--solid" type="button" onclick="agAssistJump(\'subscriptions\')">去绑微信</button>'
-          + '<button class="ag-msg__btn" type="button" onclick="agAssistJump(\'email\')">去绑邮箱</button>',
-      plan: '<button class="ag-msg__btn ag-msg__btn--solid" type="button" onclick="agAssistJump(\'buy\')">看套餐</button>'
-          + '<button class="ag-msg__btn" type="button" onclick="agAssistJump(\'profile\')">我的权益</button>',
-      other: '<button class="ag-msg__btn ag-msg__btn--solid" type="button" onclick="agAssistToFeedback(\'other\',\'\')">去留言</button>'
-    }[key];
-    agAssistSay(AG_ASSIST_REPLIES[key] || AG_ASSIST_REPLIES.other, cta);
-    agAssistBusy = false;
+    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 10000) : null;
+    fetch('https://api.agai.online/api/ai/assistant', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (localStorage.getItem('token') || '') },
+      body: JSON.stringify({ question: question }),
+      signal: ctrl ? ctrl.signal : undefined
+    }).then(function (r) { return r.json().catch(function () { return {}; }); })
+      .then(function (d) {
+        var answer = (d && d.success && d.answer) ? d.answer
+          : '我这边暂时没能给出准确答复。你可以把问题原话带到「留言反馈」，管理员会尽快核实回复；签到、套餐、邀请、通知这类常见问题我都能秒回。';
+        agAssistSay(answer.replace(/</g, '&lt;').replace(/>/g, '&gt;'), agAssistCta(question));
+      })
+      .catch(function () {
+        agAssistSay('网络有点慢，我这次没能查到答案。点下面按钮把原话带到「留言反馈」，管理员会尽快回复；常见问题可以直接点上面的标签秒回。', '<button class="ag-msg__btn ag-msg__btn--solid" type="button" onclick="agAssistUsePending()">带原话去留言</button>');
+      })
+      .finally(function () { if (timer) clearTimeout(timer); agAssistBusy = false; });
   });
 }
 
@@ -4287,14 +4521,7 @@ function agAssistSend(ev) {
   var text = input ? input.value.trim() : '';
   if (!text) return;
   if (input) input.value = '';
-  agAssistEcho(text);
-  agAssistPending = text;
-  agAssistBusy = true;
-  agAssistThinking(function () {
-    agAssistSay('收到，我把这段原话带到留言页，补个标题就能提交。',
-      '<button class="ag-msg__btn ag-msg__btn--solid" type="button" onclick="agAssistUsePending()">打开留言页</button>');
-    agAssistBusy = false;
-  });
+  agAssistAskAI(text);
 }
 
 document.addEventListener('keydown', function (e) {
@@ -4829,5 +5056,80 @@ init();
 })();
 </script>
 
+
+<script>
+/* ============================================================
+   帮助与联系：登录页 12 条 FAQ + 4 个联系渠道，分类 / 搜索 / 手风琴
+   ============================================================ */
+var HELP_CATS = [
+  { key: 'all', label: '全部' },
+  { key: 'sign', label: '签到' },
+  { key: 'account', label: '账号与密码' },
+  { key: 'vip', label: '会员与赞助' },
+  { key: 'notify', label: '通知与联系' }
+];
+var HELP_FAQS = [
+  { cat: 'sign', q: '在任何地点都可以签到吗？', a: '可以。本服务不限制签到地点，无论是否在校、身处何地，任何时间均可完成签到。' },
+  { cat: 'account', q: '忘记考勤密码怎么办？', a: '电脑端可点击登录面板下方提供的官方网址前往找回；手机端请通过官方「考勤服务号」微信服务号或「掌上工大」找回密码。' },
+  { cat: 'account', q: '考勤密码指什么？默认密码是多少？', a: '考勤密码即学校官方考勤系统的登录密码。若从未修改，默认密码为 <code>Ahgydx@920</code>；若已修改，请填写修改后的密码。' },
+  { cat: 'account', q: '首次登录需要注册吗？', a: '不需要。使用学号与考勤密码首次登录时，系统会自动为你创建账号。' },
+  { cat: 'sign', q: '请假后未关闭自动签到，会有影响吗？', a: '没有影响。若你已在官方考勤系统中提交请假或离校申请并已通过审批，官方考勤系统中不会生成对应的签到任务，因此自动签到不会对你的考勤记录造成任何影响。' },
+  { cat: 'sign', q: '假期期间自动签到会自动暂停吗？', a: '不会。自动签到会按照你设定的周期持续运行；如需暂停，请登录后进入「自动签到」页面手动关闭。' },
+  { cat: 'vip', q: '自动签到是免费的吗？', a: '登录后可在仪表盘「自动签到」页面按需开启，具体权益与资费以页面内说明为准。' },
+  { cat: 'sign', q: '签到失败了怎么处理？', a: '可在「记录」页面查看失败原因；如仍无法解决，请通过 QQ 频道或邮箱联系我们，也可以在「留言反馈」里附上提示信息。' },
+  { cat: 'notify', q: '如何接收签到成功或失败的提醒？', a: '登录后在「邮箱」页面完成绑定并开启通知，即可在签到成功或失败时收到邮件提醒；也可在「自动签到」页面绑定微信推送。' },
+  { cat: 'account', q: '考勤密码会被泄露吗？', a: '考勤密码仅用于调用官方考勤系统完成签到，不会对外公开；详细说明请参阅《用户协议》与《隐私政策》。' },
+  { cat: 'vip', q: '如何赞助支持？', a: '登录仪表盘后，进入「赞助支持」选择套餐并扫码支付，权益将自动发放。' },
+  { cat: 'notify', q: '如何联系开发者？', a: '可通过本页下方的 QQ 频道、QQ 群或邮箱联系我们；需要人工核查账号或订单，请点「留言反馈」。' }
+];
+var helpCat = 'all', helpOpenIdx = -1;
+
+function renderHelpCats() {
+  var box = document.getElementById('helpCats');
+  if (!box) return;
+  box.innerHTML = HELP_CATS.map(function (c) {
+    return '<button type="button" class="help-cat' + (c.key === helpCat ? ' active' : '') + '" onclick="setHelpCat(\'' + c.key + '\')">' + c.label + '</button>';
+  }).join('');
+}
+function setHelpCat(key) { helpCat = key; helpOpenIdx = -1; renderHelpCats(); renderHelpFaq(); }
+function helpToggle(i) { helpOpenIdx = (helpOpenIdx === i ? -1 : i); renderHelpFaq(); }
+function renderHelpFaq() {
+  var list = document.getElementById('helpFaqList');
+  if (!list) return;
+  var kw = String((document.getElementById('helpSearch') || {}).value || '').trim().toLowerCase();
+  var items = HELP_FAQS.map(function (f, i) { return { f: f, i: i }; }).filter(function (x) {
+    if (helpCat !== 'all' && x.f.cat !== helpCat) return false;
+    if (!kw) return true;
+    return (x.f.q + ' ' + x.f.a.replace(/<[^>]+>/g, '')).toLowerCase().indexOf(kw) >= 0;
+  });
+  if (!items.length) { list.innerHTML = '<div class="help-empty">没有找到相关问题，试试其他关键词，或点下方「联系我们」。</div>'; return; }
+  list.innerHTML = items.map(function (x) {
+    return '<div class="help-item' + (helpOpenIdx === x.i ? ' open' : '') + '">'
+      + '<button type="button" class="help-q" onclick="helpToggle(' + x.i + ')" aria-expanded="' + (helpOpenIdx === x.i) + '">'
+      + '<span>' + x.f.q + '</span><svg class="ico"><use href="#i-chevron-right"/></svg></button>'
+      + '<div class="help-a">' + x.f.a + '</div></div>';
+  }).join('');
+}
+function helpOpenQR() { var m = document.getElementById('helpQrModal'); if (m) m.classList.add('show'); }
+function helpCloseQR(e) {
+  if (e && e.target && e.target !== document.getElementById('helpQrModal')) return;
+  var m = document.getElementById('helpQrModal'); if (m) m.classList.remove('show');
+}
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') helpCloseQR(); });
+function helpCopyEmail() {
+  var email = 'support@agai.online';
+  function fallback() {
+    var ta = document.createElement('textarea'); ta.value = email;
+    ta.style.cssText = 'position:fixed;top:0;opacity:0'; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy') ? showToast('邮箱已复制：' + email) : showToast('复制失败，请手动记录'); }
+    catch (err) { showToast('复制失败，请手动记录'); }
+    document.body.removeChild(ta);
+  }
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(email).then(function () { showToast('邮箱已复制：' + email); }).catch(fallback);
+  else fallback();
+}
+renderHelpCats();
+renderHelpFaq();
+</script>
 </body>
 </html>
