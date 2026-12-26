@@ -1055,7 +1055,7 @@
       <!-- ===== AI 服务 ===== -->
       <div id="page-ai-service" class="hidden">
         <div class="stats-grid">
-          <div class="stat-card"><div class="stat-icon" style="background:#eef2ff;color:#4f46e5;"><i class="fas fa-coins"></i></div><div class="stat-value" id="aiStatSpend">--</div><div class="stat-label">本期已用</div><div class="stat-sub" id="aiStatSpendSub">独立虚拟 Key 计量</div></div>
+          <div class="stat-card"><div class="stat-icon" style="background:#eef2ff;color:#4f46e5;"><i class="fas fa-coins"></i></div><div class="stat-value" id="aiStatSpend">--</div><div class="stat-label">本期折算用量</div><div class="stat-sub" id="aiStatSpendSub">免费额度 · 实际扣费 $0</div></div>
           <div class="stat-card"><div class="stat-icon" style="background:#ecfdf5;color:#059669;"><i class="fas fa-wallet"></i></div><div class="stat-value" id="aiStatBudget">--</div><div class="stat-label">预算上限</div><div class="stat-sub" id="aiStatBudgetSub">30 天周期</div></div>
           <div class="stat-card"><div class="stat-icon" style="background:#f5f3ff;color:#7c3aed;"><i class="fas fa-route"></i></div><div class="stat-value" id="aiStatModel" style="font-size:19px;">--</div><div class="stat-label">当前模型线路</div><div class="stat-sub">切换后全站立即生效</div></div>
           <div class="stat-card"><div class="stat-icon" style="background:#fffbeb;color:#d97706;"><i class="fas fa-gauge-high"></i></div><div class="stat-value" id="aiStatRate" style="font-size:20px;">--</div><div class="stat-label">限流</div><div class="stat-sub">每分钟 / 每分钟 Token</div></div>
@@ -1072,7 +1072,7 @@
             <div class="sv-use-head"><span class="sv-use-name"><i class="fas fa-coins" style="color:#4f46e5;"></i> 本期用量 / 预算</span><span><span class="sv-use-num" id="aiUseLabel">--</span> <span class="sv-use-pct" id="aiUsePct" style="color:#4f46e5;">--</span></span></div>
             <div class="sv-track"><div class="sv-fill" id="aiUseBar" style="width:0;background:linear-gradient(90deg,#818cf8,#4f46e5);"></div></div>
           </div>
-          <p class="hint-text" style="margin-top:12px;">AI 服务部署在 OCI 自建 LiteLLM 网关（<code>ai.agai.online</code>），考勤后台使用独立虚拟 Key 与月度预算上限，密钥只存服务端，绝不进入前端。</p>
+          <p class="hint-text" style="margin-top:12px;">AI 服务部署在 OCI 自建 LiteLLM 网关（<code>ai.agai.online</code>），<b>仅接入 Groq 与 OpenRouter 免费额度线路，实际扣费 $0</b>；页面上的「本期已用」是网关按目录价做的折算计量，不是真实账单。预算与限流只是防滥用保险丝，密钥只存服务端，绝不进入前端。</p>
         </div>
 
         <div class="sv-grid-2" style="margin-bottom:18px;">
@@ -1734,11 +1734,8 @@
 
     // ========== AI 服务管理（用量 / 线路 / 限额 / 开关 / 测试）==========
     const AI_MODEL_DESC = {
-      'pool-groq': 'Groq GPT-OSS 20B · 响应快、JSON 稳定，推荐默认',
-      'pool-free': 'OpenRouter 免费路由 · 推理模型，答案更细但较慢',
-      'pool-deepseek': 'DeepSeek Flash · 中文表达强，按需启用',
-      'pool-cf': 'Cloudflare Workers AI Llama 3.2 3B · 轻量',
-      'pool-cf-coder': 'Cloudflare Qwen 2.5 Coder 32B · 代码类任务'
+      'pool-groq': 'Groq 免费额度 · GPT-OSS 20B，响应快、JSON 稳定，推荐默认',
+      'pool-free': 'OpenRouter 免费路由 · 免费模型，答案更细但较慢'
     };
     async function loadAiService() {
       try {

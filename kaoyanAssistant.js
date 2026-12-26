@@ -3,7 +3,9 @@
 const fs = require('fs');
 const path = require('path');
 
-const AI_BASE = (process.env.AG_AI_BASE || 'https://ai.agai.online/v1').replace(/\/$/, '');
+const AI_BASE = (process.env.AG_AI_BASE || (process.env.AG_AI_GATEWAY_INTERNAL
+  ? process.env.AG_AI_GATEWAY_INTERNAL + '/v1'
+  : 'https://ai.agai.online/v1')).replace(/\/$/, '');
 const AI_KEY = process.env.AG_KAOYAN_AI_KEY || '';
 let portal = null;
 try {
@@ -55,8 +57,17 @@ const FAQ = [
   { keys: ['下载', '资料在哪', '入口', '怎么用', '免费'],
     answer: '资料库完全免费开放，首页按科目分区，点对应卡片进入；下载页可批量获取资料。',
     href: '/downloads.html' },
-  { keys: ['你好', '在吗', 'hi', 'hello', '谢谢'],
-    answer: '你好，我是研考资料库助教 📚 可以问我政治速记、数学二真题、英语作文、复习节奏等资料入口问题，秒回。',
+  { keys: ['肖四', '什么时候背', '背诵', '冲刺', '分析题'],
+    answer: '肖四已上线：20 道分析题背诵 + 120 道可练选择题，在「政治」页。冲刺期建议先背分析题、再刷选择题；具体节奏按首页阶段提示安排即可。',
+    href: '/subject/#politics' },
+  { keys: ['离线', '缓存', '没网', '断网'],
+    answer: '资料库支持离线缓存：首次打开后由浏览器缓存，之后没网也能查看已访问过的页面；更新内容联网后会自动刷新。',
+    href: '/' },
+  { keys: ['更新', '新增', '什么时候上线', '还有吗'],
+    answer: '资料目录与上线进度在首页「上线进度」区块实时展示，政治、数学二、英语二、专业课与公考入口都在首页科目卡片里。',
+    href: '/' },
+  { keys: ['你好', '在吗', 'hi', 'hello', '谢谢', 'ai', '助教'],
+    answer: '你好，我是研考资料库助教 📚 常见问题（政治速记、肖四、数学二真题、英语作文、复习节奏、离线使用）秒回；其他关于资料位置的问题也可以直接问我。',
     href: '' }
 ];
 
@@ -90,7 +101,7 @@ async function answer(question) {
   if (!q) throw new Error('问题为空');
   const faq = matchFaq(q);
   if (faq) return { from: 'faq', answer: faq.answer, links: faq.href ? [{ name: '打开资料', href: faq.href }] : [] };
-  if (!AI_KEY) return { from: 'faq', answer: '这个问题我暂时不确定，请回到首页按科目查找对应资料。', links: [] };
+  if (!AI_KEY) return { from: 'faq', answer: '我这边暂时没能查到答案。可以回首页按科目卡片查找资料，政治、数学二、英语二、专业课与公考入口都在首页；也可以点下面的标签秒回常见问题。', links: [] };
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 12000);
   try {
@@ -100,7 +111,9 @@ async function answer(question) {
       body: JSON.stringify({
         model: 'pool-groq', temperature: 0.2, max_tokens: 500,
         messages: [
-          { role: 'system', content: '你是「27 研考资料库」的助教，只根据下方资料目录回答，用简洁中文（不超过160字），帮用户找到对应资料与入口；不编造题目答案、不预测押题、不提供目录外资源。超出范围就回答：「这个我不确定，建议在首页按科目查找或联系管理员。」\n\n【资料目录】\n' + buildFacts() },
+          { role: 'system', content: '你是「27 研考资料库」的助教，用简洁中文（不超过160字）帮用户找到资料与入口，语气友好具体。'
+            + '优先依据下方【资料目录】给出明确的页面入口与复习建议；对资料目录里没有的内容，不要编造题目答案、不预测押题、不虚构外部资源，'
+            + '但也不要只回一句「不确定」：先说明资料库目前收录了哪些相关内容，再建议回首页按科目查找或联系管理员，给出一句可执行的指引。\n\n【资料目录】\n' + buildFacts() },
           { role: 'user', content: q }
         ]
       }),
@@ -109,7 +122,7 @@ async function answer(question) {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error?.message || ('HTTP ' + res.status));
     const text = String(data.choices?.[0]?.message?.content || '').trim();
-    return { from: 'ai', answer: text.slice(0, 600) || '这个我不确定，建议在首页按科目查找。', links: findLinks(q) };
+    return { from: 'ai', answer: text.slice(0, 600) || '我这边暂时没能给出准确建议，回首页按科目卡片查找资料即可，政治、数学二、英语二入口都在首页。', links: findLinks(q) };
   } finally { clearTimeout(timer); }
 }
 

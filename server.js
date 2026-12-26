@@ -3513,6 +3513,10 @@ app.get('/api/admin/ai/overview', adminMiddleware, async (req, res) => {
 app.post('/api/admin/ai/config', adminMiddleware, async (req, res) => {
   try {
     const b = req.body || {};
+    // 严格免费白名单：任何路径都不得写入付费模型
+    if (b.model && !aiService.FREE_MODELS.includes(String(b.model))) {
+      return res.status(400).json({ success: false, message: '仅允许切换免费额度模型：' + aiService.FREE_MODELS.join(' / ') });
+    }
     const allowed = ['ai_model', 'assistant_enabled', 'feedback_tag_enabled', 'ai_polish_enabled'];
     for (const k of allowed) if (b[k] !== undefined) await setAiConfig(k, b[k]);
     const patch = {};
@@ -3562,10 +3566,14 @@ async function buildAssistantFacts() {
     '手动签到：已开通自动签到权限的用户可在仪表盘点「立即签到」；免费用户需先绑定邮箱并手动签到一次，之后可开启自动签到。',
     '会员套餐（以仪表盘实际展示为准）：' + plans,
     '邀请奖励：每成功邀请 1 位用户，奖励 ' + reward + ' 天会员。',
-    '通知渠道：支持 WxPusher 微信推送与邮箱通知，可在仪表盘/设置中配置。',
+    '通知渠道：支持 WxPusher 微信推送与邮箱通知，可在仪表盘/设置中配置。微信需安装 WxPusher APP 并扫码绑定；邮箱需先完成邮箱验证；两条都没绑就收不到签到结果通知。',
+    '登录与密码：用学号和登录密码登录 https://login.agai.online/ ；修改密码在仪表盘「个人设置」；忘记密码或需要重置，请点「留言反馈」联系管理员，不要在本助手里发送密码。',
+    '签到日志：仪表盘「签到记录」页可查看个人签到明细与失败原因；21:50、22:20 两次补签会自动兜底。',
     '二手市场：https://login.agai.online/market.html ，与考勤账号体系独立，目前建设中。',
-    '考研资料库：https://dbzz.agai.online ，仪表盘有考研预约入口。',
+    '考研资料库：https://dbzz.agai.online ，仪表盘有考研预约入口，含政治速记、肖四、英语作文卡、数学二真题等，完全免费。',
+    'AI 服务试运行：右下角 AG 助手常见问题秒回，其他问题由 AI 协助解答；考研资料库也有「研」助教；AI 回答仅供参考，涉及个人权益以管理员回复为准。',
     '问题反馈：仪表盘点「留言反馈」提交，管理员会在后台查看并回复；也可在 WxPusher 公众号发送「#145060 内容」联系管理员。',
+    '发票与退款：站点不自动开具发票，也不支持自助退款；如有需要请点「留言反馈」写明订单信息，由管理员核实后答复。',
     '能力边界：不能查询个人签到明细、不能修改会员或发补偿、不能处理支付退款；这类需求请提交留言反馈。'
   ].join('\n');
 }
