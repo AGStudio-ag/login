@@ -15,6 +15,7 @@ const crypto = require('crypto');
 const wxpusher = require('./wxpusherService');
 const opsService = require('./opsService');
 const aiService = require('./aiService');
+const kaoyanAssistant = require('./kaoyanAssistant');
 const fs = require('fs');
 const http = require('http');
 const uploadsDir = path.join(__dirname, 'uploads');
@@ -104,6 +105,8 @@ io.on('connection', (socket) => {
 const allowedOrigins = [
   'https://login.agai.online',
   'https://api.agai.online',
+  'https://dbzz.agai.online',
+  'https://kaoyan-zhengzhi-2er.pages.dev',
   'https://attendance-frontend.ag985211ag.workers.dev',
   'http://localhost:3000',
   'http://127.0.0.1:5500',
@@ -3252,11 +3255,15 @@ app.post('/api/feedback', authMiddleware, async (req, res) => {
     await feedback.save();
 
     // AI 自动打标（分类/优先级/摘要）：只补元数据，不自动回复、不影响主流程
-    aiService.draftFeedbackReply({ title, content, studentId: '' })
-      .then(d => Feedback.updateOne({ _id: feedback._id }, {
+    getAiConfig().then(cfg => {
+      if (cfg.feedback_tag_enabled === false) return null;
+      return aiService.draftFeedbackReply({ title, content, studentId: '', model: cfg.ai_model });
+    }).then(d => {
+      if (!d) return;
+      return Feedback.updateOne({ _id: feedback._id }, {
         $set: { aiCategory: d.category, aiPriority: d.priority, aiSummary: d.summary }
-      }))
-      .catch(() => {});
+      });
+    }).catch(() => {});
 
     // 即时提醒管理员：WebSocket 实时推送 + 邮件/Webhook
     try {
@@ -3466,8 +3473,67 @@ app.post('/api/admin/ops/check', adminMiddleware, async (req, res) => {
   } catch (e) { res.status(500).json({ success: false, message: e.message }); }
 });
 
+// ============ 研考资料库 AI 助教（公开只读，按 IP 限流，独立虚拟 Key）============
+const kaoyanRate = new Map();
+app.post('/api/kaoyan/assistant', async (req, res) => {
+  try {
+    const ip = String(req.headers['cf-connecting-ip'] || req.ip || 'unknown');
+    const now = Date.now();
+    const hits = (kaoyanRate.get(ip) || []).filter(t => now - t < 60000);
+    if (hits.length >= 10) return res.status(429).json({ success: false, message: '提问太快了，稍等一下再问' });
+    hits.push(now); kaoyanRate.set(ip, hits);
+    if (kaoyanRate.size > 3000) {
+      for (const [k, v] of kaoyanRate) if (now - v[v.length - 1] > 60000) kaoyanRate.delete(k);
+    }
+    const question = String((req.body && req.body.question) || '').trim().slice(0, 300);
+    if (!question) return res.status(400).json({ success: false, message: '请输入问题' });
+    const out = await kaoyanAssistant.answer(question);
+    res.json({ success: true, ...out });
+  } catch (e) { res.status(500).json({ success: false, message: e.message || '助教暂时不可用' }); }
+});
+
 // ============ AI 助手（管理员侧：留言分类与回复草稿，人工确认后才发送）============
+async function getAiConfig() {
+  try {
+    const docs = await SystemConfig.find({ key: { $in: ['ai_model', 'assistant_enabled', 'feedback_tag_enabled', 'ai_polish_enabled'] } }).lean();
+    const out = {};
+    for (const d of docs) out[d.key] = d.value;
+    return out;
+  } catch { return {}; }
+}
+async function setAiConfig(key, value) {
+  await SystemConfig.updateOne({ key }, { $set: { key, value, updatedAt: new Date() } }, { upsert: true });
+}
 let aiDraftBusy = false;
+
+app.get('/api/admin/ai/overview', adminMiddleware, async (req, res) => {
+  try { res.json({ success: true, overview: await aiService.getGatewayOverview(getAiConfig) }); }
+  catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+app.post('/api/admin/ai/config', adminMiddleware, async (req, res) => {
+  try {
+    const b = req.body || {};
+    const allowed = ['ai_model', 'assistant_enabled', 'feedback_tag_enabled', 'ai_polish_enabled'];
+    for (const k of allowed) if (b[k] !== undefined) await setAiConfig(k, b[k]);
+    const patch = {};
+    if (b.model) patch.model = String(b.model);
+    if (b.maxBudget !== undefined) patch.maxBudget = b.maxBudget;
+    if (b.rpmLimit !== undefined) patch.rpmLimit = b.rpmLimit;
+    if (b.tpmLimit !== undefined) patch.tpmLimit = b.tpmLimit;
+    const overview = await aiService.updateGatewayConfig(patch, getAiConfig, setAiConfig);
+    res.json({ success: true, overview, message: 'AI 服务配置已保存' });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+app.post('/api/admin/ai/test', adminMiddleware, async (req, res) => {
+  try {
+    const cfg = await getAiConfig();
+    const result = await aiService.testModel({
+      model: String(req.body.model || cfg.ai_model || ''),
+      question: String(req.body.question || '')
+    });
+    res.json({ success: true, ...result });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
 app.get('/api/admin/ai/status', adminMiddleware, async (req, res) => {
   res.json({ success: true, status: aiService.getStatus() });
 });
@@ -3476,7 +3542,9 @@ app.post('/api/admin/ai/polish', adminMiddleware, async (req, res) => {
   try {
     const text = String(req.body.text || '').trim();
     if (!text) return res.status(400).json({ success: false, message: '请先输入文案内容' });
-    const polished = await aiService.polishNotice({ text, scene: String(req.body.scene || 'notice') });
+    const cfg = await getAiConfig();
+    if (cfg.ai_polish_enabled === false) return res.status(403).json({ success: false, message: 'AI 润色已在后台关闭' });
+    const polished = await aiService.polishNotice({ text, scene: String(req.body.scene || 'notice'), model: cfg.ai_model });
     res.json({ success: true, text: polished });
   } catch (e) { res.status(500).json({ success: false, message: e.message || '润色失败' }); }
 });
@@ -3513,8 +3581,10 @@ app.post('/api/ai/assistant', authMiddleware, async (req, res) => {
     }
     const question = String(req.body.question || '').trim();
     if (!question) return res.status(400).json({ success: false, message: '请输入问题' });
+    const cfg = await getAiConfig();
+    if (cfg.assistant_enabled === false) return res.status(403).json({ success: false, message: 'AI 助教已在后台关闭' });
     const facts = await buildAssistantFacts();
-    const answer = await aiService.assistantAnswer({ question, facts });
+    const answer = await aiService.assistantAnswer({ question, facts, model: cfg.ai_model });
     res.json({ success: true, answer });
   } catch (e) { res.status(500).json({ success: false, message: e.message || '助手暂时不可用' }); }
 });
@@ -3535,7 +3605,8 @@ app.post('/api/admin/ai/draft', adminMiddleware, async (req, res) => {
       studentId = f.userId?.studentId || String(f.userId || '');
     }
     if (!content.trim()) return res.status(400).json({ success: false, message: '留言内容为空' });
-    const data = await aiService.draftFeedbackReply({ title, content, studentId });
+    const cfg = await getAiConfig();
+    const data = await aiService.draftFeedbackReply({ title, content, studentId, model: cfg.ai_model });
     res.json({ success: true, data });
   } catch (e) {
     res.status(500).json({ success: false, message: e.message || 'AI 生成失败' });

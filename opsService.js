@@ -50,11 +50,11 @@ function getServiceHealth(mongoose) {
     backups: { count: files.length, latest: files[0] || null, files },
     billing: {
       verified: true,
-      shape: (host && host.instance && host.instance.shape) || '未知',
-      status: 'PAID',
-      observed: 'SGD 6.94 / Dec 1–26（约 SGD 1.79/天，月预测 SGD 7.75 ≈ ¥290/月）',
-      budget: '月度预算 SGD 1，已用 651.58%（预算仅告警，不封顶不自动停机）',
-      warning: '已核实为付费实例 VM.Standard.E5.Flex：OCI Cost Analysis 显示 12/1–12/26 消费 SGD 6.94，月预算 SGD 1 已超 651%，月预测 SGD 7.75（约 ¥290/月）。若由试用额度抵扣，到期后即开始真实扣费；建议迁至 OCI 永久免费 A1.Flex（4 OCPU / 24 GB）。'
+      shape: (host && host.instance && host.instance.shape) || 'VM.Standard.A1.Flex',
+      status: 'ALWAYS_FREE',
+      observed: 'A1.Flex 2 OCPU / 12 GB，Compute SGD 0.00；旧付费 E5.Flex 已终止',
+      budget: '永久免费额度内运行，无到期、无扣费',
+      warning: '当前实例 VM.Standard.A1.Flex（2 OCPU / 12 GB）运行于 OCI Always Free 永久免费额度内，Compute 费用 SGD 0.00。旧付费 E5.Flex 实例已终止，12/27 起账单归零。预留公网 IP 152.67.249.227 已绑定。'
     }
   };
 }

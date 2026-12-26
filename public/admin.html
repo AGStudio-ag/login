@@ -379,6 +379,17 @@
     .sv-quota-v { font-size:17px; font-weight:700; color:#1e293b; margin-top:4px; }
     .sv-quota-v small { font-size:11px; color:#10b981; font-weight:600; margin-left:4px; }
 
+    /* ===== AI 服务 ===== */
+    .ai-toggle{ display:flex; align-items:center; gap:9px; padding:9px 0; font-size:13px; color:var(--ink-2); cursor:pointer; border-bottom:1px solid var(--line-2); }
+    .ai-toggle:last-of-type{ border-bottom:none; }
+    .ai-toggle input{ width:16px; height:16px; accent-color:var(--brand); }
+    .ai-model-row{ display:flex; align-items:center; gap:11px; padding:11px 12px; border:1px solid var(--line-2); border-radius:11px; background:var(--surface-2); margin-bottom:9px; }
+    .ai-model-row:last-child{ margin-bottom:0; }
+    .ai-model-row.active{ border-color:#c7d2fe; background:#f5f7ff; }
+    .ai-model-main{ flex:1; min-width:0; }
+    .ai-model-main b{ display:block; font-size:13px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; color:var(--ink); }
+    .ai-model-main small{ display:block; font-size:11.5px; color:var(--faint); margin-top:2px; }
+
     /* ===== 运维中心 ===== */
     .ops-warn {
       display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
@@ -541,6 +552,7 @@
         <div class="menu-item active" data-page="dashboard"><i class="fas fa-tachometer-alt"></i> 仪表盘</div>
         <div class="menu-item" data-page="server"><i class="fas fa-server"></i> 服务器资源</div>
         <div class="menu-item" data-page="ops"><i class="fas fa-satellite-dish"></i> 运维中心</div>
+        <div class="menu-item" data-page="ai-service"><i class="fas fa-wand-magic-sparkles"></i> AI 服务</div>
         <div class="menu-item" data-page="visitors"><i class="fas fa-eye"></i> 访客监控</div>
 
         <div class="nav-section">用户与内容</div>
@@ -895,9 +907,9 @@
               <div>
                 <div class="sv-hero-title">Oracle Cloud · 应用服务器</div>
                 <div class="sv-hero-sub">
-                  <span class="sv-pill"><i class="fas fa-microchip"></i> VM.Standard.E5.Flex</span>
+                  <span class="sv-pill sv-pill--free"><i class="fas fa-infinity"></i> Always Free 永久免费</span>
+                  <span class="sv-pill"><i class="fas fa-microchip"></i> VM.Standard.A1.Flex · 2 OCPU / 12 GB</span>
                   <span class="sv-pill"><i class="fas fa-globe-americas"></i> US-Sanjose-1</span>
-                  <span class="sv-pill"><i class="fas fa-circle-exclamation" style="color:#fbbf24;"></i> 付费实例 · 约 SGD 7.75/月</span>
                 </div>
               </div>
             </div>
@@ -959,14 +971,14 @@
             <div id="serverDetail" class="sv-detail-grid">加载中...</div>
           </div>
           <div class="content-card">
-            <div class="card-header"><h3><i class="fas fa-receipt"></i> 费用实况（已核实）</h3><span id="billAlert" class="badge badge-danger">付费实例</span></div>
-            <div class="sv-free-banner" style="background:linear-gradient(135deg,#fff1f2 0%,#fff7ed 60%,#fef3c7 100%);border-color:#fecdd3;">
-              <div class="sv-free-icon" style="background:#e11d48;"><i class="fas fa-triangle-exclamation"></i></div>
+            <div class="card-header"><h3><i class="fas fa-receipt"></i> 费用实况（已核实）</h3><span id="billAlert" class="badge badge-success">Always Free · ¥0</span></div>
+            <div class="sv-free-banner">
+              <div class="sv-free-icon"><i class="fas fa-gem"></i></div>
               <div>
-                <div class="sv-free-title" style="color:#9f1239;">VM.Standard.E5.Flex · 付费机型（非永久免费）</div>
-                <div class="sv-free-desc" id="svFreeDesc" style="color:#be123c;">OCI Cost Analysis 实测：12/1–12/26 消费 SGD 6.94（约 SGD 1.79/天），月预算 SGD 1 已用 651%，月预测 SGD 7.75（≈¥290/月）。预算只发告警、不封顶不自动停机。建议迁至永久免费 A1.Flex（4 OCPU / 24 GB）。</div>
+                <div class="sv-free-title">Oracle Cloud Always Free · 永久零费用</div>
+                <div class="sv-free-desc" id="svFreeDesc">当前运行于 VM.Standard.A1.Flex（2 OCPU / 12 GB）永久免费额度内，Compute 费用 SGD 0.00；旧付费 E5.Flex 实例已终止，无到期时间、无自动扣费。</div>
               </div>
-              <div class="sv-free-amount"><b id="billThisMonth" style="color:#be123c;">SGD 7.75</b><span>月度预测费用</span></div>
+              <div class="sv-free-amount"><b id="billThisMonth" style="color:#059669;">¥0.00</b><span>本月费用</span></div>
             </div>
             <div class="sv-quota-grid" id="svQuotaGrid"></div>
           </div>
@@ -975,11 +987,11 @@
 
       <!-- ===== 运维中心 ===== -->
       <div id="page-ops" class="hidden">
-        <div class="ops-warn" id="opsBillingWarn">
-          <div class="ops-warn-icon"><i class="fas fa-triangle-exclamation"></i></div>
+        <div class="ops-warn" id="opsBillingWarn" style="background:#ecfdf5;border-color:#a7f3d0;color:#065f46;">
+          <div class="ops-warn-icon" style="background:#10b981;"><i class="fas fa-check-circle"></i></div>
           <div>
-            <b>付费实例 · <span id="opsShape">VM.Standard.E5.Flex</span></b>
-            <div id="opsBillingText">OCI Cost Analysis 已核实：12/1–12/26 消费 SGD 6.94（约 SGD 1.79/天），月预算 SGD 1 已超 651%，月预测 SGD 7.75（≈¥290/月）。预算只告警不封顶，建议迁至永久免费 A1.Flex。</div>
+            <b>Always Free 永久免费 · <span id="opsShape">VM.Standard.A1.Flex</span></b>
+            <div id="opsBillingText" style="color:#047857;">当前实例 VM.Standard.A1.Flex（2 OCPU / 12 GB）运行于 OCI 永久免费额度内，Compute 费用 SGD 0.00；旧付费 E5.Flex 已终止。预留公网 IP 152.67.249.227 已绑定。</div>
           </div>
           <button class="btn btn-outline btn-sm" onclick="navigateAdmin('server')" style="margin-left:auto;">查看服务器资源</button>
         </div>
@@ -1037,6 +1049,65 @@
           <p class="hint-text" style="margin-bottom:14px;">每天 03:00 自动全量逻辑备份（保留最近 7 份），每天 08:00 自动巡检，异常会推送手机。建议偶尔点「下载」把备份另存一份到本机或网盘，避免与服务器同机风险。</p>
           <div id="opsBackupResult" style="margin-bottom:12px;"></div>
           <div id="opsBackups">加载中...</div>
+        </div>
+      </div>
+
+      <!-- ===== AI 服务 ===== -->
+      <div id="page-ai-service" class="hidden">
+        <div class="stats-grid">
+          <div class="stat-card"><div class="stat-icon" style="background:#eef2ff;color:#4f46e5;"><i class="fas fa-coins"></i></div><div class="stat-value" id="aiStatSpend">--</div><div class="stat-label">本期已用</div><div class="stat-sub" id="aiStatSpendSub">独立虚拟 Key 计量</div></div>
+          <div class="stat-card"><div class="stat-icon" style="background:#ecfdf5;color:#059669;"><i class="fas fa-wallet"></i></div><div class="stat-value" id="aiStatBudget">--</div><div class="stat-label">预算上限</div><div class="stat-sub" id="aiStatBudgetSub">30 天周期</div></div>
+          <div class="stat-card"><div class="stat-icon" style="background:#f5f3ff;color:#7c3aed;"><i class="fas fa-route"></i></div><div class="stat-value" id="aiStatModel" style="font-size:19px;">--</div><div class="stat-label">当前模型线路</div><div class="stat-sub">切换后全站立即生效</div></div>
+          <div class="stat-card"><div class="stat-icon" style="background:#fffbeb;color:#d97706;"><i class="fas fa-gauge-high"></i></div><div class="stat-value" id="aiStatRate" style="font-size:20px;">--</div><div class="stat-label">限流</div><div class="stat-sub">每分钟 / 每分钟 Token</div></div>
+        </div>
+
+        <div class="content-card">
+          <div class="card-header">
+            <h3><i class="fas fa-chart-area"></i> 网关用量与预算</h3>
+            <div class="card-actions">
+              <button class="btn btn-outline btn-sm" onclick="loadAiService()"><i class="fas fa-sync-alt"></i> 刷新</button>
+            </div>
+          </div>
+          <div class="sv-use-row">
+            <div class="sv-use-head"><span class="sv-use-name"><i class="fas fa-coins" style="color:#4f46e5;"></i> 本期用量 / 预算</span><span><span class="sv-use-num" id="aiUseLabel">--</span> <span class="sv-use-pct" id="aiUsePct" style="color:#4f46e5;">--</span></span></div>
+            <div class="sv-track"><div class="sv-fill" id="aiUseBar" style="width:0;background:linear-gradient(90deg,#818cf8,#4f46e5);"></div></div>
+          </div>
+          <p class="hint-text" style="margin-top:12px;">AI 服务部署在 OCI 自建 LiteLLM 网关（<code>ai.agai.online</code>），考勤后台使用独立虚拟 Key 与月度预算上限，密钥只存服务端，绝不进入前端。</p>
+        </div>
+
+        <div class="sv-grid-2" style="margin-bottom:18px;">
+          <div class="content-card">
+            <div class="card-header"><h3><i class="fas fa-route"></i> 模型线路切换</h3></div>
+            <div id="aiModelList">加载中...</div>
+          </div>
+          <div>
+            <div class="content-card">
+              <div class="card-header"><h3><i class="fas fa-sliders"></i> 预算与限流</h3></div>
+              <div class="form-row">
+                <div class="form-group"><label>月度预算（美元）</label><input type="number" id="aiMaxBudget" step="0.5" min="0.5"></div>
+                <div class="form-group"><label>每分钟请求上限</label><input type="number" id="aiRpmLimit" min="1"></div>
+              </div>
+              <div class="form-group"><label>每分钟 Token 上限</label><input type="number" id="aiTpmLimit" min="1000" step="1000"></div>
+              <button class="btn btn-primary" onclick="saveAiLimits()"><i class="fas fa-save"></i> 保存限额</button>
+            </div>
+            <div class="content-card">
+              <div class="card-header"><h3><i class="fas fa-toggle-on"></i> 功能开关</h3></div>
+              <label class="ai-toggle"><input type="checkbox" id="aiToggleAssistant"> 用户仪表盘 AI 助教</label>
+              <label class="ai-toggle"><input type="checkbox" id="aiToggleFeedback"> 留言自动分类与摘要</label>
+              <label class="ai-toggle"><input type="checkbox" id="aiTogglePolish"> 管理后台文案 AI 润色</label>
+              <button class="btn btn-primary" style="margin-top:12px;" onclick="saveAiToggles()"><i class="fas fa-save"></i> 保存开关</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="content-card">
+          <div class="card-header"><h3><i class="fas fa-vial"></i> 模型连通测试</h3></div>
+          <div class="form-row" style="align-items:flex-end;">
+            <div class="form-group" style="flex:2;"><label>测试问题</label><input type="text" id="aiTestQuestion" value="用一句话说明你已在线"></div>
+            <div class="form-group" style="flex:1;"><label>指定线路</label><select id="aiTestModel"></select></div>
+            <div class="form-group" style="flex:0 0 auto;"><button class="btn btn-primary" style="height:38px;" onclick="runAiTest()" id="btnAiTest"><i class="fas fa-bolt"></i> 发送测试</button></div>
+          </div>
+          <div id="aiTestResult" style="margin-top:12px;"></div>
         </div>
       </div>
 
@@ -1415,6 +1486,7 @@
       'sign-mgmt': ['签到管理', '自动签到覆盖、汇总与补签工具'],
       server: ['服务器资源', 'Oracle Cloud 实例运行状态与计费核实'],
       ops: ['运维中心', '服务健康、日志中心与数据库备份'],
+      'ai-service': ['AI 服务', '模型线路、用量预算、功能开关与连通测试'],
       visitors: ['访客监控', '实时访问来源、设备与地区分布'],
       settings: ['系统设置', '配置通知、提醒、奖励与维护操作']
     };
@@ -1435,6 +1507,7 @@
       else if (page === 'sign-mgmt') loadSignReport();
       else if (page === 'server') loadServerMetrics();
       else if (page === 'ops') loadOpsCenter();
+      else if (page === 'ai-service') loadAiService();
       else if (page === 'visitors') loadVisitors();
       else if (page === 'settings') { loadSettings(); loadSponsorNotice(); }
     }
@@ -1658,6 +1731,103 @@
       } catch (e) {} finally { msgChecking = false; }
     }
     setInterval(() => { if (!document.hidden) checkAdminMessages(); }, 60000);
+
+    // ========== AI 服务管理（用量 / 线路 / 限额 / 开关 / 测试）==========
+    const AI_MODEL_DESC = {
+      'pool-groq': 'Groq GPT-OSS 20B · 响应快、JSON 稳定，推荐默认',
+      'pool-free': 'OpenRouter 免费路由 · 推理模型，答案更细但较慢',
+      'pool-deepseek': 'DeepSeek Flash · 中文表达强，按需启用',
+      'pool-cf': 'Cloudflare Workers AI Llama 3.2 3B · 轻量',
+      'pool-cf-coder': 'Cloudflare Qwen 2.5 Coder 32B · 代码类任务'
+    };
+    async function loadAiService() {
+      try {
+        const d = await opsApi('/ai/overview');
+        const o = d.overview || {}, u = o.usage || {}, t = o.toggles || {};
+        document.getElementById('aiStatSpend').textContent = '$' + Number(u.spend || 0).toFixed(4);
+        document.getElementById('aiStatBudget').textContent = '$' + Number(u.maxBudget || 0).toFixed(2);
+        document.getElementById('aiStatBudgetSub').textContent = (u.budgetDuration || '30d') + ' 周期 · 剩余 $' + Math.max(0, Number(u.maxBudget || 0) - Number(u.spend || 0)).toFixed(4);
+        document.getElementById('aiStatModel').textContent = o.currentModel || '--';
+        document.getElementById('aiStatRate').textContent = `${u.rpmLimit || '--'} / ${u.tpmLimit || '--'}`;
+        const pct = u.maxBudget ? Math.min(100, Number(u.spend || 0) / Number(u.maxBudget) * 100) : 0;
+        document.getElementById('aiUseLabel').textContent = `$${Number(u.spend || 0).toFixed(4)} / $${Number(u.maxBudget || 0).toFixed(2)}`;
+        document.getElementById('aiUsePct').textContent = pct.toFixed(1) + '%';
+        document.getElementById('aiUseBar').style.width = pct.toFixed(1) + '%';
+        document.getElementById('aiUseBar').style.background = pct > 80
+          ? 'linear-gradient(90deg,#fb7185,#e11d48)' : 'linear-gradient(90deg,#818cf8,#4f46e5)';
+        document.getElementById('aiMaxBudget').value = u.maxBudget ?? 2;
+        document.getElementById('aiRpmLimit').value = u.rpmLimit ?? 20;
+        document.getElementById('aiTpmLimit').value = u.tpmLimit ?? 100000;
+        document.getElementById('aiToggleAssistant').checked = t.assistant !== false;
+        document.getElementById('aiToggleFeedback').checked = t.feedbackTag !== false;
+        document.getElementById('aiTogglePolish').checked = t.polish !== false;
+        const models = Array.isArray(o.models) && o.models.length ? o.models : Object.keys(AI_MODEL_DESC);
+        document.getElementById('aiModelList').innerHTML = models.map(m => `
+          <div class="ai-model-row ${m === o.currentModel ? 'active' : ''}">
+            <span class="ops-row-icon" style="background:${m === o.currentModel ? '#eef2ff' : '#f1f5f9'};color:${m === o.currentModel ? '#4f46e5' : '#64748b'};">
+              <i class="fas ${m === o.currentModel ? 'fa-circle-check' : 'fa-circle'}"></i>
+            </span>
+            <div class="ai-model-main"><b>${opsEsc(m)}</b><small>${opsEsc(AI_MODEL_DESC[m] || '网关已配置模型')}</small></div>
+            ${m === o.currentModel
+              ? '<span class="badge badge-success">使用中</span>'
+              : `<button class="btn btn-outline btn-sm" onclick="aiSwitchModel('${opsEsc(m)}')">切换</button>`}
+          </div>`).join('');
+        const sel = document.getElementById('aiTestModel');
+        if (sel) sel.innerHTML = models.map(m => `<option value="${opsEsc(m)}" ${m === o.currentModel ? 'selected' : ''}>${opsEsc(m)}</option>`).join('');
+      } catch (e) {
+        document.getElementById('aiModelList').innerHTML = `<p class="empty">加载失败：${opsEsc(e.message)}</p>`;
+      }
+    }
+    async function aiSwitchModel(model) {
+      try {
+        await opsApi('/ai/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model }) });
+        showToast('已切换模型线路：' + model, 'success');
+        loadAiService();
+      } catch (e) { showToast('切换失败：' + e.message, 'error'); }
+    }
+    async function saveAiLimits() {
+      try {
+        await opsApi('/ai/config', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            maxBudget: document.getElementById('aiMaxBudget').value,
+            rpmLimit: document.getElementById('aiRpmLimit').value,
+            tpmLimit: document.getElementById('aiTpmLimit').value
+          })
+        });
+        showToast('预算与限流已保存', 'success'); loadAiService();
+      } catch (e) { showToast('保存失败：' + e.message, 'error'); }
+    }
+    async function saveAiToggles() {
+      try {
+        await opsApi('/ai/config', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            assistant_enabled: document.getElementById('aiToggleAssistant').checked,
+            feedback_tag_enabled: document.getElementById('aiToggleFeedback').checked,
+            ai_polish_enabled: document.getElementById('aiTogglePolish').checked
+          })
+        });
+        showToast('功能开关已保存', 'success'); loadAiService();
+      } catch (e) { showToast('保存失败：' + e.message, 'error'); }
+    }
+    async function runAiTest() {
+      const btn = document.getElementById('btnAiTest'), out = document.getElementById('aiTestResult');
+      if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 测试中...'; }
+      if (out) out.innerHTML = '<div class="muted-box hint-text">正在请求模型...</div>';
+      try {
+        const d = await opsApi('/ai/test', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: document.getElementById('aiTestModel').value, question: document.getElementById('aiTestQuestion').value })
+        });
+        if (out) out.innerHTML = `<div class="ops-check-ok">✅ ${opsEsc(d.model)} · ${d.latencyMs}ms<br><span style="font-weight:400;">${opsEsc(d.answer)}</span></div>`;
+        loadAiService();
+      } catch (e) {
+        if (out) out.innerHTML = `<div class="ops-check-bad">❌ 测试失败：${opsEsc(e.message)}</div>`;
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-bolt"></i> 发送测试'; }
+      }
+    }
 
     // ========== 运维中心（服务健康 / 日志中心 / 数据库备份）==========
     function opsEsc(s) {
@@ -1927,14 +2097,14 @@
           chart.innerHTML = '<span style="color:#888;">暂无监控数据</span>';
         }
 
-        // 计费口径：已在 OCI Cost Analysis 核实为付费实例
+        // 计费口径：已迁至 Always Free A1.Flex，实测 Compute 归零
         const bill = m.billing || {};
-        document.getElementById('billThisMonth').textContent = bill.verified === false ? '--' : 'SGD 7.75';
+        document.getElementById('billThisMonth').textContent = bill.status === 'ALWAYS_FREE' ? '¥0.00' : '--';
         const alertEl = document.getElementById('billAlert');
-        alertEl.className = bill.verified === false ? 'badge badge-warning' : 'badge badge-danger';
-        alertEl.textContent = bill.verified === false ? '计费待核实' : '付费实例';
+        alertEl.className = bill.status === 'ALWAYS_FREE' ? 'badge badge-success' : 'badge badge-warning';
+        alertEl.textContent = bill.status === 'ALWAYS_FREE' ? 'Always Free · ¥0' : '计费待核实';
         document.getElementById('svFreeDesc').textContent = bill.note
-          || 'OCI Cost Analysis 实测：12/1–12/26 消费 SGD 6.94，月预测 SGD 7.75（≈¥290/月），预算仅告警不封顶。建议迁至永久免费 A1.Flex。';
+          || '当前运行于 VM.Standard.A1.Flex 永久免费额度内，Compute 费用 SGD 0.00。';
         const quota = [
           ['计算', `${inst.cpu || 2} vCPU`],
           ['内存', `${inst.memoryGB || 11} GB`],
