@@ -77,7 +77,7 @@ h2{font-size:24px;font-weight:900;line-height:1.3}
 .foot a{color:var(--y);text-decoration:none;margin-left:16px}
 .foot a:hover{text-decoration:underline}
 .foot .fine{width:100%;color:#8fb3a8;font-size:12.5px;line-height:1.7}
-#faq,#contact,#login{scroll-margin-top:18px}
+#login{scroll-margin-top:18px}
 @media(max-width:600px){.foot a{margin-left:0;margin-right:14px}
   .topbar-inner{flex-wrap:nowrap;gap:10px}
   .nav{gap:12px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;white-space:nowrap}
@@ -238,8 +238,6 @@ body.dark .login-panel{
     <a class="brand" href="/">AG工作室</a>
     <nav class="nav" aria-label="页面导航">
       <a href="#login">登录</a>
-      <a href="#faq">常见问题</a>
-      <a href="#contact">联系</a>
       <a href="terms.html">用户协议</a>
       <a href="privacy.html">隐私政策</a>
     </nav>
@@ -258,7 +256,7 @@ body.dark .login-panel{
         <li><span class="dot"></span> 支持每天 21:35 自动签到（按需开启）</li>
         <li><span class="dot"></span> 签到记录、邮件提醒与反馈</li>
       </ul>
-      <p class="auth-note">首次登录会自动创建账号。遇到问题可以通过 QQ 频道或邮箱联系我们。</p>
+      <p class="auth-note">首次登录会自动创建账号。常见问题与联系方式请在登录后于「帮助与联系」查看。</p>
     </section>
     <section class="login-panel reveal" id="login">
       <div class="login-panel-head">
@@ -304,87 +302,7 @@ body.dark .login-panel{
   </div>
 </section>
 
-<main class="low">
-  <div class="wrap two">
-    <section id="faq" class="reveal" aria-labelledby="faqT">
-      <h2 id="faqT">常见问题</h2>
-      <p class="sub">关于签到、密码、账号与支持的常见疑问。</p>
-      <div class="faq-list">
-        <div class="faq-item">
-          <h3 class="faq-q">在任何地点都可以签到吗？</h3>
-          <p class="faq-a">可以。本服务不限制签到地点，无论是否在校、身处何地，任何时间均可完成签到。</p>
-        </div>
-        <div class="faq-item">
-          <h3 class="faq-q">忘记考勤密码怎么办？</h3>
-          <p class="faq-a">电脑端可点击登录面板下方提供的官方网址前往找回；手机端请通过官方「考勤服务号」微信服务号或「掌上工大」找回密码。</p>
-        </div>
-        <div class="faq-item">
-          <h3 class="faq-q">考勤密码指什么？默认密码是多少？</h3>
-          <p class="faq-a">考勤密码即学校官方考勤系统的登录密码。若从未修改，默认密码为 <code style="font-family:var(--mono);font-size:13.5px;background:#f7f4ea;padding:1px 5px;border-radius:4px;">Ahgydx@920</code>；若已修改，请填写修改后的密码。</p>
-        </div>
-        <div class="faq-item">
-          <h3 class="faq-q">首次登录需要注册吗？</h3>
-          <p class="faq-a">不需要。使用学号与考勤密码首次登录时，系统会自动为你创建账号。</p>
-        </div>
-        <div class="faq-item">
-          <h3 class="faq-q">请假后未关闭自动签到，会有影响吗？</h3>
-          <p class="faq-a">没有影响。若你已在官方考勤系统中提交请假或离校申请并已通过审批，官方考勤系统中不会生成对应的签到任务，因此自动签到不会对你的考勤记录造成任何影响。</p>
-        </div>
-      </div>
-      <div class="faq-more" id="faqMore" hidden>
-        <div class="faq-item">
-          <h3 class="faq-q">假期期间自动签到会自动暂停吗？</h3>
-          <p class="faq-a">不会。自动签到会按照你设定的周期持续运行；如需暂停，请登录后进入「自动签到」页面手动关闭。</p>
-        </div>
-        <div class="faq-item">
-          <h3 class="faq-q">自动签到是免费的吗？</h3>
-          <p class="faq-a">登录后可在仪表盘「自动签到」页面按需开启，具体权益与资费以页面内说明为准。</p>
-        </div>
-        <div class="faq-item">
-          <h3 class="faq-q">签到失败了怎么处理？</h3>
-          <p class="faq-a">可在「记录」页面查看失败原因；如仍无法解决，请通过 QQ 频道或邮箱联系我们。</p>
-        </div>
-        <div class="faq-item">
-          <h3 class="faq-q">如何接收签到成功或失败的提醒？</h3>
-          <p class="faq-a">登录后在「邮箱」页面完成绑定并开启通知，即可在签到成功或失败时收到邮件提醒。</p>
-        </div>
-        <div class="faq-item">
-          <h3 class="faq-q">考勤密码会被泄露吗？</h3>
-          <p class="faq-a">考勤密码仅用于调用官方考勤系统完成签到，不会对外公开；详细说明请参阅《用户协议》与《隐私政策》。</p>
-        </div>
-        <div class="faq-item">
-          <h3 class="faq-q">如何赞助支持？</h3>
-          <p class="faq-a">登录仪表盘后，进入「赞助支持」选择套餐并扫码支付，权益将自动发放。</p>
-        </div>
-        <div class="faq-item">
-          <h3 class="faq-q">如何联系开发者？</h3>
-          <p class="faq-a">见本页「联系我们」区域，可通过 QQ 频道、QQ 群或邮箱与我们取得联系。</p>
-        </div>
-      </div>
-      <button type="button" class="faq-toggle ripple-host" id="faqToggle" onclick="toggleFaq()" aria-expanded="false" aria-controls="faqMore">
-        <span id="faqToggleText">查看更多问题</span>
-        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <polyline points="6 9 12 15 18 9"/>
-        </svg>
-      </button>
-      <a class="back-login ripple-host" href="#login">↑ 返回登录</a>
-    </section>
-    <section id="contact" class="reveal" aria-labelledby="ctT">
-      <h2 id="ctT">联系我们</h2>
-      <p class="sub">有任何问题，可在 QQ 频道留言或发送邮件。</p>
-      <div class="cts">
-        <a class="ct ripple-host" href="https://pd.qq.com/s/9fkh0w8xw" target="_blank" rel="noopener">
-          <span class="k">QQ 频道</span><span class="v m">aggzs66666</span><span class="a">打开</span></a>
-        <a class="ct ripple-host" href="https://qm.qq.com/q/yBoRfiIT8k" target="_blank" rel="noopener">
-          <span class="k">QQ 群</span><span class="v m">1107914277</span><span class="a">打开</span></a>
-        <button class="ct ripple-host" type="button" onclick="openGroup()">
-          <span class="k">群二维码</span><span class="v">AG工作室股东大会</span><span class="a">放大</span></button>
-        <button class="ct ripple-host" type="button" onclick="copyEmail()">
-          <span class="k">邮箱</span><span class="v m">support@agai.online</span><span class="a">复制</span></button>
-      </div>
-    </section>
-  </div>
-</main>
+
 
 <footer class="foot">
   <div class="wrap">
@@ -399,14 +317,7 @@ body.dark .login-panel{
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<div class="modal" id="modal" onclick="closeQR()" role="dialog" aria-modal="true" aria-label="二维码">
-  <div class="card" onclick="event.stopPropagation()">
-    <h3 id="mTitle"></h3>
-    <img id="mImg" alt="二维码" onerror="this.style.display='none';document.getElementById('mTip').textContent='二维码加载失败，请稍后重试'">
-    <p id="mTip"></p>
-    <button type="button" onclick="closeQR()">关闭</button>
-  </div>
-</div>
+
 
 <script src="shared.js"></script>
 <script>
@@ -430,48 +341,6 @@ function toast(m){
   var t=document.getElementById('toast');
   t.textContent=m;t.classList.add('show');
   clearTimeout(tt);tt=setTimeout(function(){t.classList.remove('show')},2400);
-}
-function toggleFaq(){
-  var more = document.getElementById('faqMore');
-  var btn = document.getElementById('faqToggle');
-  var txt = document.getElementById('faqToggleText');
-  if (!more || !btn || !txt) return;
-  var isOpen = btn.getAttribute('aria-expanded') === 'true';
-  if (isOpen) {
-    more.setAttribute('hidden', '');
-    btn.setAttribute('aria-expanded', 'false');
-    txt.textContent = '查看更多问题';
-  } else {
-    more.removeAttribute('hidden');
-    btn.setAttribute('aria-expanded', 'true');
-    txt.textContent = '收起';
-  }
-}
-function openQR(src,title,tip){
-  var im=document.getElementById('mImg');
-  im.style.display='';im.src=src;
-  document.getElementById('mTitle').textContent=title;
-  document.getElementById('mTip').textContent=tip;
-  document.getElementById('modal').classList.add('show');
-  document.body.style.overflow='hidden';
-}
-function openGroup(){openQR('qq_group_qr.png','AG工作室股东大会','长按识别或截图保存，用 QQ 扫码加入')}
-function closeQR(){document.getElementById('modal').classList.remove('show');document.body.style.overflow=''}
-document.addEventListener('keydown',function(e){if(e.key==='Escape')closeQR()});
-function doCopy(text,ok,fail){
-  function fallback(){
-    var ta=document.createElement('textarea');
-    ta.value=text;ta.style.cssText='position:fixed;top:0;opacity:0';
-    document.body.appendChild(ta);ta.focus();ta.select();
-    try{document.execCommand('copy')?ok():fail()}catch(e){fail()}
-    document.body.removeChild(ta);
-  }
-  if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(text).then(ok).catch(fallback)}
-  else{fallback()}
-}
-function copyEmail(){
-  var e='support@agai.online';
-  doCopy(e,function(){toast('邮箱已复制：'+e)},function(){toast('复制失败，请手动记录')});
 }
 var API_BASE = (window.APP_CONFIG && window.APP_CONFIG.API_BASE) || 'https://api.agai.online/api';
 (function(){ try { var p = new URLSearchParams(location.search).get('invite'); if (p) localStorage.setItem('pendingInviteCode', p.trim().toUpperCase()); } catch(e) {} })();

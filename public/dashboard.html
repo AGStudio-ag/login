@@ -471,6 +471,7 @@ body.dark .invite-hero__input{ background: var(--surface-hover); color: var(--te
 
 .channel-row{
   display: flex; align-items: center; gap: 12px; padding: 12px 16px; text-decoration: none;
+  width: 100%; text-align: left; cursor: pointer;
   border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface);
   box-shadow: var(--shadow-sm); transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
 }
@@ -1782,14 +1783,14 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
             </div>
           </div>
 
-          <a class="channel-row" href="https://pd.qq.com/s/9fkh0w8xw" target="_blank" rel="noopener">
-            <span class="channel-row__tile"><svg class="ico" style="stroke-width:2;"><use href="#i-qq"/></svg></span>
+          <button class="channel-row" type="button" onclick="goPage('help')">
+            <span class="channel-row__tile"><svg class="ico" style="stroke-width:2;"><use href="#i-message"/></svg></span>
             <span class="channel-row__text">
-              <span class="channel-row__title">加入 QQ 频道</span>
-              <span class="channel-row__desc">签到提醒 · 公告 · 同学交流</span>
+              <span class="channel-row__title">交流与联系</span>
+              <span class="channel-row__desc">QQ 频道 · QQ 群 · 群二维码 · 邮箱</span>
             </span>
-            <span class="channel-row__cta">进入 <svg class="ico"><use href="#i-chevron-right"/></svg></span>
-          </a>
+            <span class="channel-row__cta">查看 <svg class="ico"><use href="#i-chevron-right"/></svg></span>
+          </button>
         </div>
 
         <div class="home-grid">
@@ -1857,11 +1858,6 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
             <small>功能建议、BUG 反馈、投诉都可以在这里提。<span id="feedbackHomeHint" style="color:var(--red);font-weight:700;display:none;"> · 有你的新回复</span></small>
             <svg class="ico tile-arrow"><use href="#i-chevron-right"/></svg>
           </div>
-        <button class="help-entry" onclick="goPage('help')">
-          <svg class="ico"><use href="#i-info"/></svg>
-          <span><b>常见问题与联系我们</b><small>签到、密码、会员、通知等疑问，或查看 QQ 频道与邮箱</small></span>
-          <svg class="ico"><use href="#i-chevron-right"/></svg>
-        </button>
         </div>
       </div>
 
@@ -2094,11 +2090,6 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
               <span>帮助与联系</span>
               <small>常见问题与联系方式</small>
             </button>
-            <a class="more-item" href="https://pd.qq.com/s/9fkh0w8xw" target="_blank" rel="noopener">
-              <svg class="ico qq-ico" style="color:var(--blue);"><use href="#i-qq"/></svg>
-              <span>QQ 频道</span>
-              <small>交流与提醒</small>
-            </a>
           </div>
         </div>
 
