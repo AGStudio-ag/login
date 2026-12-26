@@ -895,7 +895,7 @@
                 <div class="sv-hero-sub">
                   <span class="sv-pill"><i class="fas fa-microchip"></i> VM.Standard.E5.Flex</span>
                   <span class="sv-pill"><i class="fas fa-globe-americas"></i> US-Sanjose-1</span>
-                  <span class="sv-pill"><i class="fas fa-circle-exclamation" style="color:#fbbf24;"></i> 账单口径待核实</span>
+                  <span class="sv-pill"><i class="fas fa-circle-exclamation" style="color:#fbbf24;"></i> 付费实例 · 约 SGD 7.75/月</span>
                 </div>
               </div>
             </div>
@@ -957,14 +957,14 @@
             <div id="serverDetail" class="sv-detail-grid">加载中...</div>
           </div>
           <div class="content-card">
-            <div class="card-header"><h3><i class="fas fa-receipt"></i> 计费核实与免费额度</h3><span id="billAlert" class="badge badge-warning">计费待核实</span></div>
-            <div class="sv-free-banner" style="background:linear-gradient(135deg,#fffbeb 0%,#fef3c7 60%,#f0f9ff 100%);border-color:#fde68a;">
-              <div class="sv-free-icon" style="background:#d97706;"><i class="fas fa-triangle-exclamation"></i></div>
+            <div class="card-header"><h3><i class="fas fa-receipt"></i> 费用实况（已核实）</h3><span id="billAlert" class="badge badge-danger">付费实例</span></div>
+            <div class="sv-free-banner" style="background:linear-gradient(135deg,#fff1f2 0%,#fff7ed 60%,#fef3c7 100%);border-color:#fecdd3;">
+              <div class="sv-free-icon" style="background:#e11d48;"><i class="fas fa-triangle-exclamation"></i></div>
               <div>
-                <div class="sv-free-title" style="color:#92400e;">VM.Standard.E5.Flex · 请核实 OCI 账单</div>
-                <div class="sv-free-desc" id="svFreeDesc" style="color:#b45309;">当前实例为付费 Flex 机型，不属于 OCI 永久免费清单；此前显示的 ¥0 为采集脚本固定值，请到 OCI 控制台账单页确认是否由免费试用额度抵扣。</div>
+                <div class="sv-free-title" style="color:#9f1239;">VM.Standard.E5.Flex · 付费机型（非永久免费）</div>
+                <div class="sv-free-desc" id="svFreeDesc" style="color:#be123c;">OCI Cost Analysis 实测：12/1–12/26 消费 SGD 6.94（约 SGD 1.79/天），月预算 SGD 1 已用 651%，月预测 SGD 7.75（≈¥290/月）。预算只发告警、不封顶不自动停机。建议迁至永久免费 A1.Flex（4 OCPU / 24 GB）。</div>
               </div>
-              <div class="sv-free-amount"><b id="billThisMonth">--</b><span>请以 OCI 账单为准</span></div>
+              <div class="sv-free-amount"><b id="billThisMonth" style="color:#be123c;">SGD 7.75</b><span>月度预测费用</span></div>
             </div>
             <div class="sv-quota-grid" id="svQuotaGrid"></div>
           </div>
@@ -976,8 +976,8 @@
         <div class="ops-warn" id="opsBillingWarn">
           <div class="ops-warn-icon"><i class="fas fa-triangle-exclamation"></i></div>
           <div>
-            <b>计费口径待核实 · <span id="opsShape">VM.Standard.E5.Flex</span></b>
-            <div id="opsBillingText">当前实例为付费 Flex 机型，不属于 OCI 永久免费清单。此前面板显示的 ¥0 为采集脚本固定值，请到 OCI 控制台账单页确认是否由免费试用额度抵扣。</div>
+            <b>付费实例 · <span id="opsShape">VM.Standard.E5.Flex</span></b>
+            <div id="opsBillingText">OCI Cost Analysis 已核实：12/1–12/26 消费 SGD 6.94（约 SGD 1.79/天），月预算 SGD 1 已超 651%，月预测 SGD 7.75（≈¥290/月）。预算只告警不封顶，建议迁至永久免费 A1.Flex。</div>
           </div>
           <button class="btn btn-outline btn-sm" onclick="navigateAdmin('server')" style="margin-left:auto;">查看服务器资源</button>
         </div>
@@ -1905,14 +1905,14 @@
           chart.innerHTML = '<span style="color:#888;">暂无监控数据</span>';
         }
 
-        // 计费口径：不写死「永久免费」，如实提示需在 OCI 控制台核实
+        // 计费口径：已在 OCI Cost Analysis 核实为付费实例
         const bill = m.billing || {};
-        document.getElementById('billThisMonth').textContent = '--';
+        document.getElementById('billThisMonth').textContent = bill.verified === false ? '--' : 'SGD 7.75';
         const alertEl = document.getElementById('billAlert');
-        alertEl.className = 'badge badge-warning';
-        alertEl.textContent = '计费待核实';
+        alertEl.className = bill.verified === false ? 'badge badge-warning' : 'badge badge-danger';
+        alertEl.textContent = bill.verified === false ? '计费待核实' : '付费实例';
         document.getElementById('svFreeDesc').textContent = bill.note
-          || '当前实例为 VM.Standard.E5.Flex 付费 Flex 机型，请在 OCI 控制台账单页确认计费口径。';
+          || 'OCI Cost Analysis 实测：12/1–12/26 消费 SGD 6.94，月预测 SGD 7.75（≈¥290/月），预算仅告警不封顶。建议迁至永久免费 A1.Flex。';
         const quota = [
           ['计算', `${inst.cpu || 2} vCPU`],
           ['内存', `${inst.memoryGB || 11} GB`],
