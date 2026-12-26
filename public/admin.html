@@ -407,6 +407,15 @@
     .msg-row-title { display: block; font-size: 13px; font-weight: 650; color: var(--ink); }
     .msg-row-sub { font-size: 11.5px; color: var(--faint); margin-top: 2px; }
     .msg-row-count { font-size: 12px; font-weight: 750; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+    .msg-new-tag { display: inline-block; font-size: 10px; font-weight: 700; background: #e11d48; color: #fff; padding: 1px 5px; border-radius: 999px; margin-left: 6px; vertical-align: middle; }
+    .msg-dismiss {
+      width: 24px; height: 24px; border-radius: 7px; border: none; background: transparent; color: #cbd5e1;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 11px;
+    }
+    .msg-dismiss:hover { background: #f1f5f9; color: #64748b; }
+    .alert-strip-head .btn { margin-left: auto; }
+    .msg-panel-foot { gap: 8px; }
+    .msg-panel-foot .btn { flex: 1; }
     .msg-empty { text-align: center; padding: 34px 12px; color: var(--faint); font-size: 13px; }
     .msg-empty i { display: block; font-size: 24px; color: #cbd5e1; margin-bottom: 8px; }
     .dashboard-alerts {
@@ -1120,7 +1129,10 @@
       <button class="icon-btn" style="width:28px;height:28px;" onclick="closeMsgPanel()" title="关闭"><i class="fas fa-times"></i></button>
     </div>
     <div class="msg-panel-body" id="msgPanelList">加载中...</div>
-    <div class="msg-panel-foot"><button class="btn btn-outline btn-sm" onclick="checkAdminMessages(true)"><i class="fas fa-sync-alt"></i> 立即刷新</button></div>
+    <div class="msg-panel-foot">
+      <button class="btn btn-outline btn-sm" onclick="checkAdminMessages(true)"><i class="fas fa-sync-alt"></i> 刷新</button>
+      <button class="btn btn-primary btn-sm" onclick="ackAllMessages()"><i class="fas fa-check-double"></i> 一键已读</button>
+    </div>
   </div>
   <div class="msg-bubble hidden" id="newMsgBubble" onclick="bubbleJump()">
     <div class="msg-bubble-icon"><i class="fas fa-bell"></i></div>
@@ -1393,11 +1405,11 @@
 
     // ========== 待办消息提醒中心 ==========
     const MSG_CHANNELS = [
-      { key: 'sponsor', label: '赞助订单待核对', page: 'sponsor-orders', icon: 'fa-hand-holding-heart', tone: 'gold', url: '/admin/sponsor-orders?status=pending&limit=1', getCount: d => d.total || 0 },
-      { key: 'reports', label: '举报待处理', page: 'reports', icon: 'fa-flag', tone: 'rose', url: '/admin/reports?status=pending&limit=1', getCount: d => d.pendingCount || 0 },
-      { key: 'feedback', label: '网站留言待处理', page: 'feedback', icon: 'fa-comment-dots', tone: 'indigo', url: '/admin/feedback?status=pending&limit=1', getCount: d => (d.stats && d.stats.pending) || 0 },
-      { key: 'wx', label: '微信消息待回复', page: 'feedback', icon: 'fa-weixin', tone: 'green', url: '/admin/user-feedbacks?status=pending&limit=1', getCount: d => d.pending || 0 },
-      { key: 'orders', label: '市场订单待确认', page: 'orders', icon: 'fa-shopping-bag', tone: 'sky', url: '/admin/orders?status=pending&limit=1', getCount: d => d.total || 0 }
+      { key: 'sponsor', label: '赞助订单待核对', page: 'sponsor-orders', prefix: 'fas', icon: 'fa-hand-holding-heart', tone: 'gold', url: '/admin/sponsor-orders?status=pending&limit=1', getCount: d => d.total || 0 },
+      { key: 'reports', label: '举报待处理', page: 'reports', prefix: 'fas', icon: 'fa-flag', tone: 'rose', url: '/admin/reports?status=pending&limit=1', getCount: d => d.pendingCount || 0 },
+      { key: 'feedback', label: '网站留言待处理', page: 'feedback', prefix: 'fas', icon: 'fa-comment-dots', tone: 'indigo', url: '/admin/feedback?status=pending&limit=1', getCount: d => (d.stats && d.stats.pending) || 0 },
+      { key: 'wx', label: '微信消息待回复', page: 'feedback', prefix: 'fab', icon: 'fa-weixin', tone: 'green', url: '/admin/user-feedbacks?status=pending&limit=1', getCount: d => d.pending || 0 },
+      { key: 'orders', label: '市场订单待确认', page: 'orders', prefix: 'fas', icon: 'fa-shopping-bag', tone: 'sky', url: '/admin/orders?status=pending&limit=1', getCount: d => d.total || 0 }
     ];
     const MSG_TONES = {
       gold:   { bg: '#fffbeb', fg: '#b45309', bd: '#fde68a' },
@@ -1408,42 +1420,82 @@
     };
     let msgCounts = {};
     let msgBaseline = null;
+    let msgAck = {};
     let msgBubbleTarget = null;
     let msgBubbleTimer = null;
     let msgChecking = false;
-    try { const saved = localStorage.getItem('adminMsgBaseline'); if (saved) msgBaseline = JSON.parse(saved); } catch (e) {}
+    try { const b = localStorage.getItem('adminMsgBaseline'); if (b) msgBaseline = JSON.parse(b); } catch (e) {}
+    try { const a = localStorage.getItem('adminMsgAck'); if (a) msgAck = JSON.parse(a) || {}; } catch (e) {}
+
+    function saveMsgState() {
+      try {
+        localStorage.setItem('adminMsgBaseline', JSON.stringify(msgBaseline || {}));
+        localStorage.setItem('adminMsgAck', JSON.stringify(msgAck || {}));
+      } catch (e) {}
+    }
+    function msgUnread(c) { return Math.max(0, (Number(msgCounts[c.key]) || 0) - (Number(msgAck[c.key]) || 0)); }
+    function getChannel(key) { return MSG_CHANNELS.find(c => c.key === key); }
+
+    function ackChannel(key) {
+      if (!key) return;
+      msgAck[key] = Number(msgCounts[key]) || 0;
+      saveMsgState();
+      renderMsgIndicators();
+    }
+    function ackAllMessages() {
+      MSG_CHANNELS.forEach(c => { msgAck[c.key] = Number(msgCounts[c.key]) || 0; });
+      saveMsgState();
+      hideMsgBubble();
+      renderMsgIndicators();
+      showToast('✅ 已将所有待办标为已读', 'success');
+    }
 
     function msgRowHtml(item, compact) {
       const t = MSG_TONES[item.tone] || MSG_TONES.indigo;
-      const icon = `<span class="msg-row-icon" style="background:${t.bg};color:${t.fg};border:1px solid ${t.bd};"><i class="fas ${item.icon}"></i></span>`;
-      return `<button class="${compact ? 'alert-item' : 'msg-row'}" onclick="jumpToMsg('${item.page}')">
+      const icon = `<span class="msg-row-icon" style="background:${t.bg};color:${t.fg};border:1px solid ${t.bd};"><i class="${item.prefix} ${item.icon}"></i></span>`;
+      const badge = `<span class="msg-row-count" style="background:${t.bg};color:${t.fg};">${compact ? item.unread : item.count}</span>`;
+      if (compact) {
+        return `<button class="alert-item" onclick="jumpToMsg('${item.page}', '${item.key}')">
+          ${icon}
+          <span class="alert-item-text"><b class="msg-row-title">${item.label}</b><small>点击前往处理</small></span>
+          ${badge}<i class="fas fa-chevron-right"></i>
+        </button>`;
+      }
+      return `<button class="msg-row" onclick="jumpToMsg('${item.page}', '${item.key}')">
         ${icon}
-        <span class="${compact ? 'alert-item-text' : 'msg-row-main'}">
-          <b class="msg-row-title">${item.label}</b>
-          ${compact ? '<small>点击前往处理</small>' : '<div class="msg-row-sub">点击前往处理</div>'}
+        <span class="msg-row-main">
+          <b class="msg-row-title">${item.label}${item.unread > 0 ? '<span class="msg-new-tag">新</span>' : ''}</b>
+          <div class="msg-row-sub">点击前往处理 · 计入 ${item.count} 条待办</div>
         </span>
-        <span class="msg-row-count" style="background:${t.bg};color:${t.fg};">${item.count}</span>
-        ${compact ? '<i class="fas fa-chevron-right"></i>' : ''}
+        ${badge}
+        <span class="msg-dismiss" title="忽略此类提醒" onclick="event.stopPropagation(); ackChannel('${item.key}')"><i class="fas fa-times"></i></span>
       </button>`;
     }
 
-    function renderMsgIndicators() {
-      const items = MSG_CHANNELS.map(c => Object.assign({}, c, { count: Number(msgCounts[c.key]) || 0 })).filter(x => x.count > 0);
-      const total = items.reduce((a, x) => a + x.count, 0);
-      const badge = document.getElementById('msgBellBadge');
-      if (badge) { badge.textContent = total > 99 ? '99+' : total; badge.style.display = total > 0 ? 'flex' : 'none'; }
+    function syncNavBadges() {
+      const r = getChannel('reports'), f = getChannel('feedback'), w = getChannel('wx');
+      const rc = r ? msgUnread(r) : 0, fc = (f ? msgUnread(f) : 0) + (w ? msgUnread(w) : 0);
       const rb = document.getElementById('reportBadge');
-      const rc = msgCounts.reports || 0;
-      if (rb) { rb.textContent = rc; rb.style.display = rc > 0 ? 'block' : 'none'; }
+      if (rb) { rb.textContent = rc > 99 ? '99+' : rc; rb.style.display = rc > 0 ? 'block' : 'none'; }
       const fb = document.getElementById('feedbackBadge');
-      const fc = (msgCounts.feedback || 0) + (msgCounts.wx || 0);
-      if (fb) { fb.textContent = fc; fb.style.display = fc > 0 ? 'block' : 'none'; }
+      if (fb) { fb.textContent = fc > 99 ? '99+' : fc; fb.style.display = fc > 0 ? 'block' : 'none'; }
+    }
+
+    function renderMsgIndicators() {
+      const items = MSG_CHANNELS.map(c => Object.assign({}, c, { count: Number(msgCounts[c.key]) || 0, unread: msgUnread(c) }))
+        .filter(x => x.count > 0);
+      const unreadTotal = items.reduce((a, x) => a + x.unread, 0);
+      const badge = document.getElementById('msgBellBadge');
+      if (badge) { badge.textContent = unreadTotal > 99 ? '99+' : unreadTotal; badge.style.display = unreadTotal > 0 ? 'flex' : 'none'; }
+      syncNavBadges();
       const strip = document.getElementById('dashboardAlerts');
       if (strip) {
-        if (items.length) {
+        const unreadItems = items.filter(x => x.unread > 0);
+        if (unreadItems.length) {
           strip.classList.remove('hidden');
-          strip.innerHTML = `<div class="alert-strip-head"><i class="fas fa-bell"></i> <b>待办提醒</b><span>有新事务需要处理，点击可直接前往</span></div>
-            <div class="alert-items">${items.map(i => msgRowHtml(i, true)).join('')}</div>`;
+          strip.innerHTML = `<div class="alert-strip-head"><i class="fas fa-bell"></i> <b>待办提醒</b><span>有新事务需要处理，点击可直接前往</span>
+            <button class="btn btn-outline btn-sm" onclick="ackAllMessages()"><i class="fas fa-check-double"></i> 一键已读</button></div>
+            <div class="alert-items">${unreadItems.map(i => msgRowHtml(i, true)).join('')}</div>`;
         } else strip.classList.add('hidden');
       }
       const list = document.getElementById('msgPanelList');
@@ -1451,7 +1503,10 @@
         : '<div class="msg-empty"><i class="fas fa-check-circle"></i>暂无待办消息</div>';
     }
 
-    function jumpToMsg(page) { closeMsgPanel(); hideMsgBubble(); navigateAdmin(page); }
+    function jumpToMsg(page, key) {
+      if (key) ackChannel(key);
+      closeMsgPanel(); hideMsgBubble(); navigateAdmin(page);
+    }
     function toggleMsgPanel(e) {
       if (e) e.stopPropagation();
       const p = document.getElementById('msgPanel');
@@ -1479,7 +1534,7 @@
       msgBubbleTimer = setTimeout(hideMsgBubble, 9000);
     }
     function hideMsgBubble() { document.getElementById('newMsgBubble')?.classList.add('hidden'); clearTimeout(msgBubbleTimer); }
-    function bubbleJump() { if (msgBubbleTarget) jumpToMsg(msgBubbleTarget); else hideMsgBubble(); }
+    function bubbleJump() { if (msgBubbleTarget) jumpToMsg(msgBubbleTarget, null); else hideMsgBubble(); }
 
     async function checkAdminMessages(manual = false) {
       if (msgChecking) return;
@@ -1494,7 +1549,7 @@
         const prev = msgBaseline;
         msgBaseline = counts;
         msgCounts = counts;
-        try { localStorage.setItem('adminMsgBaseline', JSON.stringify(counts)); } catch (e) {}
+        saveMsgState();
         renderMsgIndicators();
         if (prev && !manual) {
           const fresh = MSG_CHANNELS.filter(c => (counts[c.key] || 0) > (prev[c.key] || 0))
@@ -2633,9 +2688,8 @@
         const res = await fetch(`${API_BASE}/admin/reports?page=${page}&status=${status}`, { headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}` } });
         const data = await res.json();
         if (data.success) {
-          const badge = document.getElementById('reportBadge');
-          if (data.pendingCount > 0) { badge.textContent = data.pendingCount; badge.style.display = 'block'; }
-          else badge.style.display = 'none';
+          msgCounts.reports = data.pendingCount || 0;
+          syncNavBadges();
           document.getElementById('reportsStats').innerHTML = `<span class="badge badge-warning">待处理: ${data.pendingCount}</span> <span class="badge badge-info">总计: ${data.total}</span>`;
           const statusMap = { pending: '<span class="badge badge-warning">待处理</span>', handled: '<span class="badge badge-success">已处理</span>', dismissed: '<span class="badge badge-danger">已驳回</span>' };
           document.getElementById('reportsTable').innerHTML = `
@@ -2751,9 +2805,8 @@
         const res = await fetch(`${API_BASE}/admin/feedback?page=${page}&status=${status}&type=${type}`, { headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}` } });
         const data = await res.json();
         if (data.success) {
-          const badge = document.getElementById('feedbackBadge');
-          if (data.stats.pending > 0) { badge.textContent = data.stats.pending; badge.style.display = 'block'; }
-          else badge.style.display = 'none';
+          msgCounts.feedback = data.stats.pending || 0;
+          syncNavBadges();
           document.getElementById('feedbackStats').innerHTML = `
             <span class="badge badge-warning">待处理: ${data.stats.pending}</span>
             <span class="badge badge-info">已读: ${data.stats.read}</span>
@@ -3157,14 +3210,8 @@
         });
         const data = await res.json();
         if (!data.success) return;
-        const badge = document.getElementById('reportBadge');
-        if (!badge) return;
-        if ((data.pendingCount || 0) > 0) {
-          badge.textContent = data.pendingCount;
-          badge.style.display = 'block';
-        } else {
-          badge.style.display = 'none';
-        }
+        msgCounts.reports = data.pendingCount || 0;
+        syncNavBadges();
       } catch (e) {}
     }
 
@@ -3183,15 +3230,8 @@
           return;
         }
 
-        const badge = document.getElementById('reportBadge');
-        if (badge) {
-          if ((data.pendingCount || 0) > 0) {
-            badge.textContent = data.pendingCount;
-            badge.style.display = 'block';
-          } else {
-            badge.style.display = 'none';
-          }
-        }
+        msgCounts.reports = data.pendingCount || 0;
+        syncNavBadges();
 
         document.getElementById('reportsStats').innerHTML =
           `<span class="badge badge-warning">待处理：${data.pendingCount || 0}</span> ` +
