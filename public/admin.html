@@ -242,6 +242,15 @@
     .pagination { display: flex; gap: 6px; margin-top: 18px; justify-content: center; flex-wrap: wrap; }
     .empty { text-align: center; padding: 36px 12px; color: var(--faint); font-size: 13px; }
     .chip-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .member-filter-bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:-4px 0 16px; }
+    .member-filter-chip {
+      display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:999px;
+      border:1px solid var(--line-2); background:var(--surface-2); color:var(--ink-2);
+      font-size:12.5px; font-weight:600; cursor:pointer; transition:all .15s;
+    }
+    .member-filter-chip:hover { border-color:#a5b4fc; color:#4f46e5; }
+    .member-filter-chip.active { background:#eef2ff; border-color:#a5b4fc; color:#4338ca; }
+    .member-filter-chip b { font-size:12px; opacity:.75; }
     .stat-strip { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
 
     /* ===== 快捷入口 ===== */
@@ -645,12 +654,19 @@
           </div>
           <div class="search-box">
             <input type="text" id="userSearch" placeholder="搜索学号、姓名、邮箱..." onkeypress="if(event.key==='Enter')searchUsers()">
+            <select id="userTierFilter" onchange="searchUsers()" aria-label="会员类型筛选">
+              <option value="">会员类型：全部</option>
+              <option value="free">免费用户</option>
+              <option value="active">有效会员</option>
+              <option value="expired">已过期会员</option>
+            </select>
             <select id="userWxFilter" onchange="searchUsers()">
               <option value="">微信绑定：全部</option><option value="bound">已绑定微信</option><option value="unbound">未绑定微信（可定向提醒）</option>
             </select>
             <button class="btn btn-primary" onclick="searchUsers()"><i class="fas fa-search"></i> 搜索</button>
             <button class="btn btn-outline" onclick="loadUsers()"><i class="fas fa-sync-alt"></i> 刷新</button>
           </div>
+          <div id="userMemberBar" class="member-filter-bar"></div>
           <div id="usersTable">加载中...</div>
           <div class="pagination" id="usersPagination"></div>
         </div>
@@ -2303,17 +2319,62 @@
     }
 
     // ========== 用户管理 ==========
+    function fillUserTierOptions() {
+      const sel = document.getElementById('userTierFilter');
+      if (!sel || !TIER_META || sel.dataset.filled === '1') return;
+      const group = document.createElement('optgroup');
+      group.label = '按套餐类型';
+      (TIER_META.tierOrder || []).forEach(t => {
+        if (t === 'FREE') return;
+        const opt = document.createElement('option');
+        opt.value = t;
+        opt.textContent = tierLabel(t);
+        group.appendChild(opt);
+      });
+      sel.appendChild(group);
+      sel.dataset.filled = '1';
+    }
+
+    function renderUserMemberBar(summary, activeTier) {
+      const bar = document.getElementById('userMemberBar');
+      if (!bar) return;
+      const s = summary || {};
+      const chips = [
+        { key: '', label: '全部用户', count: s.all || 0 },
+        { key: 'free', label: '免费用户', count: s.free || 0 },
+        { key: 'active', label: '有效会员', count: s.active || 0 },
+        { key: 'expired', label: '已过期', count: s.expired || 0 }
+      ];
+      (TIER_META?.tierOrder || []).forEach(t => {
+        if (t === 'FREE') return;
+        const c = (s.byTier || {})[t] || 0;
+        if (c > 0) chips.push({ key: t, label: tierLabel(t), count: c });
+      });
+      bar.innerHTML = chips.map(c =>
+        `<button type="button" class="member-filter-chip ${c.key === (activeTier || '') ? 'active' : ''}" onclick="setUserTierFilter('${c.key}')">${opsEsc(c.label)} <b>${c.count}</b></button>`
+      ).join('');
+    }
+
+    function setUserTierFilter(val) {
+      const sel = document.getElementById('userTierFilter');
+      if (sel) sel.value = val || '';
+      searchUsers();
+    }
+
     async function loadUsers(page = 1) {
       currentPage = page;
       if (!(await requireTierMeta('usersTable'))) return;
+      fillUserTierOptions();
       const search = document.getElementById('userSearch')?.value || '';
       const wxFilter = document.getElementById('userWxFilter')?.value || '';
+      const tierFilter = document.getElementById('userTierFilter')?.value || '';
       try {
-          const res = await fetch(`${API_BASE}/admin/users?page=${page}&limit=20&scope=attendance&search=${encodeURIComponent(search)}&wx=${encodeURIComponent(wxFilter)}`, {
+          const res = await fetch(`${API_BASE}/admin/users?page=${page}&limit=20&scope=attendance&search=${encodeURIComponent(search)}&wx=${encodeURIComponent(wxFilter)}&tier=${encodeURIComponent(tierFilter)}`, {
           headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}` }
         });
         const data = await res.json();
         if (data.success) {
+          renderUserMemberBar(data.tierSummary, tierFilter);
           document.getElementById('usersTable').innerHTML = `
             <table>
               <thead><tr><th>学号</th><th>姓名</th><th>邮箱</th><th>通知渠道</th><th>会员套餐</th><th>角色</th><th>签到统计</th><th>操作</th></tr></thead>

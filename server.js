@@ -3869,20 +3869,17 @@ app.put('/api/admin/config/:key', adminMiddleware, async (req, res) => {
 // 用户列表
 app.get('/api/admin/users', adminMiddleware, async (req, res) => {
   try {
-    const { page = 1, limit = 20, search = '', showGuests = 'false', showMarket = 'false', scope = '', wx = '' } = req.query;
+    const { page = 1, limit = 20, search = '', showGuests = 'false', showMarket = 'false', scope = '', wx = '', tier = '' } = req.query;
 
-    const conditions = [];
-    // 微信通知绑定筛选（运营用来捞「交了钱但没绑微信」的人）
-    if (wx === 'unbound') conditions.push({ $or: [{ wxpusherUid: '' }, { wxpusherUid: { $exists: false } }, { wxpusherUid: null }] });
-    else if (wx === 'bound') conditions.push({ wxpusherUid: { $nin: ['', null] } });
+    const baseConditions = [];
     if (scope === 'attendance') {
-      conditions.push(
+      baseConditions.push(
         { isGuest: { $ne: true } },
         { source: { $ne: 'market' } },
         { studentId: { $not: /^guest_/ } }
       );
     } else if (scope === 'market') {
-      conditions.push({
+      baseConditions.push({
         $or: [
           { source: 'market' },
           { isGuest: true },
@@ -3890,12 +3887,25 @@ app.get('/api/admin/users', adminMiddleware, async (req, res) => {
         ]
       });
     } else {
-      if (showGuests !== 'true') {
-        conditions.push({ isGuest: { $ne: true } });
-      }
-      if (showMarket !== 'true') {
-        conditions.push({ source: { $ne: 'market' } });
-      }
+      if (showGuests !== 'true') baseConditions.push({ isGuest: { $ne: true } });
+      if (showMarket !== 'true') baseConditions.push({ source: { $ne: 'market' } });
+    }
+    const conditions = [...baseConditions];
+    // 微信通知绑定筛选（运营用来捞「交了钱但没绑微信」的人）
+    if (wx === 'unbound') conditions.push({ $or: [{ wxpusherUid: '' }, { wxpusherUid: { $exists: false } }, { wxpusherUid: null }] });
+    else if (wx === 'bound') conditions.push({ wxpusherUid: { $nin: ['', null] } });
+
+    // 会员类型筛选：free / active / expired / 具体套餐 tier
+    const now = new Date();
+    if (tier === 'free') {
+      conditions.push({ $or: [{ isVip: { $ne: true } }, { vipTier: 'FREE' }] });
+    } else if (tier === 'active') {
+      conditions.push({ isVip: true, $or: [{ vipExpireAt: null }, { vipExpireAt: { $gt: now } }] });
+    } else if (tier === 'expired') {
+      conditions.push({ isVip: true, vipExpireAt: { $lte: now } });
+    } else if (tier && membership.TIER_VALUES.includes(String(tier))) {
+      const t = String(tier);
+      conditions.push({ vipTier: t === 'YEARLY_PRO' ? { $in: ['YEARLY_PRO', 'VIP'] } : t });
     }
 
     if (search) {
@@ -3917,13 +3927,33 @@ app.get('/api/admin/users', adminMiddleware, async (req, res) => {
       .limit(parseInt(limit));
     
     const total = await User.countDocuments(query);
+
+    // 会员构成概览（仅按基础范围统计，不受搜索与当前筛选影响，便于一键切换分类）
+    const summaryDocs = await User.aggregate([
+      { $match: baseConditions.length > 0 ? { $and: baseConditions } : {} },
+      { $project: { isVip: 1, vipTier: 1, vipExpireAt: 1 } },
+      { $addFields: { status: { $cond: [
+        { $and: [{ $eq: ['$isVip', true] }, { $or: [{ $eq: ['$vipExpireAt', null] }, { $gt: ['$vipExpireAt', now] }] }] },
+        'active',
+        { $cond: [{ $eq: ['$isVip', true] }, 'expired', 'free'] }
+      ] } } },
+      { $group: { _id: { status: '$status', vipTier: '$vipTier' }, count: { $sum: 1 } } }
+    ]);
+    const tierSummary = { all: 0, free: 0, active: 0, expired: 0, byTier: {} };
+    for (const d of summaryDocs) {
+      tierSummary.all += d.count;
+      tierSummary[d._id.status] = (tierSummary[d._id.status] || 0) + d.count;
+      const t = d._id.vipTier || 'FREE';
+      tierSummary.byTier[t] = (tierSummary.byTier[t] || 0) + d.count;
+    }
     
     // 通知偏好：后台统一看解析后的结果（未设置的老用户走旧默认）
     res.json({
       success: true,
       users: users.map(u => ({ ...u.toObject(), notify: notifyPrefs.resolveNotifySettings(u) })),
       total,
-      page: parseInt(page)
+      page: parseInt(page),
+      tierSummary
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
