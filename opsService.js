@@ -113,7 +113,7 @@ async function runDailyOpsCheck(mongoose, notifyFn) {
   for (const c of h.containers) {
     if (!c.running || /unhealthy/i.test(String(c.status))) issues.push(`容器 ${c.name} 异常：${c.status}`);
   }
-  if (h.containers.length < 3) issues.push(`运行容器数量不足：${h.containers.length}/3`);
+  if (h.containers.length < 5) issues.push(`运行容器数量不足：${h.containers.length}/5`);
   for (const e of h.endpoints) {
     if (!e.ok) issues.push(`端点 ${e.name} 返回 ${e.statusCode || '超时'}`);
   }
