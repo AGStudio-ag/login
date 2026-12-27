@@ -1509,6 +1509,8 @@ body.dark #page-dashboard .invite-hero{background:linear-gradient(135deg,#151923
 
 
 /* ---------- 帮助与联系 ---------- */
+.help-actions{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+@media(max-width:640px){ .help-actions{ grid-template-columns:1fr; } }
 .help-head{ display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:18px; }
 .help-search{ display:flex; align-items:center; gap:8px; height:44px; padding:0 14px; border:1px solid var(--border); border-radius:10px; background:var(--surface); min-width:240px; flex:1; max-width:400px; }
 .help-search:focus-within{ border-color:var(--blue); box-shadow:0 0 0 3px rgba(37,99,235,.10); }
@@ -1577,8 +1579,7 @@ body.dark #page-dashboard .hero{ background:#111 !important; }
 #page-dashboard .hero-timeline{ font-size:11px; color:rgba(255,255,255,.45) !important; }
 #page-dashboard .hero-timeline__dot{ background:rgba(255,255,255,.4) !important; box-shadow:none !important; }
 #page-dashboard .tile-link > .ico{ color:var(--blue); }
-.home-band{ grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); }
-@media(max-width:899px){ .home-band{ grid-template-columns:1fr; } }
+.home-band{ grid-template-columns:1fr; }
 .invite-hero{
   border:1px solid var(--border) !important; background:var(--surface) !important;
   box-shadow:none !important; border-radius:var(--radius-md) !important;
@@ -1821,7 +1822,8 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
       <a class="side-item" href="/market"><svg class="ico"><use href="#i-store"/></svg> 二手市场 <span style="font-size:10px;opacity:.6;font-weight:400;">（建设中）</span></a>
 
       <div class="side-group-label">支持</div>
-      <button class="side-item" data-nav="help"><svg class="ico"><use href="#i-info"/></svg> 帮助与联系</button>
+      <button class="side-item" data-nav="faq"><svg class="ico"><use href="#i-info"/></svg> 常见问题</button>
+      <button class="side-item" data-nav="contact"><svg class="ico"><use href="#i-message"/></svg> 联系我们</button>
       <button class="side-item" data-nav="buy" style="color: var(--heart);">
         <svg class="ico" style="color: var(--heart); fill: currentColor; stroke: none;"><use href="#i-heart-fill"/></svg> 赞助支持
       </button>
@@ -1931,14 +1933,24 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
             </div>
           </div>
 
-          <button class="channel-row" type="button" onclick="goPage('help')">
-            <span class="channel-row__tile"><svg class="ico" style="stroke-width:2;"><use href="#i-message"/></svg></span>
-            <span class="channel-row__text">
-              <span class="channel-row__title">交流与联系</span>
-              <span class="channel-row__desc">QQ 频道 · QQ 群 · 群二维码 · 邮箱</span>
-            </span>
-            <span class="channel-row__cta">查看 <svg class="ico"><use href="#i-chevron-right"/></svg></span>
-          </button>
+          <div class="help-actions">
+            <button class="channel-row" type="button" onclick="goPage('faq')">
+              <span class="channel-row__tile"><svg class="ico" style="stroke-width:2;"><use href="#i-info"/></svg></span>
+              <span class="channel-row__text">
+                <span class="channel-row__title">常见问题</span>
+                <span class="channel-row__desc">签到 · 密码 · 会员 · 打卡</span>
+              </span>
+              <span class="channel-row__cta">查看 <svg class="ico"><use href="#i-chevron-right"/></svg></span>
+            </button>
+            <button class="channel-row" type="button" onclick="goPage('contact')">
+              <span class="channel-row__tile"><svg class="ico" style="stroke-width:2;"><use href="#i-message"/></svg></span>
+              <span class="channel-row__text">
+                <span class="channel-row__title">联系我们</span>
+                <span class="channel-row__desc">QQ 频道 · QQ 群 · 邮箱 · 留言</span>
+              </span>
+              <span class="channel-row__cta">查看 <svg class="ico"><use href="#i-chevron-right"/></svg></span>
+            </button>
+          </div>
         </div>
 
         <div class="home-grid">
@@ -2233,10 +2245,15 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
               <span>二手市场 <span style="font-size:10px;opacity:.6;">（建设中）</span></span>
               <small>校园闲置交易·暂未开放</small>
             </a>
-            <button class="more-item" data-nav="help">
+            <button class="more-item" data-nav="faq">
               <svg class="ico" style="color:var(--text-secondary);"><use href="#i-info"/></svg>
-              <span>帮助与联系</span>
-              <small>常见问题与联系方式</small>
+              <span>常见问题</span>
+              <small>签到、密码、会员与打卡</small>
+            </button>
+            <button class="more-item" data-nav="contact">
+              <svg class="ico" style="color:var(--blue);"><use href="#i-message"/></svg>
+              <span>联系我们</span>
+              <small>QQ 频道、QQ 群与邮箱</small>
             </button>
           </div>
         </div>
@@ -2248,12 +2265,12 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
         </div>
       </div>
 
-      <!-- ================= 帮助与联系 ================= -->
-      <div id="page-help" class="page">
+      <!-- ================= 常见问题 ================= -->
+      <div id="page-faq" class="page">
         <div class="help-head">
           <div>
-            <h1 class="page-title">帮助与联系</h1>
-            <p class="page-sub">常见问题自助查询，或直接联系我们。</p>
+            <h1 class="page-title">常见问题</h1>
+            <p class="page-sub">按分类或关键词快速找到答案。</p>
           </div>
           <label class="help-search">
             <svg class="ico"><use href="#i-search"/></svg>
@@ -2262,10 +2279,22 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
         </div>
         <div class="help-cats" id="helpCats"></div>
         <div class="help-list" id="helpFaqList"></div>
+        <div class="help-legal" style="align-items:center;">
+          <a href="javascript:;" onclick="goPage('contact')">没有找到答案？点此联系我们 →</a>
+          <span>AG工作室 · 个人开发者运营</span>
+        </div>
+      </div>
 
-        <div class="card" style="margin-top:20px;">
-          <h2 class="card-heading"><svg class="ico" style="color:var(--blue);"><use href="#i-message"/></svg> 联系我们</h2>
-          <p style="font-size:13px;color:var(--text-secondary);margin:0 0 14px;">有任何问题，可在 QQ 频道留言或发送邮件；需要人工处理请点「留言反馈」。</p>
+      <!-- ================= 联系我们 ================= -->
+      <div id="page-contact" class="page">
+        <div class="help-head">
+          <div>
+            <h1 class="page-title">联系我们</h1>
+            <p class="page-sub">有任何问题，可在 QQ 频道留言或发送邮件。</p>
+          </div>
+          <button class="btn btn-secondary btn-sm" type="button" onclick="goPage('faq')"><svg class="ico"><use href="#i-info"/></svg> 先看常见问题</button>
+        </div>
+        <div class="card">
           <div class="help-contact-grid">
             <a class="help-ct" href="https://pd.qq.com/s/9fkh0w8xw" target="_blank" rel="noopener">
               <span class="help-ct__ico"><svg class="ico"><use href="#i-qq"/></svg></span>
@@ -2288,11 +2317,10 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
               <span class="help-ct__act">复制</span>
             </button>
           </div>
-          <div style="margin-top:12px;">
+          <div style="margin-top:14px;">
             <button class="btn btn-secondary btn-sm" onclick="goPage('feedback')"><svg class="ico"><use href="#i-message"/></svg> 去留言反馈</button>
           </div>
         </div>
-
         <div class="help-legal">
           <a href="/terms.html" target="_blank" rel="noopener">用户协议</a>
           <a href="/privacy.html" target="_blank" rel="noopener">隐私政策</a>
@@ -5202,24 +5230,28 @@ init();
    ============================================================ */
 var HELP_CATS = [
   { key: 'all', label: '全部' },
-  { key: 'sign', label: '签到' },
+  { key: 'sign', label: '签到与补签' },
   { key: 'account', label: '账号与密码' },
-  { key: 'vip', label: '会员与赞助' },
-  { key: 'notify', label: '通知与联系' }
+  { key: 'member', label: '会员与打卡' },
+  { key: 'feature', label: '功能与提醒' }
 ];
 var HELP_FAQS = [
   { cat: 'sign', q: '在任何地点都可以签到吗？', a: '可以。本服务不限制签到地点，无论是否在校、身处何地，任何时间均可完成签到。' },
-  { cat: 'account', q: '忘记考勤密码怎么办？', a: '电脑端可点击登录面板下方提供的官方网址前往找回；手机端请通过官方「考勤服务号」微信服务号或「掌上工大」找回密码。' },
-  { cat: 'account', q: '考勤密码指什么？默认密码是多少？', a: '考勤密码即学校官方考勤系统的登录密码。若从未修改，默认密码为 <code>Ahgydx@920</code>；若已修改，请填写修改后的密码。' },
-  { cat: 'account', q: '首次登录需要注册吗？', a: '不需要。使用学号与考勤密码首次登录时，系统会自动为你创建账号。' },
+  { cat: 'sign', q: '签到失败了怎么处理？', a: '可在「记录」页面查看失败原因；21:50 和 22:20 系统还会自动补签兜底。若仍失败，请点「留言反馈」附上失败提示，管理员会帮你排查。' },
   { cat: 'sign', q: '请假后未关闭自动签到，会有影响吗？', a: '没有影响。若你已在官方考勤系统中提交请假或离校申请并已通过审批，官方考勤系统中不会生成对应的签到任务，因此自动签到不会对你的考勤记录造成任何影响。' },
-  { cat: 'sign', q: '假期期间自动签到会自动暂停吗？', a: '不会。自动签到会按照你设定的周期持续运行；如需暂停，请登录后进入「自动签到」页面手动关闭。' },
-  { cat: 'vip', q: '自动签到是免费的吗？', a: '登录后可在仪表盘「自动签到」页面按需开启，具体权益与资费以页面内说明为准。' },
-  { cat: 'sign', q: '签到失败了怎么处理？', a: '可在「记录」页面查看失败原因；如仍无法解决，请通过 QQ 频道或邮箱联系我们，也可以在「留言反馈」里附上提示信息。' },
-  { cat: 'notify', q: '如何接收签到成功或失败的提醒？', a: '登录后在「邮箱」页面完成绑定并开启通知，即可在签到成功或失败时收到邮件提醒；也可在「自动签到」页面绑定微信推送。' },
+  { cat: 'sign', q: '假期期间自动签到会自动暂停吗？', a: '不会。自动签到会按照你设定的周期持续运行；如需暂停，请进入「自动签到」页面手动关闭。' },
+  { cat: 'sign', q: '怎么查看签到记录和失败原因？', a: '在仪表盘左侧「记录」页面可查看每日签到明细、成功状态与失败原因，21:50 / 22:20 的补签记录也会显示在这里。' },
+  { cat: 'account', q: '忘记考勤密码怎么办？', a: '电脑端可在学校官方考勤系统找回；手机端请通过官方「考勤服务号」微信服务号或「掌上工大」找回密码。若仍无法登录，请点「留言反馈」说明学号，由管理员协助重置。' },
+  { cat: 'account', q: '怎么修改考勤密码？', a: '在仪表盘「我的」→ 个人设置中更新本地保存的考勤密码即可；若已修改学校官方密码，建议同步更新，避免自动签到失败。' },
   { cat: 'account', q: '考勤密码会被泄露吗？', a: '考勤密码仅用于调用官方考勤系统完成签到，不会对外公开；详细说明请参阅《用户协议》与《隐私政策》。' },
-  { cat: 'vip', q: '如何赞助支持？', a: '登录仪表盘后，进入「赞助支持」选择套餐并扫码支付，权益将自动发放。' },
-  { cat: 'notify', q: '如何联系开发者？', a: '可通过本页下方的 QQ 频道、QQ 群或邮箱联系我们；需要人工核查账号或订单，请点「留言反馈」。' }
+  { cat: 'member', q: '自动签到是免费的吗？', a: '可在仪表盘「自动签到」页面按需开启，具体权益与资费以页面内说明为准。手动签到本身免费，不需要会员。' },
+  { cat: 'member', q: '每日打卡有什么用？', a: '每天打卡可获得 +1 次手动签到机会，连续 7 天额外 +2 次（最多累积 99 次）；开通会员则无需次数限制，可直接签到。' },
+  { cat: 'member', q: '邀请好友奖励多少天？', a: '每成功邀请 1 位用户奖励 10 天会员（以「邀请」页面实际展示为准），邀请记录可在仪表盘查看。' },
+  { cat: 'member', q: '如何赞助支持、查看会员到期？', a: '进入「赞助支持」选择套餐并扫码支付，权益会自动发放；个人权益与到期时间可在「我的」页面查看。' },
+  { cat: 'feature', q: '如何接收签到成功或失败的提醒？', a: '在「邮箱」页面完成绑定并开启通知即可收到邮件提醒；也可在「自动签到」页面绑定 WxPusher 微信推送。两条都没绑定就收不到结果通知。' },
+  { cat: 'feature', q: '右下角 AG 助手能做什么？', a: '签到时间、套餐、邀请、通知、打卡等常见问题可直接向它提问，即时答复；回答仅供参考，涉及个人权益或异常请点「留言反馈」由管理员处理。' },
+  { cat: 'feature', q: '考研资料库在哪里？', a: '在 dbzz.agai.online，仪表盘也有考研预约入口，含政治速记、肖四、英语作文卡与数学二真题等资料，免费开放。' },
+  { cat: 'feature', q: '支持退款或开发票吗？', a: '站点暂不支持自助开票或自助退款。如有需要，请点「留言反馈」写明订单信息，由管理员核实后答复。' }
 ];
 var helpCat = 'all', helpOpenIdx = -1;
 
@@ -5241,7 +5273,7 @@ function renderHelpFaq() {
     if (!kw) return true;
     return (x.f.q + ' ' + x.f.a.replace(/<[^>]+>/g, '')).toLowerCase().indexOf(kw) >= 0;
   });
-  if (!items.length) { list.innerHTML = '<div class="help-empty">没有找到相关问题，试试其他关键词，或点下方「联系我们」。</div>'; return; }
+  if (!items.length) { list.innerHTML = '<div class="help-empty">没有找到相关问题，试试其他关键词，或点下方「联系我们」直达人工支持。</div>'; return; }
   list.innerHTML = items.map(function (x) {
     return '<div class="help-item' + (helpOpenIdx === x.i ? ' open' : '') + '">'
       + '<button type="button" class="help-q" onclick="helpToggle(' + x.i + ')" aria-expanded="' + (helpOpenIdx === x.i) + '">'
