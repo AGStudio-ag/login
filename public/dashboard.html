@@ -4620,13 +4620,23 @@ function agAssistAsk(key) {
   agAssistAskAI(AG_ASSIST_QUESTIONS[key] || AG_ASSIST_QUESTIONS.sign);
 }
 
+function agAssistReportFaq(question, answer) {
+  try {
+    fetch('https://api.agai.online/api/ai/log-faq', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (localStorage.getItem('token') || '') },
+      body: JSON.stringify({ question: question, answer: answer })
+    }).catch(function () {});
+  } catch (e) {}
+}
+
 function agAssistAskAI(question) {
   question = String(question || '').trim();
   if (!question || agAssistBusy) return;
   agAssistEcho(question);
   agAssistPending = question;
   var faq = agAssistMatchFaq(question);
-  if (faq) { agAssistSay(faq.answer, faq.cta || agAssistCta(question)); return; }
+  if (faq) { agAssistReportFaq(question, faq.answer); agAssistSay(faq.answer, faq.cta || agAssistCta(question)); return; }
   agAssistBusy = true;
   agAssistThinking(function () {
     var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;

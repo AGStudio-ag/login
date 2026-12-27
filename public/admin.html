@@ -422,6 +422,69 @@
     .ops-check-ok { background: #ecfdf5; border: 1px solid #a7f3d0; color: #047857; padding: 12px 16px; border-radius: 12px; font-size: 13px; font-weight: 600; }
     .ops-check-bad { background: #fff1f2; border: 1px solid #fecdd3; color: #be123c; padding: 12px 16px; border-radius: 12px; font-size: 13px; line-height: 1.8; }
 
+
+    /* ===== 审计日志 / AI 对话记录（RFC 5424 + OpenTelemetry） ===== */
+    .audit-std {
+      display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+      background:linear-gradient(135deg,#eef2ff 0%,#f8fafc 70%,#ecfeff 100%);
+      border:1px solid #dbe3f5; border-radius:12px; padding:12px 16px; margin-bottom:18px;
+      font-size:12.5px; color:#475569;
+    }
+    .audit-std b { color:#1e293b; }
+    .audit-std code { background:#e2e8f0; color:#334155; padding:1px 6px; border-radius:5px; font-size:11px; }
+    .audit-level {
+      display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:999px;
+      font-size:11px; font-weight:700; white-space:nowrap; letter-spacing:.02em;
+    }
+    .audit-level i { font-style:normal; opacity:.65; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:10px; }
+    .audit-filters { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:14px; }
+    .audit-filters select, .audit-filters input {
+      height:38px; padding:0 12px; border:1.5px solid #dfe6f0; border-radius:10px;
+      font-size:13px; outline:none; background:#fff; color:var(--ink);
+    }
+    .audit-filters input[type=text] { min-width:190px; flex:1; max-width:340px; }
+    .audit-filters select:focus, .audit-filters input:focus { border-color:var(--brand); }
+    .audit-table { width:100%; border-collapse:collapse; font-size:12.5px; }
+    .audit-table th {
+      text-align:left; padding:10px 12px; color:var(--faint); font-weight:650; font-size:11.5px;
+      border-bottom:1px solid var(--line); white-space:nowrap; background:var(--surface-2);
+    }
+    .audit-table td { padding:10px 12px; border-bottom:1px solid var(--line-2); color:var(--ink-2); vertical-align:top; }
+    .audit-table tr:last-child td { border-bottom:none; }
+    .audit-table tbody tr:hover { background:var(--surface-2); }
+    .audit-mono { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11.5px; color:var(--faint); white-space:nowrap; }
+    .audit-action { font-weight:650; color:var(--ink); }
+    .audit-detail { margin-top:6px; padding:7px 10px; background:var(--surface-2); border-left:2px solid var(--brand); border-radius:6px; font-size:11.5px; color:var(--faint); word-break:break-all; }
+    .audit-empty { text-align:center; padding:42px 16px; color:var(--faint); font-size:13px; }
+    .audit-pager { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding-top:14px; font-size:12.5px; color:var(--faint); }
+    .audit-pager-btns { display:flex; gap:8px; }
+    .ai-log-item { border:1px solid var(--line-2); border-radius:12px; padding:14px 16px; margin-bottom:10px; background:var(--surface-2); }
+    .ai-log-head { display:flex; align-items:center; gap:9px; flex-wrap:wrap; font-size:12px; color:var(--faint); margin-bottom:10px; }
+    .ai-log-head b { color:var(--ink); font-size:13px; }
+    .ai-log-qa { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .ai-log-bubble { border-radius:10px; padding:10px 12px; font-size:12.5px; line-height:1.65; white-space:pre-wrap; word-break:break-word; }
+    .ai-log-q { background:#eff6ff; border:1px solid #dbeafe; color:#1e3a8a; }
+    .ai-log-a { background:#f0fdf4; border:1px solid #dcfce7; color:#14532d; }
+    .ai-log-label { display:block; font-size:10.5px; font-weight:700; letter-spacing:.04em; opacity:.7; margin-bottom:4px; }
+    .audit-tag { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:650; background:#eef2ff; color:#4338ca; }
+    .audit-tag--faq { background:#ecfdf5; color:#047857; }
+    .audit-tag--ai { background:#eff6ff; color:#1d4ed8; }
+    .audit-tag--admin { background:#fff7ed; color:#c2410c; }
+    @media(max-width:760px){
+      .ai-log-qa { grid-template-columns:1fr; }
+      .audit-filters input[type=text] { max-width:none; min-width:140px; }
+      .audit-filters select { flex:1 1 140px; }
+      .audit-table thead { display:none; }
+      .audit-table, .audit-table tbody, .audit-table tr, .audit-table td { display:block; width:100%; }
+      .audit-table tr { border:1px solid var(--line-2); border-radius:11px; padding:10px 12px; margin-bottom:10px; background:#fff; }
+      .audit-table td { border:none; padding:4px 0; display:flex; gap:10px; align-items:flex-start; font-size:12.5px; }
+      .audit-table td::before { content:attr(data-label); color:var(--faint); font-size:11px; min-width:58px; flex-shrink:0; padding-top:2px; }
+      .audit-table td:nth-child(4) { flex-direction:column; gap:2px; }
+      .audit-table td:nth-child(4)::before { padding-top:0; }
+      .audit-detail { width:100%; }
+      .audit-mono { white-space:normal; }
+    }
+
     /* ===== 消息提醒：顶栏铃铛 / 气泡 / 仪表盘待办 ===== */
     .msg-bell { position: relative; }
     .msg-bell-badge {
@@ -562,6 +625,8 @@
         <div class="menu-item" data-page="server"><i class="fas fa-server"></i> 服务器资源</div>
         <div class="menu-item" data-page="ops"><i class="fas fa-satellite-dish"></i> 运维中心</div>
         <div class="menu-item" data-page="ai-service"><i class="fas fa-wand-magic-sparkles"></i> AI 服务</div>
+        <div class="menu-item" data-page="audit"><i class="fas fa-shield-halved"></i> 审计日志</div>
+        <div class="menu-item" data-page="ai-logs"><i class="fas fa-comments"></i> AI 对话记录</div>
         <div class="menu-item" data-page="visitors"><i class="fas fa-eye"></i> 访客监控</div>
 
         <div class="nav-section">用户与内容</div>
@@ -1001,6 +1066,126 @@
         </div>
       </div>
 
+
+      <!-- ===== 审计日志（RFC 5424 八级严重度） ===== -->
+      <div id="page-audit" class="hidden">
+        <div class="audit-std">
+          <i class="fas fa-layer-group" style="color:#4f46e5;"></i>
+          <b>结构化日志标准</b>
+          <span>等级遵循 <code>RFC 5424</code>（0 EMERGENCY ~ 7 DEBUG）并映射 <code>OpenTelemetry SeverityNumber</code></span>
+          <span>· 访问 / 审计 / AI 三层分离 · 敏感字段自动脱敏 · 保留 30 天</span>
+        </div>
+        <div class="stats-grid" id="auditStatCards">
+          <div class="stat-card"><div class="stat-icon" style="background:#eef2ff;color:#4f46e5;"><i class="fas fa-list-check"></i></div><div class="stat-value" id="auditStat24h">--</div><div class="stat-label">24 小时事件</div><div class="stat-sub">全部写操作留痕</div></div>
+          <div class="stat-card"><div class="stat-icon" style="background:#fff1f2;color:#e11d48;"><i class="fas fa-triangle-exclamation"></i></div><div class="stat-value" id="auditStatErrors">--</div><div class="stat-label">错误及以上</div><div class="stat-sub">EMERGENCY ~ ERROR</div></div>
+          <div class="stat-card"><div class="stat-icon" style="background:#fff7ed;color:#ea580c;"><i class="fas fa-user-shield"></i></div><div class="stat-value" id="auditStatAdmin">--</div><div class="stat-label">管理员操作</div><div class="stat-sub">近 24 小时</div></div>
+          <div class="stat-card"><div class="stat-icon" style="background:#ecfdf5;color:#059669;"><i class="fas fa-users"></i></div><div class="stat-value" id="auditStatUsers">--</div><div class="stat-label">活跃账号</div><div class="stat-sub">近 24 小时有操作</div></div>
+        </div>
+        <div class="content-card" style="margin-top:18px;">
+          <div class="card-header">
+            <h3><i class="fas fa-file-lines"></i> 操作审计日志 <span class="badge badge-info" id="auditTotalBadge">0</span></h3>
+            <div class="card-actions">
+              <button class="btn btn-outline btn-sm" onclick="downloadAuditCsv('audit')"><i class="fas fa-file-export"></i> 导出 CSV</button>
+              <button class="btn btn-outline btn-sm" onclick="loadAuditLogs(1)"><i class="fas fa-sync-alt"></i> 刷新</button>
+            </div>
+          </div>
+          <div class="audit-filters">
+            <select id="auditLevel" onchange="loadAuditLogs(1)">
+              <option value="all">全部等级</option>
+              <option value="EMERGENCY">0 · EMERGENCY 紧急</option>
+              <option value="ALERT">1 · ALERT 警报</option>
+              <option value="CRITICAL">2 · CRITICAL 严重</option>
+              <option value="ERROR">3 · ERROR 错误</option>
+              <option value="WARNING">4 · WARNING 警告</option>
+              <option value="NOTICE">5 · NOTICE 注意</option>
+              <option value="INFO">6 · INFO 信息</option>
+              <option value="DEBUG">7 · DEBUG 调试</option>
+            </select>
+            <select id="auditCategory" onchange="loadAuditLogs(1)">
+              <option value="all">全部分类</option>
+              <option value="user">用户行为</option>
+              <option value="admin">管理员操作</option>
+              <option value="system">系统事件</option>
+              <option value="security">安全事件</option>
+            </select>
+            <select id="auditRange" onchange="loadAuditLogs(1)">
+              <option value="24">近 24 小时</option>
+              <option value="168">近 7 天</option>
+              <option value="720">近 30 天</option>
+              <option value="all">全部时间</option>
+            </select>
+            <input type="text" id="auditQuery" placeholder="搜索用户、动作、路径、IP、属地..." onkeypress="if(event.key==='Enter')loadAuditLogs(1)">
+            <button class="btn btn-primary btn-sm" onclick="loadAuditLogs(1)"><i class="fas fa-search"></i> 筛选</button>
+          </div>
+          <div class="table-wrap"><table class="audit-table">
+            <thead><tr><th>时间</th><th>等级</th><th>分类</th><th>动作 / 摘要</th><th>用户</th><th>属地 · IP</th><th>状态 · 耗时</th></tr></thead>
+            <tbody id="auditRows"><tr><td colspan="7" class="audit-empty">加载中...</td></tr></tbody>
+          </table></div>
+          <div class="audit-pager">
+            <span id="auditPagerInfo">--</span>
+            <div class="audit-pager-btns">
+              <button class="btn btn-outline btn-sm" id="auditPrev" onclick="auditGoPage(-1)">上一页</button>
+              <button class="btn btn-outline btn-sm" id="auditNext" onclick="auditGoPage(1)">下一页</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== AI 对话记录 ===== -->
+      <div id="page-ai-logs" class="hidden">
+        <div class="audit-std">
+          <i class="fas fa-comments" style="color:#4f46e5;"></i>
+          <b>AI 试运行全量观测</b>
+          <span>常见问题秒回、AI 答疑、考研资料库助教、留言自动打标、文案润色与连通测试，提问与回答均留痕</span>
+          <span>· 敏感字段自动脱敏 · 仅管理员可见</span>
+        </div>
+        <div class="stats-grid" id="aiLogStatCards">
+          <div class="stat-card"><div class="stat-icon" style="background:#eef2ff;color:#4f46e5;"><i class="fas fa-comments"></i></div><div class="stat-value" id="aiStat24h">--</div><div class="stat-label">24 小时问答</div><div class="stat-sub">全场景合计</div></div>
+          <div class="stat-card"><div class="stat-icon" style="background:#ecfdf5;color:#059669;"><i class="fas fa-bolt"></i></div><div class="stat-value" id="aiStatFaq">--</div><div class="stat-label">预设秒回</div><div class="stat-sub">无需模型的快速答复</div></div>
+          <div class="stat-card"><div class="stat-icon" style="background:#eff6ff;color:#2563eb;"><i class="fas fa-wand-magic-sparkles"></i></div><div class="stat-value" id="aiStatCalls">--</div><div class="stat-label">AI 实际调用</div><div class="stat-sub">近 24 小时</div></div>
+          <div class="stat-card"><div class="stat-icon" style="background:#fffbeb;color:#d97706;"><i class="fas fa-stopwatch"></i></div><div class="stat-value" id="aiStatAvg">--</div><div class="stat-label">平均响应</div><div class="stat-sub">毫秒</div></div>
+        </div>
+        <div class="content-card" style="margin-top:18px;">
+          <div class="card-header">
+            <h3><i class="fas fa-message"></i> AI 问答明细 <span class="badge badge-info" id="aiLogTotalBadge">0</span></h3>
+            <div class="card-actions">
+              <button class="btn btn-outline btn-sm" onclick="downloadAuditCsv('ai')"><i class="fas fa-file-export"></i> 导出 CSV</button>
+              <button class="btn btn-outline btn-sm" onclick="loadAiLogs(1)"><i class="fas fa-sync-alt"></i> 刷新</button>
+            </div>
+          </div>
+          <div class="audit-filters">
+            <select id="aiScene" onchange="loadAiLogs(1)">
+              <option value="all">全部场景</option>
+              <option value="assistant">考勤 AG 助手</option>
+              <option value="faq">考勤预设秒回</option>
+              <option value="kaoyan">考研「研」助教</option>
+              <option value="kaoyan-faq">考研预设秒回</option>
+              <option value="draft">留言回复草稿</option>
+              <option value="auto-tag">留言自动打标</option>
+              <option value="polish">管理员文案润色</option>
+              <option value="test">管理员连通测试</option>
+            </select>
+            <select id="aiSource" onchange="loadAiLogs(1)">
+              <option value="all">全部来源</option>
+              <option value="ai">AI 生成</option>
+              <option value="faq">预设秒回</option>
+              <option value="fallback">兜底引导</option>
+              <option value="admin">管理端</option>
+            </select>
+            <input type="text" id="aiLogQuery" placeholder="搜索提问、回答、用户、IP..." onkeypress="if(event.key==='Enter')loadAiLogs(1)">
+            <button class="btn btn-primary btn-sm" onclick="loadAiLogs(1)"><i class="fas fa-search"></i> 筛选</button>
+          </div>
+          <div id="aiLogRows"><div class="audit-empty">加载中...</div></div>
+          <div class="audit-pager">
+            <span id="aiLogPagerInfo">--</span>
+            <div class="audit-pager-btns">
+              <button class="btn btn-outline btn-sm" id="aiLogPrev" onclick="aiLogGoPage(-1)">上一页</button>
+              <button class="btn btn-outline btn-sm" id="aiLogNext" onclick="aiLogGoPage(1)">下一页</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- ===== 运维中心 ===== -->
       <div id="page-ops" class="hidden">
         <div class="ops-warn" id="opsBillingWarn" style="background:#ecfdf5;border-color:#a7f3d0;color:#065f46;">
@@ -1050,7 +1235,7 @@
               <button class="btn btn-outline btn-sm" onclick="loadOpsLogs()"><i class="fas fa-search"></i> 筛选</button>
             </div>
           </div>
-          <p class="hint-text" style="margin-bottom:12px;">自动摘录近 24 小时容器日志中的错误与告警，已脱敏（隐藏邮箱、手机号、令牌），最多保留 200 条。</p>
+          <p class="hint-text" style="margin-bottom:12px;">容器级 ERROR / WARN 摘录（已脱敏，最多 200 条）。用户操作与管理员行为见「审计日志」，AI 提问与回答见「AI 对话记录」。</p>
           <div id="opsLogs">加载中...</div>
         </div>
 
@@ -1502,6 +1687,8 @@
       'sign-mgmt': ['签到管理', '自动签到覆盖、汇总与补签工具'],
       server: ['服务器资源', 'Oracle Cloud 实例运行状态与计费核实'],
       ops: ['运维中心', '服务健康、日志中心与数据库备份'],
+      audit: ['审计日志', 'RFC 5424 八级严重度 · 用户与管理员操作全量留痕'],
+      'ai-logs': ['AI 对话记录', 'AI 试运行期间所有提问与回答全量可查'],
       'ai-service': ['AI 服务', '模型线路、用量预算、功能开关与连通测试'],
       visitors: ['访客监控', '实时访问来源、设备与地区分布'],
       settings: ['系统设置', '配置通知、提醒、奖励与维护操作']
@@ -1523,6 +1710,8 @@
       else if (page === 'sign-mgmt') loadSignReport();
       else if (page === 'server') loadServerMetrics();
       else if (page === 'ops') loadOpsCenter();
+      else if (page === 'audit') loadAuditLogs(1);
+      else if (page === 'ai-logs') loadAiLogs(1);
       else if (page === 'ai-service') loadAiService();
       else if (page === 'visitors') loadVisitors();
       else if (page === 'settings') { loadSettings(); loadSponsorNotice(); }
@@ -1840,6 +2029,164 @@
       } finally {
         if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-bolt"></i> 发送测试'; }
       }
+    }
+
+
+    // ========== 审计日志与 AI 对话记录（RFC 5424 + OpenTelemetry）==========
+    const AUDIT_LEVELS = {
+      EMERGENCY: { num: 0, otel: 21, label: '紧急', color: '#be123c', bg: '#fff1f2', bd: '#fecdd3' },
+      ALERT:     { num: 1, otel: 19, label: '警报', color: '#be123c', bg: '#fff1f2', bd: '#fecdd3' },
+      CRITICAL:  { num: 2, otel: 18, label: '严重', color: '#e11d48', bg: '#fff1f2', bd: '#fecdd3' },
+      ERROR:     { num: 3, otel: 17, label: '错误', color: '#e11d48', bg: '#fff1f2', bd: '#fecdd3' },
+      WARNING:   { num: 4, otel: 13, label: '警告', color: '#b45309', bg: '#fffbeb', bd: '#fde68a' },
+      NOTICE:    { num: 5, otel: 10, label: '注意', color: '#1d4ed8', bg: '#eff6ff', bd: '#bfdbfe' },
+      INFO:      { num: 6, otel: 9,  label: '信息', color: '#475569', bg: '#f8fafc', bd: '#e2e8f0' },
+      DEBUG:     { num: 7, otel: 5,  label: '调试', color: '#64748b', bg: '#f8fafc', bd: '#e2e8f0' }
+    };
+    const AI_SCENE_LABELS = {
+      assistant: '考勤 AG 助手', faq: '考勤预设秒回', kaoyan: '考研「研」助教',
+      'kaoyan-faq': '考研预设秒回', draft: '留言回复草稿', 'auto-tag': '留言自动打标',
+      polish: '文案润色', test: '连通测试'
+    };
+    let auditPage = 1, auditTotalPages = 1;
+    let aiLogPage = 1, aiLogTotalPages = 1;
+
+    function auditFmtTime(t) {
+      if (!t) return '--';
+      const d = new Date(t);
+      if (isNaN(d)) return String(t).slice(5, 19);
+      const p = n => String(n).padStart(2, '0');
+      return `${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+    }
+    function auditLevelBadge(level) {
+      const m = AUDIT_LEVELS[level] || AUDIT_LEVELS.INFO;
+      return `<span class="audit-level" style="color:${m.color};background:${m.bg};border:1px solid ${m.bd};"><i>${m.num}</i>${opsEsc(level)} · ${m.label}</span>`;
+    }
+    function auditRangeFrom() {
+      const r = document.getElementById('auditRange')?.value || '24';
+      if (r === 'all') return '';
+      return new Date(Date.now() - Number(r) * 3600 * 1000).toISOString();
+    }
+    function auditParams() {
+      const p = new URLSearchParams();
+      const lvl = document.getElementById('auditLevel')?.value || 'all';
+      const cat = document.getElementById('auditCategory')?.value || 'all';
+      const kw = (document.getElementById('auditQuery')?.value || '').trim();
+      const from = auditRangeFrom();
+      if (lvl !== 'all') p.set('level', lvl);
+      if (cat !== 'all') p.set('category', cat);
+      if (kw) p.set('q', kw);
+      if (from) p.set('from', from);
+      return p;
+    }
+    function aiLogParams() {
+      const p = new URLSearchParams();
+      const sc = document.getElementById('aiScene')?.value || 'all';
+      const src = document.getElementById('aiSource')?.value || 'all';
+      const kw = (document.getElementById('aiLogQuery')?.value || '').trim();
+      if (sc !== 'all') p.set('scene', sc);
+      if (src !== 'all') p.set('source', src);
+      if (kw) p.set('q', kw);
+      return p;
+    }
+
+    async function loadAuditStats() {
+      try {
+        const d = await opsApi('/audit/stats');
+        const s = d.stats || {};
+        document.getElementById('auditStat24h').textContent = s.audit24h ?? '--';
+        document.getElementById('auditStatErrors').textContent = s.errors ?? '--';
+        document.getElementById('auditStatAdmin').textContent = s.adminOps24h ?? '--';
+        document.getElementById('auditStatUsers').textContent = s.activeUsers24h ?? '--';
+        document.getElementById('aiStat24h').textContent = s.ai24h ?? '--';
+        document.getElementById('aiStatFaq').textContent = (s.ai24h || 0) - (s.aiCalls24h || 0);
+        document.getElementById('aiStatCalls').textContent = s.aiCalls24h ?? '--';
+        document.getElementById('aiStatAvg').textContent = s.aiAvgMs ? s.aiAvgMs + 'ms' : '--';
+      } catch {}
+    }
+
+    async function loadAuditLogs(page = 1) {
+      auditPage = Math.max(1, page);
+      const p = auditParams();
+      p.set('page', auditPage); p.set('limit', 30);
+      try {
+        const d = await opsApi('/audit/logs?' + p.toString());
+        auditTotalPages = Math.max(1, Math.ceil((d.total || 0) / 30));
+        document.getElementById('auditTotalBadge').textContent = d.total || 0;
+        document.getElementById('auditPagerInfo').textContent = `第 ${d.page} / ${auditTotalPages} 页 · 共 ${d.total} 条`;
+        document.getElementById('auditPrev').disabled = auditPage <= 1;
+        document.getElementById('auditNext').disabled = auditPage >= auditTotalPages;
+        document.getElementById('auditRows').innerHTML = (d.logs || []).length ? d.logs.map(r => `
+          <tr>
+            <td class="audit-mono" data-label="时间">${opsEsc(auditFmtTime(r.ts))}</td>
+            <td data-label="等级">${auditLevelBadge(r.level)}</td>
+            <td data-label="分类"><span class="audit-tag ${r.category === 'admin' ? 'audit-tag--admin' : ''}">${opsEsc({user:'用户',admin:'管理员',system:'系统',security:'安全'}[r.category] || r.category)}</span></td>
+            <td data-label="动作"><div class="audit-action">${opsEsc(r.action)}</div><div style="color:var(--faint);font-size:11.5px;margin-top:3px;">${opsEsc(r.message || '')}</div>${r.detail && r.detail !== r.path ? `<div class="audit-detail">${opsEsc(r.detail)}</div>` : ''}</td>
+            <td data-label="用户">${r.actor ? `<b>${opsEsc(r.actor)}</b><br><small style="color:var(--faint);">${opsEsc(r.actorRole || '')}</small>` : '<span style="color:var(--faint);">游客</span>'}</td>
+            <td data-label="属地·IP" style="font-size:11.5px;">${opsEsc(r.location || '--')}<br><span class="audit-mono">${opsEsc(r.ip || '--')}</span></td>
+            <td class="audit-mono" data-label="状态">${opsEsc(r.status || '--')} · ${opsEsc(r.durationMs ?? '--')}ms</td>
+          </tr>`).join('') : '<tr><td colspan="7" class="audit-empty">暂无匹配的审计日志</td></tr>';
+      } catch (e) {
+        document.getElementById('auditRows').innerHTML = `<tr><td colspan="7" class="audit-empty">加载失败：${opsEsc(e.message)}</td></tr>`;
+      }
+      loadAuditStats();
+    }
+    function auditGoPage(delta) { loadAuditLogs(auditPage + delta); }
+
+    async function loadAiLogs(page = 1) {
+      aiLogPage = Math.max(1, page);
+      const p = aiLogParams();
+      p.set('page', aiLogPage); p.set('limit', 20);
+      try {
+        const d = await opsApi('/audit/ai-logs?' + p.toString());
+        aiLogTotalPages = Math.max(1, Math.ceil((d.total || 0) / 20));
+        document.getElementById('aiLogTotalBadge').textContent = d.total || 0;
+        document.getElementById('aiLogPagerInfo').textContent = `第 ${d.page} / ${aiLogTotalPages} 页 · 共 ${d.total} 条`;
+        document.getElementById('aiLogPrev').disabled = aiLogPage <= 1;
+        document.getElementById('aiLogNext').disabled = aiLogPage >= aiLogTotalPages;
+        document.getElementById('aiLogRows').innerHTML = (d.logs || []).length ? d.logs.map(r => {
+          const srcCls = r.source === 'faq' ? 'audit-tag--faq' : (r.source === 'admin' ? 'audit-tag--admin' : 'audit-tag--ai');
+          const srcLabel = { faq:'预设秒回', ai:'AI 生成', fallback:'兜底引导', admin:'管理端' }[r.source] || r.source;
+          return `<div class="ai-log-item">
+            <div class="ai-log-head">
+              <span class="audit-mono">${opsEsc(auditFmtTime(r.ts))}</span>
+              <span class="audit-tag">${opsEsc(AI_SCENE_LABELS[r.scene] || r.scene)}</span>
+              <span class="audit-tag ${srcCls}">${opsEsc(srcLabel)}</span>
+              <b>${r.actor ? opsEsc(r.actor) : '游客'}</b>
+              <span>${opsEsc(r.ip || '--')}</span>
+              <span style="margin-left:auto;">${opsEsc(r.model || '--')} · ${opsEsc(r.durationMs ?? '--')}ms</span>
+            </div>
+            <div class="ai-log-qa">
+              <div class="ai-log-bubble ai-log-q"><span class="ai-log-label">用户提问</span>${opsEsc(r.question || '--')}</div>
+              <div class="ai-log-bubble ai-log-a"><span class="ai-log-label">回答内容</span>${opsEsc(r.answer || '--')}</div>
+            </div>
+            ${r.meta ? `<div style="margin-top:8px;font-size:11px;color:var(--faint);">${opsEsc(r.meta)}</div>` : ''}
+          </div>`;
+        }).join('') : '<div class="audit-empty">暂无匹配的 AI 对话记录</div>';
+      } catch (e) {
+        document.getElementById('aiLogRows').innerHTML = `<div class="audit-empty">加载失败：${opsEsc(e.message)}</div>`;
+      }
+      loadAuditStats();
+    }
+    function aiLogGoPage(delta) { loadAiLogs(aiLogPage + delta); }
+
+    async function downloadAuditCsv(type) {
+      try {
+        const p = type === 'ai' ? aiLogParams() : auditParams();
+        p.set('type', type);
+        const res = await fetch(`${API_BASE}/admin/audit/export?` + p.toString(), {
+          headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}` }
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `ag-${type}-${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('导出成功', 'success');
+      } catch (e) { showToast('导出失败：' + e.message, 'error'); }
     }
 
     // ========== 运维中心（服务健康 / 日志中心 / 数据库备份）==========

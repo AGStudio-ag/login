@@ -16,6 +16,7 @@ const wxpusher = require('./wxpusherService');
 const opsService = require('./opsService');
 const aiService = require('./aiService');
 const kaoyanAssistant = require('./kaoyanAssistant');
+const auditService = require('./auditService');
 const fs = require('fs');
 const http = require('http');
 const uploadsDir = path.join(__dirname, 'uploads');
@@ -591,6 +592,8 @@ visitorLogSchema.index({ ip: 1, createdAt: -1 });
 // 30 天自动过期（MongoDB TTL），防止记录无限增长
 visitorLogSchema.index({ createdAt: 1 }, { expireAfterSeconds: 30 * 24 * 3600 });
 const VisitorLog = mongoose.models.VisitorLog || mongoose.model('VisitorLog', visitorLogSchema);
+// 结构化审计日志与 AI 问答日志（RFC 5424 + OpenTelemetry 严重度）
+auditService.initAudit(mongoose);
 
 // 轻量 UA 解析（不引入依赖）
 function parseUserAgent(ua) {
@@ -753,6 +756,50 @@ app.use((req, res, next) => {
           }
         }
       })();
+    } catch {}
+  });
+  next();
+});
+
+// ============ 结构化审计日志中间件（RFC 5424 等级 / 用户干什么一目了然）============
+// 覆盖所有写操作（含管理后台），异步解析身份、异步写库，不阻塞响应。
+app.use((req, res, next) => {
+  const isWrite = req.method !== 'GET' && req.method !== 'OPTIONS' && req.method !== 'HEAD';
+  if (!isWrite || !/^\/api\//.test(req.path) || req.path === '/api/ai/log-faq') return next();
+  const start = Date.now();
+  const ip = clientIp(req);
+  res.on('finish', () => {
+    try {
+      (async () => {
+        let actor = '', actorRole = 'guest', isAdmin = false;
+        if (req.path === '/api/login') {
+          actor = String(req.body?.studentId || '').slice(0, 40);
+          isAdmin = actor === String(process.env.AG_ADMIN_STUDENT_ID || '111');
+          if (isAdmin) actorRole = 'admin';
+        }
+        const auth = String(req.headers.authorization || '');
+        if (auth.startsWith('Bearer ')) {
+          try {
+            const decoded = jwt.verify(auth.slice(7), JWT_SECRET);
+            const info = await resolveUser(decoded.userId);
+            actor = info.studentId || actor;
+            actorRole = info.isAdmin ? 'admin' : 'user';
+            isAdmin = !!info.isAdmin;
+          } catch {}
+        }
+        const path = req.path.slice(0, 200);
+        const level = auditService.levelOf(res.statusCode, path, req.method);
+        const category = isAdmin ? 'admin' : (res.statusCode >= 500 ? 'system' : 'user');
+        const action = auditService.actionOf(path, req.method);
+        const location = await lookupIpLocation(ip).catch(() => '');
+        auditService.logAudit({
+          level, category, action, method: req.method, path,
+          status: res.statusCode, durationMs: Date.now() - start,
+          actor, actorRole, ip, location,
+          message: `${action} · ${res.statusCode} · ${Date.now() - start}ms`,
+          detail: path
+        });
+      })().catch(() => {});
     } catch {}
   });
   next();
@@ -3255,11 +3302,19 @@ app.post('/api/feedback', authMiddleware, async (req, res) => {
     await feedback.save();
 
     // AI 自动打标（分类/优先级/摘要）：只补元数据，不自动回复、不影响主流程
+    let cfgModel = 'pool-groq';
     getAiConfig().then(cfg => {
       if (cfg.feedback_tag_enabled === false) return null;
+      cfgModel = cfg.ai_model || 'pool-groq';
       return aiService.draftFeedbackReply({ title, content, studentId: '', model: cfg.ai_model });
     }).then(d => {
       if (!d) return;
+      auditService.logAi({
+        scene: 'auto-tag', source: 'ai', question: `${title}\n${content}`,
+        answer: [d.category, d.priority, d.summary].filter(Boolean).join(' | '),
+        actor: req.user.studentId || '', actorRole: 'user', ip: clientIp(req),
+        model: cfgModel || 'pool-groq', status: 'ok', meta: 'feedbackId:' + feedback._id
+      });
       return Feedback.updateOne({ _id: feedback._id }, {
         $set: { aiCategory: d.category, aiPriority: d.priority, aiSummary: d.summary }
       });
@@ -3444,6 +3499,36 @@ app.get('/api/admin/logs', adminMiddleware, async (req, res) => {
   } catch (e) { res.status(500).json({ success: false, message: e.message }); }
 });
 
+// ============ 超级管理终端：结构化审计日志与 AI 问答记录 ============
+app.get('/api/admin/audit/levels', adminMiddleware, (req, res) => {
+  res.json({ success: true, levels: auditService.LEVELS });
+});
+app.get('/api/admin/audit/stats', adminMiddleware, async (req, res) => {
+  try { res.json({ success: true, stats: await auditService.getStats() }); }
+  catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+app.get('/api/admin/audit/logs', adminMiddleware, async (req, res) => {
+  try {
+    const data = await auditService.queryAudit(req.query);
+    res.json({ success: true, ...data });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+app.get('/api/admin/audit/ai-logs', adminMiddleware, async (req, res) => {
+  try {
+    const data = await auditService.queryAi(req.query);
+    res.json({ success: true, ...data });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+app.get('/api/admin/audit/export', adminMiddleware, async (req, res) => {
+  try {
+    const type = req.query.type === 'ai' ? 'ai' : 'audit';
+    const csv = await auditService.exportCsv(type, req.query);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="ag-${type}-audit.csv"`);
+    res.send(csv);
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
 app.get('/api/admin/backups', adminMiddleware, async (req, res) => {
   try { res.json({ success: true, backups: opsService.listBackups() }); }
   catch (e) { res.status(500).json({ success: false, message: e.message }); }
@@ -3487,9 +3572,36 @@ app.post('/api/kaoyan/assistant', async (req, res) => {
     }
     const question = String((req.body && req.body.question) || '').trim().slice(0, 300);
     if (!question) return res.status(400).json({ success: false, message: '请输入问题' });
+    const t0 = Date.now();
     const out = await kaoyanAssistant.answer(question);
+    auditService.logAi({
+      scene: 'kaoyan', source: out.from === 'faq' ? 'faq' : 'ai',
+      question, answer: out.answer || '', ip,
+      model: out.from === 'faq' ? 'preset-faq' : 'pool-groq',
+      durationMs: Date.now() - t0, status: 'ok',
+      meta: Array.isArray(out.links) && out.links.length ? '链接:' + out.links.map(l => l.href || '').join(',') : ''
+    });
     res.json({ success: true, ...out });
-  } catch (e) { res.status(500).json({ success: false, message: e.message || '助教暂时不可用' }); }
+  } catch (e) {
+    auditService.logAi({ scene: 'kaoyan', source: 'ai', question: String(req.body?.question || '').slice(0, 300),
+      answer: e.message || '助教暂时不可用', ip: String(req.headers['cf-connecting-ip'] || req.ip || ''),
+      status: 'error' });
+    res.status(500).json({ success: false, message: e.message || '助教暂时不可用' });
+  }
+});
+
+// 考研站预设 FAQ 命中轻量上报（匿名、按 IP 限流、失败静默，便于后台全量观测）
+app.post('/api/kaoyan/log-faq', (req, res) => {
+  try {
+    const ip = String(req.headers['cf-connecting-ip'] || req.ip || 'unknown');
+    const hits = (kaoyanRate.get(ip) || []).filter(t => Date.now() - t < 60000);
+    if (hits.length >= 30) return res.status(429).json({ success: false });
+    hits.push(Date.now()); kaoyanRate.set(ip, hits);
+    const question = String(req.body?.question || '').trim().slice(0, 300);
+    const answer = String(req.body?.answer || '').trim().slice(0, 1000);
+    if (question) auditService.logAi({ scene: 'kaoyan-faq', source: 'faq', question, answer, ip, model: 'preset-faq', status: 'ok' });
+    res.json({ success: true });
+  } catch { res.json({ success: false }); }
 });
 
 // ============ AI 助手（管理员侧：留言分类与回复草稿，人工确认后才发送）============
@@ -3531,9 +3643,14 @@ app.post('/api/admin/ai/config', adminMiddleware, async (req, res) => {
 app.post('/api/admin/ai/test', adminMiddleware, async (req, res) => {
   try {
     const cfg = await getAiConfig();
-    const result = await aiService.testModel({
-      model: String(req.body.model || cfg.ai_model || ''),
-      question: String(req.body.question || '')
+    const model = String(req.body.model || cfg.ai_model || '');
+    const question = String(req.body.question || '');
+    const t0 = Date.now();
+    const result = await aiService.testModel({ model, question });
+    auditService.logAi({
+      scene: 'test', source: 'admin', question, answer: result?.answer || '',
+      actor: req.user.studentId || '', actorRole: 'admin', ip: clientIp(req),
+      model, durationMs: Date.now() - t0, status: 'ok'
     });
     res.json({ success: true, ...result });
   } catch (e) { res.status(500).json({ success: false, message: e.message }); }
@@ -3548,7 +3665,13 @@ app.post('/api/admin/ai/polish', adminMiddleware, async (req, res) => {
     if (!text) return res.status(400).json({ success: false, message: '请先输入文案内容' });
     const cfg = await getAiConfig();
     if (cfg.ai_polish_enabled === false) return res.status(403).json({ success: false, message: 'AI 润色已在后台关闭' });
+    const t0 = Date.now();
     const polished = await aiService.polishNotice({ text, scene: String(req.body.scene || 'notice'), model: cfg.ai_model });
+    auditService.logAi({
+      scene: 'polish', source: 'admin', question: text, answer: polished,
+      actor: req.user.studentId || '', actorRole: 'admin', ip: clientIp(req),
+      model: cfg.ai_model || 'pool-groq', durationMs: Date.now() - t0, status: 'ok'
+    });
     res.json({ success: true, text: polished });
   } catch (e) { res.status(500).json({ success: false, message: e.message || '润色失败' }); }
 });
@@ -3592,9 +3715,36 @@ app.post('/api/ai/assistant', authMiddleware, async (req, res) => {
     const cfg = await getAiConfig();
     if (cfg.assistant_enabled === false) return res.status(403).json({ success: false, message: 'AI 助教已在后台关闭' });
     const facts = await buildAssistantFacts();
+    const t0 = Date.now();
     const answer = await aiService.assistantAnswer({ question, facts, model: cfg.ai_model });
+    auditService.logAi({
+      scene: 'assistant', source: 'ai', question, answer,
+      actor: req.user.studentId || '', actorRole: 'user',
+      ip: clientIp(req), model: cfg.ai_model || 'pool-groq',
+      durationMs: Date.now() - t0, status: 'ok'
+    });
     res.json({ success: true, answer });
-  } catch (e) { res.status(500).json({ success: false, message: e.message || '助手暂时不可用' }); }
+  } catch (e) {
+    auditService.logAi({ scene: 'assistant', source: 'ai', question: String(req.body?.question || '').slice(0, 300),
+      answer: e.message || '助手暂时不可用', actor: req.user?.studentId || '', actorRole: 'user',
+      ip: clientIp(req), status: 'error' });
+    res.status(500).json({ success: false, message: e.message || '助手暂时不可用' });
+  }
+});
+
+// 前端 FAQ 命中轻量上报：把「本地秒回」的问题与答案也纳入后台全量可见（失败静默）
+app.post('/api/ai/log-faq', authMiddleware, (req, res) => {
+  try {
+    const question = String(req.body?.question || '').trim().slice(0, 300);
+    const answer = String(req.body?.answer || '').trim().slice(0, 1000);
+    if (!question) return res.json({ success: false });
+    auditService.logAi({
+      scene: 'faq', source: 'faq', question, answer,
+      actor: req.user.studentId || '', actorRole: 'user',
+      ip: clientIp(req), model: 'preset-faq', status: 'ok'
+    });
+    res.json({ success: true });
+  } catch { res.json({ success: false }); }
 });
 
 app.post('/api/admin/ai/draft', adminMiddleware, async (req, res) => {
@@ -3614,7 +3764,15 @@ app.post('/api/admin/ai/draft', adminMiddleware, async (req, res) => {
     }
     if (!content.trim()) return res.status(400).json({ success: false, message: '留言内容为空' });
     const cfg = await getAiConfig();
+    const t0 = Date.now();
     const data = await aiService.draftFeedbackReply({ title, content, studentId, model: cfg.ai_model });
+    auditService.logAi({
+      scene: 'draft', source: 'admin', question: `${title}\n${content}`,
+      answer: [data.category, data.priority, data.summary, data.draft].filter(Boolean).join(' | '),
+      actor: req.user.studentId || '', actorRole: 'admin', ip: clientIp(req),
+      model: cfg.ai_model || 'pool-groq', durationMs: Date.now() - t0, status: 'ok',
+      meta: studentId ? '留言用户:' + studentId : ''
+    });
     res.json({ success: true, data });
   } catch (e) {
     res.status(500).json({ success: false, message: e.message || 'AI 生成失败' });
