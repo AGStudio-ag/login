@@ -1,5 +1,5 @@
 # AG 考勤后端：Node.js API + Python 考勤脚本
-# 目标平台：Northflank / 任意支持 Dockerfile 的容器平台
+# 目标平台：Oracle Cloud Always Free A1.Flex（OCI，ARM64）/ 任意支持 Dockerfile 的容器平台
 FROM node:22-bookworm-slim
 
 ENV NODE_ENV=production \

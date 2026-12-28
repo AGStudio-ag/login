@@ -2,8 +2,11 @@
 
 这是一个基于 Node.js、Express、MongoDB 和 Python 签到脚本的智能考勤服务，包含学号登录、考勤密码验证、自动签到订阅、邮箱验证码、VIP/卡密、支付回调、管理员后台和植物工厂数据接口。
 
-> **2026-10 恢复部署说明**
-> - 推荐平台：Northflank 免费 Sandbox（无需信用卡、常驻不休眠、2 服务 + 2 任务 + 1 数据库、每月 $20 免费资源、支持自定义域名）。
+> **当前线上架构（2026-12-28）**：后端运行于 Oracle Cloud Always Free `VM.Standard.A1.Flex`（`152.67.249.227`，ARM64），前端在 Cloudflare；Northflank 残留资源已于 12-28 全部删除，**以下 2026-10 恢复部署说明仅作历史参考**。
+> 权威部署信息以工作区根目录 `AGENTS.md` 为准。
+
+> **2026-10 恢复部署说明（历史）**
+> - 当时推荐平台：Northflank 免费 Sandbox（已停用并清空，不再使用）。
 > - 容器：`Dockerfile` 同时安装 Node.js 22 和 Python 3.11，`npm start` 启动 `server.js`。
 > - 自动签到：每天 **21:35（Asia/Shanghai）** 执行，仅对 `isVip=true` 且未过期的用户生效；手动签到仍然免费。
 > - 健康检查：`GET /health`，数据库已连接返回 200，未连接返回 503（含 `db` 字段），便于平台判断真实可用性。
