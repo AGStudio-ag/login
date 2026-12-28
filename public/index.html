@@ -229,6 +229,58 @@ body.dark .login-panel{
 @keyframes liq-sweep{ 0%,60%{transform:translateX(-120%)} 85%,100%{transform:translateX(120%)} }
 @media(prefers-reduced-motion:reduce){ .login-panel .login-submit::after{display:none} }
 
+
+    /* ===== 统一点击反馈：鼠标 / 触摸按下高亮（ag-tap-feedback-v1） ===== */
+    button, a[href], summary, [onclick], [role="button"],
+    .btn, .side-item, .menu-item, .tabbar-item, .more-item, .tile-link, .quick-tile,
+    .help-item, .help-cat, .pkg, .ag-chip, .ag-msg__btn, .ag-assist__fab,
+    .channel-row, .help-entry, .p-btn, .p-tlink, .ky-chip, .ky-fab, .help-ct {
+      -webkit-tap-highlight-color: transparent;
+      transition: background-color .12s ease, border-color .12s ease, color .12s ease, transform .1s ease, box-shadow .12s ease;
+    }
+    button:not(:disabled):active,
+    a[href]:active, summary:active, [onclick]:active, [role="button"]:active,
+    .btn:active, .side-item:active, .menu-item:active, .tabbar-item:active,
+    .more-item:active, .tile-link:active, .quick-tile:active, .help-item:active,
+    .help-cat:active, .pkg:active, .ag-chip:active, .ag-msg__btn:active,
+    .channel-row:active, .help-entry:active, .p-btn:active, .p-tlink:active,
+    .ky-chip:active, .help-ct:active {
+      transform: scale(.975) !important;
+      border-color: var(--blue, var(--brand, var(--p-accent, #4f46e5))) !important;
+      background-color: var(--blue-subtle, rgba(79,70,229,.10)) !important;
+      color: var(--blue, var(--brand, var(--p-accent, #4f46e5))) !important;
+      box-shadow: 0 0 0 3px rgba(79,70,229,.14) !important;
+    }
+    /* 实心主按钮按下时保持可读反白，只做压暗与下沉 */
+    .btn-primary:active, .btn-danger:active, .p-btn-ink:active, .p-btn:active,
+    .ag-msg__btn--solid:active, .ky-fab:active, .ag-assist__fab:active, .pay-btn:active {
+      color: #fff !important;
+      background: var(--primary, var(--brand, #4f46e5)) !important;
+      border-color: var(--primary, var(--brand, #4f46e5)) !important;
+      filter: brightness(.9);
+      box-shadow: 0 0 0 3px rgba(79,70,229,.22) !important;
+    }
+    /* 深色 Hero 内按钮按下高亮 */
+    .hero-actions .btn:active, .hero .btn:active {
+      color: #fff !important;
+      background: rgba(255,255,255,.28) !important;
+      border-color: rgba(255,255,255,.75) !important;
+      box-shadow: 0 0 0 3px rgba(255,255,255,.22) !important;
+    }
+    /* 深色顶栏/侧栏按下的浅色态 */
+    .p-dark .p-btn:active, .p-dark a[href]:active, .p-dark [onclick]:active {
+      color: #fff !important;
+      background: rgba(255,255,255,.14) !important;
+      border-color: rgba(255,255,255,.45) !important;
+    }
+    button:disabled:active, [disabled]:active { transform:none !important; box-shadow:none !important; filter:none !important; }
+    :focus-visible { outline: 2px solid var(--blue, var(--brand, #4f46e5)); outline-offset: 2px; }
+    @media (hover: none) {
+      button:not(:disabled):active, a[href]:active, [onclick]:active, .side-item:active,
+      .menu-item:active, .tile-link:active, .more-item:active, .help-item:active,
+      .p-btn:active, .ky-chip:active { transform: scale(.96) !important; }
+    }
+
 </style>
 </head>
 <body>
@@ -418,22 +470,6 @@ async function submitLogin(e){
     auth.addEventListener('pointerleave', function(){ glow.classList.remove('on'); });
   }
 
-  // 涟漪：事件委托，命中带 .ripple-host 的按钮/链接
-  document.addEventListener('pointerdown', function(e){
-    if (reduce || (e.pointerType && e.pointerType !== 'mouse')) return;
-    var host = e.target.closest && e.target.closest('.ripple-host');
-    if (!host) return;
-    var r = host.getBoundingClientRect();
-    var span = document.createElement('span');
-    span.className = 'ripple';
-    var size = Math.max(r.width, r.height) * 2.2;
-    span.style.width = span.style.height = size + 'px';
-    span.style.left = (e.clientX - r.left) + 'px';
-    span.style.top = (e.clientY - r.top) + 'px';
-    host.appendChild(span);
-    setTimeout(function(){ span.remove(); }, 660);
-  });
-
   // 滚动进场
   var items = document.querySelectorAll('.reveal');
   if (!('IntersectionObserver' in window) || reduce) {
@@ -472,6 +508,49 @@ async function submitLogin(e){
   stage.addEventListener('pointerleave', function(){
     stage.style.setProperty('--lx','50%'); stage.style.setProperty('--ly','30%');
   });
+})();
+</script>
+
+
+<script>
+/* 统一点击波纹反馈：鼠标与触摸共用，事件委托，不改动任何业务 onclick（ag-tap-feedback-v1） */
+(function(){
+  if (window.__AG_TAP_FEEDBACK__) return;
+  window.__AG_TAP_FEEDBACK__ = true;
+  var st = document.createElement('style');
+  st.textContent = '@keyframes agTapRippleKf{from{transform:translate(-50%,-50%) scale(.15);opacity:.95}to{transform:translate(-50%,-50%) scale(1);opacity:0}}'
+    + '.ag-tap-ripple{position:fixed;pointer-events:none;z-index:99999;border-radius:50%;'
+    + 'border:2px solid rgba(79,70,229,.55);background:rgba(79,70,229,.13);animation:agTapRippleKf .42s cubic-bezier(.2,.7,.2,1) forwards}'
+    + '@media(prefers-reduced-motion:reduce){.ag-tap-ripple{animation-duration:.01ms}}';
+  document.head.appendChild(st);
+  var SEL = 'button,a[href],summary,[onclick],[role="button"],.side-item,.menu-item,.tabbar-item,.more-item,.tile-link,.quick-tile,.help-item,.help-cat,.pkg,.ag-chip,.ag-msg__btn,.ag-assist__fab,.channel-row,.help-entry,.p-btn,.p-tlink,.ky-chip,.help-ct,.help-contact,.help-ct-card';
+  var agTapLast = 0;
+  function agTapRipple(e){
+    agTapLast = Date.now();
+    if (e.button !== undefined && e.button !== 0) return;
+    var t = e.target;
+    if (!t || typeof t.closest !== 'function') return;
+    if (t.closest('input,textarea,select,option,[disabled],.ag-tap-ripple,.modal-mask')) return;
+    var hit = t.closest(SEL);
+    if (!hit || hit.hasAttribute('disabled') || hit.classList.contains('disabled')) return;
+    var r = hit.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    var size = Math.max(48, Math.min(160, Math.max(r.width, r.height) * 0.95));
+    var d = document.createElement('div');
+    d.className = 'ag-tap-ripple';
+    d.style.left = e.clientX + 'px';
+    d.style.top = e.clientY + 'px';
+    d.style.width = d.style.height = size + 'px';
+    document.body.appendChild(d);
+    setTimeout(function(){ if (d.parentNode) d.parentNode.removeChild(d); }, 460);
+  }
+  if (window.PointerEvent) document.addEventListener('pointerdown', agTapRipple, { passive: true });
+  else document.addEventListener('mousedown', agTapRipple, { passive: true });
+  document.addEventListener('touchstart', function(e){
+    if (Date.now() - agTapLast < 250) return;
+    var t0 = e.touches && e.touches[0];
+    if (t0) agTapRipple({ button:0, target:t0.target, clientX:t0.clientX, clientY:t0.clientY });
+  }, { passive: true });
 })();
 </script>
 
