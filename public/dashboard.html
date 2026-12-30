@@ -2146,6 +2146,16 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
             </div>
           </div>
 
+          <div class="field" style="margin-top:16px;">
+            <label>自动签到截止日（可选，可提前停止）</label>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+              <input type="date" id="autoSignDeadline" style="max-width:170px; box-shadow:none;">
+              <button type="button" class="btn btn-outline btn-sm" onclick="saveAutoSignDeadline()">保存截止日</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="clearAutoSignDeadline()">清除（恢复默认）</button>
+            </div>
+            <p id="deadlineHint" style="font-size:12px;color:var(--text-tertiary);margin:8px 0 0;">只能提前停止，不能晚于会员到期日或校历学期末；到期前 3 天会提醒你。</p>
+          </div>
+
           <p style="font-size:12px;color:var(--text-tertiary);margin:16px 0 0;">
             签到这个结果要不要通知你、走微信还是邮件，统一在下面「签到结果通知设置」里选。
           </p>
@@ -3882,6 +3892,23 @@ async function loadAutoSignSetting() {
 
     document.getElementById('autoSignEnabled').checked = !!setting.enabled;
 
+    const di = data.deadlineInfo || {};
+    const dlInput = document.getElementById('autoSignDeadline');
+    const dlHint = document.getElementById('deadlineHint');
+    if (dlInput) {
+      dlInput.value = di.custom && di.dateKey ? di.dateKey : '';
+      if (di.maxDateKey) dlInput.max = di.maxDateKey;
+      const bjTomorrow = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit'
+      }).format(new Date(Date.now() + 86400000));
+      dlInput.min = bjTomorrow;
+    }
+    if (dlHint) {
+      dlHint.textContent = di.date
+        ? `当前截止：${di.dateText}（${di.label}）${di.custom ? ' · 已自设' : ''}${di.maxDateText ? `；最晚可设 ${di.maxDateText}（${di.maxLabel}）` : ''}`
+        : `可提前设定截止日${di.maxDateText ? `，最晚 ${di.maxDateText}（${di.maxLabel}）` : ''}；到期前 3 天会提醒你。`;
+    }
+
     setAutoSignDays(setting.customDays);
     updateSignTimeUI(setting);
     renderAutoSignStatus(autoSignState);
@@ -3925,6 +3952,25 @@ async function saveAutoSignSetting() {
       renderAutoSignStatus(autoSignState);
       renderOnboarding(); loadStats(); loadActiveSubs();
     } else { showToast(data.message || '保存失败', 'error'); }
+  } catch (e) { showToast((e && e.message) || '网络错误', 'error'); }
+}
+
+async function saveAutoSignDeadline() {
+  const input = document.getElementById('autoSignDeadline');
+  const deadline = input ? input.value : '';
+  if (!deadline) { showToast('请先选择截止日；恢复默认请点「清除」', 'error'); return; }
+  try {
+    const d = await api('/auto-sign/deadline', { method: 'PUT', body: { deadline } });
+    showToast(d.message || '截止日已保存', 'success');
+    loadAutoSignSetting(); loadActiveSubs();
+  } catch (e) { showToast((e && e.message) || '网络错误', 'error'); }
+}
+
+async function clearAutoSignDeadline() {
+  try {
+    const d = await api('/auto-sign/deadline', { method: 'PUT', body: { deadline: '' } });
+    showToast(d.message || '已恢复默认截止日', 'success');
+    loadAutoSignSetting(); loadActiveSubs();
   } catch (e) { showToast((e && e.message) || '网络错误', 'error'); }
 }
 

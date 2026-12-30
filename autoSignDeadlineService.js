@@ -6,7 +6,7 @@ const CONFIG_KEY = 'autosign_deadline_config';
 const STATE_KEY = 'autosign_deadline_notice_state';
 const TITLE = '自动签到即将到期';
 const SUMMARY = '自动签到即将到期';
-const REASON_LABEL = { admin: '管理员设定的学期截止日', semester: '学期结束', vip: '会员到期', none: '未设定' };
+const REASON_LABEL = { admin: '管理员设定的学期截止日', semester: '学期结束', vip: '会员到期', user: '你自设的截止日', none: '未设定' };
 
 function bjDateKey(date = new Date()) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
@@ -49,8 +49,8 @@ function semesterDeadline(membership, now) {
   return { date: new Date(en), reason: 'semester', label: REASON_LABEL.semester, semester: s };
 }
 
-/** 用户的实际自动签到截止日 = 管理员预设、校历学期末、会员到期三者取最早 */
-function effectiveDeadlineForUser({ user, now = new Date(), adminCfg, membership } = {}) {
+/** 系统上限 = 管理员预设、校历学期末、会员到期，取最早（不含用户自设） */
+function getSystemDeadline({ user, now = new Date(), adminCfg, membership } = {}) {
   const list = [];
   if (adminCfg && adminCfg.enabled && adminCfg.deadline) {
     const d = parseDayEnd(adminCfg.deadline);
@@ -65,6 +65,39 @@ function effectiveDeadlineForUser({ user, now = new Date(), adminCfg, membership
   if (!list.length) return null;
   list.sort((a, b) => a.date.getTime() - b.date.getTime());
   return list[0];
+}
+
+/** 用户的实际自动签到截止日 = 系统上限与用户自设取最早（用户只能提前停、不能延后停） */
+function effectiveDeadlineForUser({ user, now = new Date(), adminCfg, membership } = {}) {
+  const list = [];
+  const upper = getSystemDeadline({ user, now, adminCfg, membership });
+  if (upper) list.push(upper);
+  if (user && user.autoSignCustomDeadline) {
+    const d = new Date(user.autoSignCustomDeadline);
+    if (d.getTime() > now.getTime()) list.push({ date: d, reason: 'user', label: REASON_LABEL.user });
+  }
+  if (!list.length) return null;
+  list.sort((a, b) => a.date.getTime() - b.date.getTime());
+  return list[0];
+}
+
+/** 用户自设截止日的安全兜底：只能提前、不能延后，不能跨学期，不能填过去 */
+function validateUserDeadline({ dateStr, now = new Date(), adminCfg, membership, user } = {}) {
+  const raw = String(dateStr == null ? '' : dateStr).trim();
+  if (!raw) return { ok: true, date: null }; // 空 = 清除自设
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return { ok: false, message: '截止日格式应为 YYYY-MM-DD' };
+  const d = parseDayEnd(raw);
+  if (!d) return { ok: false, message: '截止日无效' };
+  if (raw <= bjDateKey(now)) return { ok: false, message: '截止日须晚于今天' };
+  if (!semesterDeadline(membership, now)) {
+    return { ok: false, message: '假期期间暂不支持设置截止日，下学期开学后可设' };
+  }
+  const upper = getSystemDeadline({ user, now, adminCfg, membership });
+  if (!upper) return { ok: false, message: '当前无有效自动签到权益，暂不能设置截止日' };
+  if (d.getTime() > upper.date.getTime()) {
+    return { ok: false, message: `截止日不能晚于「${upper.label}」（${formatDateCN(upper.date)}）` };
+  }
+  return { ok: true, date: d, upper };
 }
 
 /** 自动签到是否被截止日/暂停拦截 */
@@ -110,7 +143,7 @@ async function runDeadlineNotice({
   const wxCfg = getWxpusherConfig ? await getWxpusherConfig() : {};
   const users = await User.find({
     isGuest: { $ne: true }, source: { $ne: 'market' }, studentId: { $not: /^guest_/ }, role: 'user'
-  }).select('studentId email emailVerified wxpusherUid notifyChannels notifyLevel notifyUpdatedAt notices isVip vipExpireAt vipTier')
+  }).select('studentId email emailVerified wxpusherUid notifyChannels notifyLevel notifyUpdatedAt notices isVip vipExpireAt vipTier autoSignCustomDeadline')
     .lean();
 
   const stat = {
@@ -193,5 +226,6 @@ async function runDeadlineNotice({
 module.exports = {
   DAY, LEAD_DAYS, TITLE, SUMMARY, CONFIG_KEY, STATE_KEY, REASON_LABEL,
   bjDateKey, formatDateCN, parseDayEnd, getAdminConfig, semesterDeadline,
-  effectiveDeadlineForUser, checkAutoSignAllowed, runDeadlineNotice
+  getSystemDeadline, effectiveDeadlineForUser, validateUserDeadline,
+  checkAutoSignAllowed, runDeadlineNotice
 };

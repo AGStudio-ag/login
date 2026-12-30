@@ -189,6 +189,9 @@ const userSchema = new mongoose.Schema({
   checkinStreak: { type: Number, default: 0 },
   lastCheckinDate: { type: String, default: '' },
   checkinTotal: { type: Number, default: 0 },
+  // 用户自设的自动签到截止日（只能提前停，不能延后；实际截止取系统上限与它最早）
+  autoSignCustomDeadline: { type: Date, default: null },
+  autoSignCustomDeadlineSetAt: { type: Date, default: null },
   // 新手引导是否已完成/跳过（存在账号上，换设备也不会反复弹）
   onboardingDone: { type: Boolean, default: false },
   onboardingDoneAt: { type: Date, default: null },
@@ -3030,16 +3033,54 @@ app.get('/api/auto-sign', authMiddleware, async (req, res) => {
     const adminCfg = await autoSignDeadlineService.getAdminConfig(SystemConfig);
     const paused = await SystemConfig.findOne({ key: 'auto_sign_paused' }).lean().catch(() => null);
     const d = autoSignDeadlineService.effectiveDeadlineForUser({ user: req.user, adminCfg, membership });
-    const deadlineInfo = d ? {
+    const upper = autoSignDeadlineService.getSystemDeadline({ user: req.user, adminCfg, membership });
+    const deadlineInfo = (d ? {
       date: d.date.toISOString(),
       dateKey: autoSignDeadlineService.bjDateKey(d.date),
       dateText: autoSignDeadlineService.formatDateCN(d.date),
       reason: d.reason,
       label: d.label,
       daysLeft: Math.max(0, Math.ceil((d.date.getTime() - Date.now()) / autoSignDeadlineService.DAY)),
-      paused: !!(paused && paused.value === true)
-    } : { date: null, paused: !!(paused && paused.value === true) };
+      custom: d.reason === 'user'
+    } : { date: null, custom: false });
+    Object.assign(deadlineInfo, {
+      paused: !!(paused && paused.value === true),
+      maxDateKey: upper ? autoSignDeadlineService.bjDateKey(upper.date) : null,
+      maxDateText: upper ? autoSignDeadlineService.formatDateCN(upper.date) : null,
+      maxLabel: upper ? upper.label : null
+    });
     res.json({ success: true, setting: formatAutoSignSetting(setting), deadlineInfo });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// 用户自设自动签到截止日：只能提前停，不能晚于系统上限（管理员预设 / 校历学期末 / 会员到期）
+app.put('/api/auto-sign/deadline', authMiddleware, requireAutoSignAccess, async (req, res) => {
+  try {
+    const adminCfg = await autoSignDeadlineService.getAdminConfig(SystemConfig);
+    const v = autoSignDeadlineService.validateUserDeadline({
+      dateStr: req.body?.deadline, now: new Date(), adminCfg, membership, user: req.user
+    });
+    if (!v.ok) return res.status(400).json({ success: false, message: v.message });
+    req.user.autoSignCustomDeadline = v.date;
+    req.user.autoSignCustomDeadlineSetAt = v.date ? new Date() : null;
+    await req.user.save();
+    await reconcileUserSignAccess(req.user, adminCfg);
+    const d = autoSignDeadlineService.effectiveDeadlineForUser({ user: req.user, adminCfg, membership });
+    res.json({
+      success: true,
+      message: v.date ? '自动签到截止日已设置' : '已清除自设截止日',
+      deadlineInfo: d ? {
+        date: d.date.toISOString(),
+        dateKey: autoSignDeadlineService.bjDateKey(d.date),
+        dateText: autoSignDeadlineService.formatDateCN(d.date),
+        reason: d.reason,
+        label: d.label,
+        daysLeft: Math.max(0, Math.ceil((d.date.getTime() - Date.now()) / autoSignDeadlineService.DAY)),
+        custom: d.reason === 'user'
+      } : { date: null, custom: false }
+    });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
