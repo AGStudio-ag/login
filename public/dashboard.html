@@ -2147,13 +2147,9 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
           </div>
 
           <div class="field" style="margin-top:16px;">
-            <label>自动签到截止日（可选，可提前停止）</label>
-            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-              <input type="date" id="autoSignDeadline" style="max-width:170px; box-shadow:none;">
-              <button type="button" class="btn btn-outline btn-sm" onclick="saveAutoSignDeadline()">保存截止日</button>
-              <button type="button" class="btn btn-outline btn-sm" onclick="clearAutoSignDeadline()">清除（恢复默认）</button>
-            </div>
-            <p id="deadlineHint" style="font-size:12px;color:var(--text-tertiary);margin:8px 0 0;">只能提前停止，不能晚于会员到期日或校历学期末；到期前 3 天会提醒你。</p>
+            <label>按学期预设自动签到截止日（可选，可提前停止）</label>
+            <p style="font-size:12px;color:var(--text-tertiary);margin:0 0 10px;">截止日只能早于会员到期日、校历学期末和管理员设定，不能延后；到期前 3 天会提醒你。升级为学年卡 / 年级卡后，可同时预设下学期。</p>
+            <div id="termDeadlinesBox" style="display:flex;flex-direction:column;gap:10px;">加载中…</div>
           </div>
 
           <p style="font-size:12px;color:var(--text-tertiary);margin:16px 0 0;">
@@ -3610,13 +3606,14 @@ async function loadActiveSubs(retryCount) {
       box.innerHTML = '<p class="empty">自动签到未开启</p>';
     } else {
       const dayText = autoSignState.customDays.length ? autoSignState.customDays.map(d => DAY_NAMES[d]).join('、') : '未选择';
-      const soon = di && di.date && Number(di.daysLeft) <= 3;
+      const expired = !!(di && di.expired);
+      const soon = di && di.date && !expired && Number(di.daysLeft) <= 3;
       const deadlineHtml = di && di.date
-        ? `<p class="row-deadline${soon ? ' is-soon' : ''}">截止 ${escapeHTML(di.dateText)}（${escapeHTML(di.label)}）${soon ? ' · 即将到期' : ''}</p>`
+        ? `<p class="row-deadline${soon || expired ? ' is-soon' : ''}">${expired ? '已于' : '截止'} ${escapeHTML(di.dateText)}（${escapeHTML(di.label)}）${expired ? ' · 已停止' : (soon ? ' · 即将到期' : '')}</p>`
         : '';
       box.innerHTML = `<div class="row">
-        <div><div class="row-title">自动签到已开启</div><p class="row-sub"><svg class="ico" style="color:var(--blue);"><use href="#i-clock"/></svg> ${escapeHTML(autoSignState.signTime)} · 每周 ${escapeHTML(dayText)}</p>${deadlineHtml}</div>
-        <span class="badge badge-success">运行中</span>
+        <div><div class="row-title">${expired ? '自动签到已截止' : '自动签到已开启'}</div><p class="row-sub"><svg class="ico" style="color:var(--blue);"><use href="#i-clock"/></svg> ${escapeHTML(autoSignState.signTime)} · 每周 ${escapeHTML(dayText)}</p>${deadlineHtml}</div>
+        <span class="badge ${expired ? '' : 'badge-success'}">${expired ? '已截止' : '运行中'}</span>
       </div>`;
     }
     renderOnboarding();
@@ -3892,22 +3889,7 @@ async function loadAutoSignSetting() {
 
     document.getElementById('autoSignEnabled').checked = !!setting.enabled;
 
-    const di = data.deadlineInfo || {};
-    const dlInput = document.getElementById('autoSignDeadline');
-    const dlHint = document.getElementById('deadlineHint');
-    if (dlInput) {
-      dlInput.value = di.custom && di.dateKey ? di.dateKey : '';
-      if (di.maxDateKey) dlInput.max = di.maxDateKey;
-      const bjTomorrow = new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit'
-      }).format(new Date(Date.now() + 86400000));
-      dlInput.min = bjTomorrow;
-    }
-    if (dlHint) {
-      dlHint.textContent = di.date
-        ? `当前截止：${di.dateText}（${di.label}）${di.custom ? ' · 已自设' : ''}${di.maxDateText ? `；最晚可设 ${di.maxDateText}（${di.maxLabel}）` : ''}`
-        : `可提前设定截止日${di.maxDateText ? `，最晚 ${di.maxDateText}（${di.maxLabel}）` : ''}；到期前 3 天会提醒你。`;
-    }
+    renderTermDeadlines(data.deadlineInfo || {});
 
     setAutoSignDays(setting.customDays);
     updateSignTimeUI(setting);
@@ -3955,21 +3937,54 @@ async function saveAutoSignSetting() {
   } catch (e) { showToast((e && e.message) || '网络错误', 'error'); }
 }
 
-async function saveAutoSignDeadline() {
-  const input = document.getElementById('autoSignDeadline');
+function renderTermDeadlines(di) {
+  const box = document.getElementById('termDeadlinesBox');
+  if (!box) return;
+  const terms = Array.isArray(di && di.terms) ? di.terms : [];
+  if (!terms.length) {
+    box.innerHTML = '<p style="font-size:12px;color:var(--text-tertiary);margin:0;">校历档期未发布，暂不可预设</p>';
+    return;
+  }
+  box.innerHTML = terms.map(t => {
+    const status = t.customDateKey
+      ? `<span style="color:var(--blue);font-weight:600;">已设 ${escapeHTML(t.customDateKey)}</span>`
+      : `<span style="color:var(--text-tertiary);">未预设（默认 ${escapeHTML(t.maxDateText || t.end)}）</span>`;
+    const tag = t.isCurrent ? '本学期' : '下学期';
+    const disabled = t.canSet ? '' : 'disabled';
+    const clearBtn = t.customDateKey
+      ? `<button type="button" class="btn btn-outline btn-sm" onclick="clearAutoSignDeadline('${escapeHTML(t.id)}')">清除</button>`
+      : '';
+    return `<div style="padding:12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+        <strong style="font-size:13px;">${escapeHTML(t.name)}<span class="badge" style="margin-left:6px;">${tag}</span></strong>
+        <span style="font-size:12px;">${status}</span>
+      </div>
+      <div style="font-size:12px;color:var(--text-tertiary);margin-bottom:8px;">校历 ${escapeHTML(t.start)} ~ ${escapeHTML(t.end)} · 最晚 ${escapeHTML(t.maxDateText || t.end)}（${escapeHTML(t.maxLabel || '学期结束')}）</div>
+      ${t.disabledReason ? `<div style="font-size:12px;color:var(--amber);margin-bottom:8px;">${escapeHTML(t.disabledReason)}</div>` : ''}
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <input type="date" id="termDeadline_${escapeHTML(t.id)}" value="${escapeHTML(t.customDateKey || '')}" min="${escapeHTML(t.minDateKey)}" max="${escapeHTML(t.maxDateKey || t.end)}" ${disabled} style="max-width:165px;box-shadow:none;">
+        <button type="button" class="btn btn-outline btn-sm" ${disabled} onclick="saveAutoSignDeadline('${escapeHTML(t.id)}')">保存</button>
+        ${clearBtn}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function saveAutoSignDeadline(semesterId) {
+  const input = document.getElementById('termDeadline_' + semesterId);
   const deadline = input ? input.value : '';
-  if (!deadline) { showToast('请先选择截止日；恢复默认请点「清除」', 'error'); return; }
+  if (!deadline) { showToast('请先选择截止日；清除预设请点「清除」', 'error'); return; }
   try {
-    const d = await api('/auto-sign/deadline', { method: 'PUT', body: { deadline } });
+    const d = await api('/auto-sign/deadline', { method: 'PUT', body: { semesterId, deadline } });
     showToast(d.message || '截止日已保存', 'success');
     loadAutoSignSetting(); loadActiveSubs();
   } catch (e) { showToast((e && e.message) || '网络错误', 'error'); }
 }
 
-async function clearAutoSignDeadline() {
+async function clearAutoSignDeadline(semesterId) {
   try {
-    const d = await api('/auto-sign/deadline', { method: 'PUT', body: { deadline: '' } });
-    showToast(d.message || '已恢复默认截止日', 'success');
+    const d = await api('/auto-sign/deadline', { method: 'PUT', body: { semesterId, deadline: '' } });
+    showToast(d.message || '已清除自设截止日', 'success');
     loadAutoSignSetting(); loadActiveSubs();
   } catch (e) { showToast((e && e.message) || '网络错误', 'error'); }
 }

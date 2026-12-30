@@ -1440,12 +1440,12 @@
           </div>
           <div class="content-card span-2">
             <div class="card-header"><h3><i class="fas fa-hourglass-half"></i> 学期自动签到截止日</h3></div>
-            <p class="hint-text" style="margin-bottom:14px;">实际截止日 = <b>管理员预设</b>、<b>校历学期末</b>、<b>会员到期日</b>三者取最早，到点自动停止自动签到（手动签到不受影响）。到期前 3 天按「截止日 + 学号」幂等发送一次「自动签到即将到期」提醒（站内 + 用户已开启的邮件/微信），仅告知服务停止并附续费入口，不是催续费广告。用户可在【自动签到】页自设截止日提前停止，但只能提前、不能延后，也不能越过管理员预设与校历学期末。</p>
+            <p class="hint-text" style="margin-bottom:14px;">实际截止日 = <b>管理员预设</b>、<b>校历学期末</b>、<b>会员到期日</b>三者取最早，到点自动停止自动签到（手动签到不受影响）。到期前 3 天按「截止日 + 学号」幂等发送一次「自动签到即将到期」提醒（站内 + 用户已开启的邮件/微信），仅告知服务停止并附续费入口，不是催续费广告。用户可在【自动签到】页按学期预设截止日（本学期 / 下学期），只能提前、不能延后，且不得越过会员到期日、校历学期末与管理员预设；升级为学年卡 / 年级卡后下学期自动开放。</p>
             <div class="form-row">
-              <div class="form-group"><label>启用管理员预设</label><select id="deadlineEnabled"><option value="false">否（仅按校历与会员到期）</option><option value="true">是（使用下方日期）</option></select></div>
-              <div class="form-group"><label>预设截止日（北京时间）</label><input type="date" id="deadlineDate"></div>
+              <div class="form-group"><label>启用管理员预设</label><select id="deadlineEnabled"><option value="false">否（仅按校历与会员到期）</option><option value="true">是（使用下方各学期日期）</option></select></div>
               <div class="form-group"><label>备注（可选）</label><input type="text" id="deadlineNote" placeholder="例如：本学期提前收尾"></div>
             </div>
+            <div id="adminDeadlineTerms" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:12px;"></div>
             <div class="chip-row" style="margin-top:12px;">
               <button class="btn btn-primary" onclick="saveAutoSignDeadline()"><i class="fas fa-save"></i> 保存预设</button>
               <button class="btn btn-outline" onclick="loadAutoSignDeadline()"><i class="fas fa-sync-alt"></i> 刷新预览</button>
@@ -4072,14 +4072,22 @@
         const res = await fetch(`${API_BASE}/admin/autosign-deadline`, { headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}` } });
         const d = await res.json();
         if (!d.success) return;
+        const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         document.getElementById('deadlineEnabled').value = d.config.enabled ? 'true' : 'false';
-        document.getElementById('deadlineDate').value = d.config.deadline || '';
         document.getElementById('deadlineNote').value = d.config.note || '';
+        const terms = Array.isArray(d.presetTerms) ? d.presetTerms : [];
+        const dlMap = (d.config.deadlines && typeof d.config.deadlines === 'object') ? d.config.deadlines : {};
+        const box = document.getElementById('adminDeadlineTerms');
+        if (box) {
+          box.innerHTML = terms.map(t =>
+            `<div class="form-group"><label>${esc(t.name)}（${esc(t.start)} ~ ${esc(t.end)}）</label>`
+            + `<input type="date" id="deadlineDate_${esc(t.id)}" value="${esc(dlMap[t.id] || '')}" min="${esc(t.start)}" max="${esc(t.end)}"></div>`
+          ).join('');
+        }
         const p = d.preview || {};
-        const lastSem = (d.semesters && d.semesters.length) ? d.semesters[d.semesters.length - 1] : null;
+        const presetText = terms.map(t => `${t.name}: ${dlMap[t.id] || '未设'}`).join('；') || '无校历档期';
         document.getElementById('deadlinePreview').innerHTML =
-          `当前口径：管理员预设 <b>${d.config.enabled && d.config.deadline ? d.config.deadline : '未启用'}</b>；`
-          + `校历最新学期末 <b>${lastSem ? lastSem.end : '-'}</b>；全局暂停 <b>${d.paused ? '是' : '否'}</b>。`
+          `管理员预设：<b>${d.config.enabled ? esc(presetText) : '未启用'}</b>；全局暂停 <b>${d.paused ? '是' : '否'}</b>。`
           + `<br>未来 ${d.leadDays} 天内到期预览：命中 <b>${p.due || 0}</b> 人，站内 ${p.inApp || 0}、邮件 ${p.email || 0}、微信 ${p.wechat || 0}，已提醒跳过 ${p.skippedDone || 0}。`;
       } catch (e) {
         const el = document.getElementById('deadlinePreview');
@@ -4088,9 +4096,13 @@
     }
 
     async function saveAutoSignDeadline() {
+      const deadlines = {};
+      document.querySelectorAll('[id^="deadlineDate_"]').forEach(el => {
+        if (el.value) deadlines[el.id.slice('deadlineDate_'.length)] = el.value;
+      });
       const body = {
         enabled: document.getElementById('deadlineEnabled').value === 'true',
-        deadline: document.getElementById('deadlineDate').value || '',
+        deadlines,
         note: document.getElementById('deadlineNote').value || ''
       };
       try {

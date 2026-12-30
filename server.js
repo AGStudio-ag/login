@@ -189,9 +189,11 @@ const userSchema = new mongoose.Schema({
   checkinStreak: { type: Number, default: 0 },
   lastCheckinDate: { type: String, default: '' },
   checkinTotal: { type: Number, default: 0 },
-  // 用户自设的自动签到截止日（只能提前停，不能延后；实际截止取系统上限与它最早）
-  autoSignCustomDeadline: { type: Date, default: null },
+  // 用户按学期自设的自动签到截止日（key=学期id，value='YYYY-MM-DD'；只能提前停，不能延后）
+  autoSignTermDeadlines: { type: Object, default: {} },
   autoSignCustomDeadlineSetAt: { type: Date, default: null },
+  // 旧单日期字段：保留兼容历史数据，新设置一律写入 autoSignTermDeadlines
+  autoSignCustomDeadline: { type: Date, default: null },
   // 新手引导是否已完成/跳过（存在账号上，换设备也不会反复弹）
   onboardingDone: { type: Boolean, default: false },
   onboardingDoneAt: { type: Date, default: null },
@@ -1106,7 +1108,7 @@ async function reconcileUserSignAccess(user, adminCfg = null) {
   const out = { disabled: 0, restored: 0, timeReset: 0 };
   if (!user || !user._id) return out;
   try {
-    const cfg = adminCfg || await autoSignDeadlineService.getAdminConfig(SystemConfig);
+    const cfg = adminCfg || await autoSignDeadlineService.getAdminConfig(SystemConfig, membership);
     const access = hasAutoSignAccess(user)
       && autoSignDeadlineService.checkAutoSignAllowed({ user, adminCfg: cfg, membership }).allowed;
     const canCustom = canCustomSignTime(user);
@@ -1144,7 +1146,7 @@ async function reconcileUserSignAccess(user, adminCfg = null) {
 async function reconcileAllSignAccess() {
   const summary = { checked: 0, disabled: 0, restored: 0, timeReset: 0 };
   try {
-    const adminCfg = await autoSignDeadlineService.getAdminConfig(SystemConfig);
+    const adminCfg = await autoSignDeadlineService.getAdminConfig(SystemConfig, membership);
     const subs = await Subscription.find({}).populate('userId');
     const seen = new Set();
     for (const sub of subs) {
@@ -1987,7 +1989,7 @@ async function executeAutoSign(options = {}) {
     try { paused = await SystemConfig.findOne({ key: 'auto_sign_paused' }); }
     catch (e) { console.warn('读取签到暂停配置失败，按未暂停继续:', e.message); }
     if (paused && paused.value === true) { console.log('⏸️ 假期暂停自动签到'); return; }
-    const adminCfg = await autoSignDeadlineService.getAdminConfig(SystemConfig);
+    const adminCfg = await autoSignDeadlineService.getAdminConfig(SystemConfig, membership);
     return await runAutoSignBatch({ targetTime, planTime, adminCfg });
   } finally {
     autoSignLock.finish();
@@ -2032,7 +2034,7 @@ async function runAutoSignBatch({ targetTime, planTime, adminCfg = null }) {
     const userMap = new Map();
     let skippedNonVip = 0;
     let skippedDeadline = 0;
-    const cfg = adminCfg || await autoSignDeadlineService.getAdminConfig(SystemConfig);
+    const cfg = adminCfg || await autoSignDeadlineService.getAdminConfig(SystemConfig, membership);
     for (const sub of todaySubscriptions) {
       const user = sub.userId;
       if (user && user.isActive !== false) {
@@ -3027,67 +3029,88 @@ app.post('/api/subscriptions', authMiddleware, requireAutoSignAccess, async (req
   }
 });
 
+function buildDeadlineInfo(user, adminCfg, paused = false) {
+  const now = new Date();
+  const d = autoSignDeadlineService.effectiveDeadlineForUser({ user, now, adminCfg, membership });
+  const upper = autoSignDeadlineService.getSystemDeadline({ user, now, adminCfg, membership });
+  const info = (d ? {
+    date: d.date.toISOString(),
+    dateKey: autoSignDeadlineService.bjDateKey(d.date),
+    dateText: autoSignDeadlineService.formatDateCN(d.date),
+    reason: d.reason,
+    label: d.label,
+    daysLeft: Math.max(0, Math.ceil((d.date.getTime() - now.getTime()) / autoSignDeadlineService.DAY)),
+    custom: d.reason === 'user',
+    expired: d.date.getTime() <= now.getTime()
+  } : { date: null, custom: false, expired: false });
+  Object.assign(info, {
+    paused,
+    maxDateKey: upper ? autoSignDeadlineService.bjDateKey(upper.date) : null,
+    maxDateText: upper ? autoSignDeadlineService.formatDateCN(upper.date) : null,
+    maxLabel: upper ? upper.label : null,
+    terms: autoSignDeadlineService.describePresetTerms({ user, now, adminCfg, membership })
+  });
+  return info;
+}
+
 app.get('/api/auto-sign', authMiddleware, async (req, res) => {
   try {
     const setting = await getAutoSignSetting(req.user._id);
-    const adminCfg = await autoSignDeadlineService.getAdminConfig(SystemConfig);
+    const adminCfg = await autoSignDeadlineService.getAdminConfig(SystemConfig, membership);
     const paused = await SystemConfig.findOne({ key: 'auto_sign_paused' }).lean().catch(() => null);
-    const d = autoSignDeadlineService.effectiveDeadlineForUser({ user: req.user, adminCfg, membership });
-    const upper = autoSignDeadlineService.getSystemDeadline({ user: req.user, adminCfg, membership });
-    const deadlineInfo = (d ? {
-      date: d.date.toISOString(),
-      dateKey: autoSignDeadlineService.bjDateKey(d.date),
-      dateText: autoSignDeadlineService.formatDateCN(d.date),
-      reason: d.reason,
-      label: d.label,
-      daysLeft: Math.max(0, Math.ceil((d.date.getTime() - Date.now()) / autoSignDeadlineService.DAY)),
-      custom: d.reason === 'user'
-    } : { date: null, custom: false });
-    Object.assign(deadlineInfo, {
-      paused: !!(paused && paused.value === true),
-      maxDateKey: upper ? autoSignDeadlineService.bjDateKey(upper.date) : null,
-      maxDateText: upper ? autoSignDeadlineService.formatDateCN(upper.date) : null,
-      maxLabel: upper ? upper.label : null
+    res.json({
+      success: true,
+      setting: formatAutoSignSetting(setting),
+      deadlineInfo: buildDeadlineInfo(req.user, adminCfg, !!(paused && paused.value === true))
     });
-    res.json({ success: true, setting: formatAutoSignSetting(setting), deadlineInfo });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
 });
 
-// 用户自设自动签到截止日：只能提前停，不能晚于系统上限（管理员预设 / 校历学期末 / 会员到期）
+// 用户按学期自设自动签到截止日：只能提前停，下学期须会员到期日覆盖（升级后立即生效）
 app.put('/api/auto-sign/deadline', authMiddleware, requireAutoSignAccess, async (req, res) => {
   try {
-    const adminCfg = await autoSignDeadlineService.getAdminConfig(SystemConfig);
-    const v = autoSignDeadlineService.validateUserDeadline({
-      dateStr: req.body?.deadline, now: new Date(), adminCfg, membership, user: req.user
+    const adminCfg = await autoSignDeadlineService.getAdminConfig(SystemConfig, membership);
+    const semesterId = String(req.body?.semesterId || '').trim()
+      || (autoSignDeadlineService.currentSemester(membership) || {}).id || '';
+    const v = autoSignDeadlineService.validateUserTermDeadline({
+      semesterId, dateStr: req.body?.deadline, now: new Date(), adminCfg, membership, user: req.user
     });
     if (!v.ok) return res.status(400).json({ success: false, message: v.message });
-    req.user.autoSignCustomDeadline = v.date;
-    req.user.autoSignCustomDeadlineSetAt = v.date ? new Date() : null;
+    if (!req.user.autoSignTermDeadlines || typeof req.user.autoSignTermDeadlines !== 'object') {
+      req.user.autoSignTermDeadlines = {};
+    }
+    if (v.date) req.user.autoSignTermDeadlines[v.semesterId] = autoSignDeadlineService.bjDateKey(v.date);
+    else delete req.user.autoSignTermDeadlines[v.semesterId];
+    req.user.markModified('autoSignTermDeadlines');
+    req.user.autoSignCustomDeadline = null; // 历史单字段迁移后清空
+    req.user.autoSignCustomDeadlineSetAt = new Date();
     await req.user.save();
     await reconcileUserSignAccess(req.user, adminCfg);
-    const d = autoSignDeadlineService.effectiveDeadlineForUser({ user: req.user, adminCfg, membership });
     res.json({
       success: true,
-      message: v.date ? '自动签到截止日已设置' : '已清除自设截止日',
-      deadlineInfo: d ? {
-        date: d.date.toISOString(),
-        dateKey: autoSignDeadlineService.bjDateKey(d.date),
-        dateText: autoSignDeadlineService.formatDateCN(d.date),
-        reason: d.reason,
-        label: d.label,
-        daysLeft: Math.max(0, Math.ceil((d.date.getTime() - Date.now()) / autoSignDeadlineService.DAY)),
-        custom: d.reason === 'user'
-      } : { date: null, custom: false }
+      message: v.date ? `${v.semester.name}截止日已设置` : `已清除${v.semester.name}的自设截止日`,
+      deadlineInfo: buildDeadlineInfo(req.user, adminCfg)
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
 });
+
+async function checkDeadlineBeforeEnable(user) {
+  if (!user || user.isActive === false) return null;
+  const adminCfg = await autoSignDeadlineService.getAdminConfig(SystemConfig, membership);
+  const chk = autoSignDeadlineService.checkAutoSignAllowed({ user, adminCfg, membership });
+  return chk.allowed ? null : `已过自动签到截止日（${chk.label}），无法开启自动签到`;
+}
 
 app.post('/api/auto-sign', authMiddleware, requireAutoSignAccess, async (req, res) => {
   try {
+    if (req.body?.enabled !== false) {
+      const blocked = await checkDeadlineBeforeEnable(req.user);
+      if (blocked) return res.status(400).json({ success: false, message: blocked });
+    }
     const setting = await saveAutoSignSetting(req.user._id, req.body);
     res.json({ success: true, setting: formatAutoSignSetting(setting) });
   } catch (error) {
@@ -3097,6 +3120,10 @@ app.post('/api/auto-sign', authMiddleware, requireAutoSignAccess, async (req, re
 
 app.put('/api/auto-sign', authMiddleware, requireAutoSignAccess, async (req, res) => {
   try {
+    if (req.body?.enabled !== false) {
+      const blocked = await checkDeadlineBeforeEnable(req.user);
+      if (blocked) return res.status(400).json({ success: false, message: blocked });
+    }
     const setting = await saveAutoSignSetting(req.user._id, req.body);
     res.json({ success: true, setting: formatAutoSignSetting(setting) });
   } catch (error) {
@@ -7239,25 +7266,46 @@ function deadlineNoticeOpts(dryRun = false, force = false) {
 }
 app.get('/api/admin/autosign-deadline', adminMiddleware, async (req, res) => {
   try {
-    const config = await autoSignDeadlineService.getAdminConfig(SystemConfig);
+    const config = await autoSignDeadlineService.getAdminConfig(SystemConfig, membership);
     const pausedDoc = await SystemConfig.findOne({ key: 'auto_sign_paused' }).lean().catch(() => null);
     const preview = await autoSignDeadlineService.runDeadlineNotice(deadlineNoticeOpts(true, false));
     res.json({
       success: true, config, paused: !!(pausedDoc && pausedDoc.value === true),
       preview, leadDays: autoSignDeadlineService.LEAD_DAYS,
-      title: autoSignDeadlineService.TITLE, semesters: membership.SEMESTERS
+      title: autoSignDeadlineService.TITLE, semesters: membership.SEMESTERS,
+      presetTerms: autoSignDeadlineService.presetSemesters(membership),
+      terms: autoSignDeadlineService.describePresetTerms({ user: null, adminCfg: config, membership })
     });
   } catch (e) { res.status(500).json({ success: false, message: e.message }); }
 });
 app.put('/api/admin/autosign-deadline', adminMiddleware, async (req, res) => {
   try {
     const enabled = req.body?.enabled === true;
-    const deadline = String(req.body?.deadline || '').trim();
     const note = String(req.body?.note || '').trim().slice(0, 200);
-    if (enabled && deadline && !autoSignDeadlineService.parseDayEnd(deadline)) {
-      return res.status(400).json({ success: false, message: '截止日格式应为 YYYY-MM-DD' });
+    const rawDeadlines = (req.body?.deadlines && typeof req.body.deadlines === 'object') ? req.body.deadlines : {};
+    const deadlines = {};
+    for (const [id, val] of Object.entries(rawDeadlines)) {
+      const str = String(val || '').trim();
+      if (!str) continue;
+      const sem = autoSignDeadlineService.findSemester(membership, id);
+      if (!sem) return res.status(400).json({ success: false, message: `未知学期：${id}` });
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+        return res.status(400).json({ success: false, message: `${sem.name}截止日格式应为 YYYY-MM-DD` });
+      }
+      const d = autoSignDeadlineService.parseDayEnd(str);
+      if (!d || d < autoSignDeadlineService.semesterStart(sem) || d > autoSignDeadlineService.semesterEnd(sem)) {
+        return res.status(400).json({ success: false, message: `${sem.name}截止日须在 ${sem.start} ~ ${sem.end} 内` });
+      }
+      deadlines[id] = str;
     }
-    const value = { enabled, deadline: enabled ? deadline : '', note, updatedAt: new Date().toISOString() };
+    // 兼容旧单日期配置
+    if (!Object.keys(deadlines).length && req.body?.deadline) {
+      const str = String(req.body.deadline).trim();
+      const d = autoSignDeadlineService.parseDayEnd(str);
+      const sem = d && membership.semesterForDate ? membership.semesterForDate(d) : null;
+      if (sem && /^\d{4}-\d{2}-\d{2}$/.test(str)) deadlines[sem.id] = str;
+    }
+    const value = { enabled, deadlines, note, updatedAt: new Date().toISOString() };
     await SystemConfig.updateOne(
       { key: autoSignDeadlineService.CONFIG_KEY },
       { $set: { key: autoSignDeadlineService.CONFIG_KEY, value, updatedAt: new Date() } },
