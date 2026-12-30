@@ -26,29 +26,79 @@ function parseDayEnd(str) {
 function semesterStart(s) { return new Date(s.start + 'T00:00:00+08:00'); }
 function semesterEnd(s) { return new Date(s.end + 'T23:59:59+08:00'); }
 
-function findSemester(membership, id) {
-  return (membership && Array.isArray(membership.SEMESTERS))
-    ? (membership.SEMESTERS.find(s => s.id === id) || null)
-    : null;
+/** 从已发布校历推断秋/春两季的月日模板；每年都是「第一学期（秋季）」和「第二学期（春季）」 */
+function inferTemplates(membership) {
+  const list = (membership && Array.isArray(membership.SEMESTERS)) ? membership.SEMESTERS : [];
+  const fall = list.filter(s => /-1$/.test(s.id)).sort((a, b) => a.start.localeCompare(b.start)).pop();
+  const spring = list.filter(s => /-2$/.test(s.id)).sort((a, b) => a.start.localeCompare(b.start)).pop();
+  return {
+    fall: { startMD: fall ? fall.start.slice(5) : '08-31', endMD: fall ? fall.end.slice(5) : '01-15' },
+    spring: { startMD: spring ? spring.start.slice(5) : '02-22', endMD: spring ? spring.end.slice(5) : '07-02' }
+  };
+}
+
+function generateSemester(year, term, tpl) {
+  const y2 = year + 1;
+  if (term === 1) {
+    return {
+      id: `${year}-${y2}-1`,
+      name: `${year}-${y2} 学年第一学期（秋季）`,
+      start: `${year}-${tpl.fall.startMD}`,
+      end: `${y2}-${tpl.fall.endMD}`,
+      source: 'estimated'
+    };
+  }
+  return {
+    id: `${year}-${y2}-2`,
+    name: `${year}-${y2} 学年第二学期（春季）`,
+    start: `${y2}-${tpl.spring.startMD}`,
+    end: `${y2}-${tpl.spring.endMD}`,
+    source: 'estimated'
+  };
+}
+
+/**
+ * 学期目录：已发布校历优先（source='calendar'），之后按秋/春两季规律自动推算未来学期（source='estimated'）。
+ * 覆盖到会员到期日（或至少未来 2 年），不写死任何年份；每年新校历录入后自动覆盖推算值。
+ */
+function buildSemesterCatalog({ membership, now = new Date(), user = null, maxTerms = 10 } = {}) {
+  const known = (membership && Array.isArray(membership.SEMESTERS)) ? membership.SEMESTERS : [];
+  const tpl = inferTemplates(membership);
+  const byId = new Map();
+  for (const s of known) byId.set(s.id, { ...s, source: 'calendar' });
+  const lastKnown = known.slice().sort((a, b) => a.start.localeCompare(b.start)).pop();
+  const startYear = lastKnown ? Number(lastKnown.id.slice(0, 4)) : new Date(now).getUTCFullYear();
+  const expire = user && user.isVip === true && user.vipExpireAt ? new Date(user.vipExpireAt) : null;
+  const horizon = new Date(now.getTime() + 2 * 365 * DAY);
+  const target = expire && expire.getTime() > horizon.getTime() ? expire : horizon;
+  const targetYear = new Date(target.getTime() + 180 * DAY).getUTCFullYear();
+  for (let y = startYear; y <= Math.min(targetYear, startYear + 6); y++) {
+    for (const term of [1, 2]) {
+      const g = generateSemester(y, term, tpl);
+      if (!byId.has(g.id)) byId.set(g.id, g);
+    }
+  }
+  const t = now.getTime();
+  return Array.from(byId.values())
+    .filter(s => semesterEnd(s).getTime() >= t - DAY)
+    .sort((a, b) => a.start.localeCompare(b.start))
+    .slice(0, maxTerms);
+}
+
+function findSemester(membership, id, now = new Date(), user = null) {
+  return buildSemesterCatalog({ membership, now, user, maxTerms: 24 }).find(s => s.id === id) || null;
 }
 
 /** 严格处于 [start, end] 才是「当前学期」；寒暑假返回 null */
-function currentSemester(membership, now = new Date()) {
-  if (!membership || !membership.semesterForDate) return null;
-  const s = membership.semesterForDate(now);
-  if (!s) return null;
+function currentSemester(membership, now = new Date(), user = null) {
   const t = now.getTime();
-  if (t < semesterStart(s).getTime() || t > semesterEnd(s).getTime()) return null;
-  return s;
+  return buildSemesterCatalog({ membership, now, user, maxTerms: 24 })
+    .find(s => t >= semesterStart(s).getTime() && t <= semesterEnd(s).getTime()) || null;
 }
 
-/** 按校历顺序取当前学期（假期取即将开始的学期）及其后一个学期，最多 2 个 */
-function presetSemesters(membership, now = new Date()) {
-  const list = (membership && Array.isArray(membership.SEMESTERS)) ? membership.SEMESTERS : [];
-  const anchor = currentSemester(membership, now) || (membership && membership.semesterForDate ? membership.semesterForDate(now) : null);
-  if (!anchor) return [];
-  const idx = list.findIndex(s => s.id === anchor.id);
-  return idx < 0 ? [] : list.slice(idx, idx + 2);
+/** 当前及未来的可预设学期（已发布校历 + 按春秋季推算） */
+function presetSemesters(membership, now = new Date(), user = null) {
+  return buildSemesterCatalog({ membership, now, user });
 }
 
 /** 管理员预设：按学期 id 存日期；兼容旧单日期 deadline（只在其所属学期生效，避免过期后永久拦截） */
@@ -66,7 +116,8 @@ async function getAdminConfig(SystemConfig, membership = null) {
     if (!Object.keys(deadlines).length && v.deadline && membership) {
       const d = parseDayEnd(v.deadline);
       if (d) {
-        const s = findSemester(membership, (membership.semesterForDate ? membership.semesterForDate(d) : {}).id);
+        const s = buildSemesterCatalog({ membership, now: d, maxTerms: 24 })
+          .find(x => d >= semesterStart(x) && d <= semesterEnd(x));
         if (s) deadlines[s.id] = String(v.deadline);
       }
     }
@@ -107,8 +158,9 @@ function getUserTermDeadlines(user, membership) {
   }
   if (user && user.autoSignCustomDeadline && membership) {
     const d = new Date(user.autoSignCustomDeadline);
-    const s = membership.semesterForDate ? membership.semesterForDate(d) : null;
-    if (s && !out[s.id] && d >= semesterStart(s) && d <= semesterEnd(s)) out[s.id] = bjDateKey(d);
+    const s = buildSemesterCatalog({ membership, now: d, maxTerms: 24 })
+      .find(x => d >= semesterStart(x) && d <= semesterEnd(x));
+    if (s && !out[s.id]) out[s.id] = bjDateKey(d);
   }
   return out;
 }
@@ -144,13 +196,13 @@ function semesterDeadline(membership, now = new Date()) {
 
 /** 兼容旧调用：当前系统上限 */
 function getSystemDeadline({ user, now = new Date(), adminCfg, membership } = {}) {
-  const sem = currentSemester(membership, now);
+  const sem = currentSemester(membership, now, user);
   return sem ? systemDeadlineForSemester({ user, now, adminCfg, membership, sem }) : null;
 }
 
 /** 用户实际生效截止日 = 当前学期系统上限与用户该学期自设取最早（用户只能提前停、不能延后停） */
 function effectiveDeadlineForUser({ user, now = new Date(), adminCfg, membership } = {}) {
-  const sem = currentSemester(membership, now);
+  const sem = currentSemester(membership, now, user);
   if (!sem) return null; // 假期不拦截（校历侧）
   const list = [];
   const upper = systemDeadlineForSemester({ user, now, adminCfg, membership, sem });
@@ -167,17 +219,17 @@ function effectiveDeadlineForUser({ user, now = new Date(), adminCfg, membership
 
 /**
  * 用户按学期自设截止日的安全兜底：
- * - 仅允许预设「当前学期 / 下一学期」
- * - 日期须落在该学期校历区间内、晚于当前时间
+ * - 仅允许预设当前及未来学期（已发布校历优先，之后按秋/春两季自动推算）
+ * - 日期须落在该学期区间内、晚于当前时间
  * - 会员到期日须覆盖该学期（upgrade 后立即生效）
  * - 不得晚于该学期系统上限（管理员预设 / 校历学期末 / 会员到期，取最早）
  * - 空值 = 清除该学期自设（始终允许）
  */
 function validateUserTermDeadline({ semesterId, dateStr, now = new Date(), adminCfg, membership, user } = {}) {
-  const sem = findSemester(membership, semesterId);
+  const sem = findSemester(membership, semesterId, now, user);
   if (!sem) return { ok: false, message: '学期不存在' };
-  const presets = presetSemesters(membership, now);
-  if (!presets.some(s => s.id === sem.id)) return { ok: false, message: '仅支持预设当前学期与下一学期' };
+  const presets = presetSemesters(membership, now, user);
+  if (!presets.some(s => s.id === sem.id)) return { ok: false, message: '仅支持预设当前及未来的学期' };
   const raw = String(dateStr == null ? '' : dateStr).trim();
   if (!raw) return { ok: true, date: null, semesterId: sem.id, semester: sem };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return { ok: false, message: '截止日格式应为 YYYY-MM-DD' };
@@ -200,15 +252,15 @@ function validateUserTermDeadline({ semesterId, dateStr, now = new Date(), admin
 
 /** 兼容旧签名 */
 function validateUserDeadline({ semesterId, dateStr, now = new Date(), adminCfg, membership, user } = {}) {
-  const sem = semesterId || (currentSemester(membership, now) || {}).id;
+  const sem = semesterId || (currentSemester(membership, now, user) || {}).id;
   return validateUserTermDeadline({ semesterId: sem, dateStr, now, adminCfg, membership, user });
 }
 
-/** 界面元数据：当前学期 + 下一学期的可预设范围、会员权限、上限与已设值 */
+/** 界面元数据：当前及未来各学期的可预设范围、会员权限、上限与已设值（全部动态生成） */
 function describePresetTerms({ user, now = new Date(), adminCfg, membership } = {}) {
-  const cur = currentSemester(membership, now);
+  const cur = currentSemester(membership, now, user);
   const tomorrowKey = bjDateKey(new Date(now.getTime() + DAY));
-  return presetSemesters(membership, now).map(sem => {
+  const all = presetSemesters(membership, now, user).map(sem => {
     const upper = systemDeadlineForSemester({ user, now, adminCfg, membership, sem });
     const custom = userDeadlineForSemester(user, sem, membership);
     const covered = memberCoversSemester(user, sem);
@@ -222,6 +274,8 @@ function describePresetTerms({ user, now = new Date(), adminCfg, membership } = 
       name: sem.name,
       start: sem.start,
       end: sem.end,
+      source: sem.source || 'calendar',
+      sourceText: sem.source === 'estimated' ? '按春秋季推算，以学校校历通知为准' : '已发布校历',
       isCurrent: !!(cur && cur.id === sem.id),
       covered,
       canSet,
@@ -233,6 +287,10 @@ function describePresetTerms({ user, now = new Date(), adminCfg, membership } = 
       maxLabel: upper ? upper.label : null
     };
   });
+  // 会员不再覆盖的远期学期不再展示；至少保留 2 个（当前 + 下一，便于升级引导）；管理员端不过滤
+  if (!user) return all;
+  const stop = all.findIndex(t => !t.covered && !t.isCurrent);
+  return stop < 0 ? all : all.slice(0, Math.max(2, stop));
 }
 
 /** 自动签到是否被截止日/暂停拦截 */
@@ -361,6 +419,7 @@ async function runDeadlineNotice({
 module.exports = {
   DAY, LEAD_DAYS, TITLE, SUMMARY, CONFIG_KEY, STATE_KEY, REASON_LABEL,
   bjDateKey, formatDateCN, parseDayEnd, semesterStart, semesterEnd,
+  inferTemplates, generateSemester, buildSemesterCatalog,
   currentSemester, presetSemesters, findSemester, getAdminConfig, adminDeadlineForSemester,
   memberCoversSemester, getUserTermDeadlines, userDeadlineForSemester,
   systemDeadlineForSemester, semesterDeadline, getSystemDeadline,

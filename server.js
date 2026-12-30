@@ -3073,7 +3073,7 @@ app.put('/api/auto-sign/deadline', authMiddleware, requireAutoSignAccess, async 
   try {
     const adminCfg = await autoSignDeadlineService.getAdminConfig(SystemConfig, membership);
     const semesterId = String(req.body?.semesterId || '').trim()
-      || (autoSignDeadlineService.currentSemester(membership) || {}).id || '';
+      || (autoSignDeadlineService.currentSemester(membership, new Date(), req.user) || {}).id || '';
     const v = autoSignDeadlineService.validateUserTermDeadline({
       semesterId, dateStr: req.body?.deadline, now: new Date(), adminCfg, membership, user: req.user
     });

@@ -2148,7 +2148,7 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
 
           <div class="field" style="margin-top:16px;">
             <label>按学期预设自动签到截止日（可选，可提前停止）</label>
-            <p style="font-size:12px;color:var(--text-tertiary);margin:0 0 10px;">截止日只能早于会员到期日、校历学期末和管理员设定，不能延后；到期前 3 天会提醒你。升级为学年卡 / 年级卡后，可同时预设下学期。</p>
+            <p style="font-size:12px;color:var(--text-tertiary);margin:0 0 10px;">每年秋季（第一学期）、春季（第二学期）都可以分别预设截止日，只能提前、不能延后，且不晚于会员到期日与管理员设定；到期前 3 天会提醒你。已发布校历优先，未发布学期按春秋季推算，最终以学校校历通知为准。</p>
             <div id="termDeadlinesBox" style="display:flex;flex-direction:column;gap:10px;">加载中…</div>
           </div>
 
@@ -3942,24 +3942,25 @@ function renderTermDeadlines(di) {
   if (!box) return;
   const terms = Array.isArray(di && di.terms) ? di.terms : [];
   if (!terms.length) {
-    box.innerHTML = '<p style="font-size:12px;color:var(--text-tertiary);margin:0;">校历档期未发布，暂不可预设</p>';
+    box.innerHTML = '<p style="font-size:12px;color:var(--text-tertiary);margin:0;">当前暂无可预设的学期，请联系管理员</p>';
     return;
   }
   box.innerHTML = terms.map(t => {
     const status = t.customDateKey
       ? `<span style="color:var(--blue);font-weight:600;">已设 ${escapeHTML(t.customDateKey)}</span>`
       : `<span style="color:var(--text-tertiary);">未预设（默认 ${escapeHTML(t.maxDateText || t.end)}）</span>`;
-    const tag = t.isCurrent ? '本学期' : '下学期';
+    const season = /-1$/.test(t.id) ? '秋季' : '春季';
+    const tag = t.isCurrent ? '本学期' : '未来学期';
     const disabled = t.canSet ? '' : 'disabled';
     const clearBtn = t.customDateKey
       ? `<button type="button" class="btn btn-outline btn-sm" onclick="clearAutoSignDeadline('${escapeHTML(t.id)}')">清除</button>`
       : '';
     return `<div style="padding:12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-        <strong style="font-size:13px;">${escapeHTML(t.name)}<span class="badge" style="margin-left:6px;">${tag}</span></strong>
+        <strong style="font-size:13px;">${escapeHTML(t.name)}<span class="badge" style="margin-left:6px;">${tag} · ${season}</span></strong>
         <span style="font-size:12px;">${status}</span>
       </div>
-      <div style="font-size:12px;color:var(--text-tertiary);margin-bottom:8px;">校历 ${escapeHTML(t.start)} ~ ${escapeHTML(t.end)} · 最晚 ${escapeHTML(t.maxDateText || t.end)}（${escapeHTML(t.maxLabel || '学期结束')}）</div>
+      <div style="font-size:12px;color:var(--text-tertiary);margin-bottom:8px;">${escapeHTML(t.start)} ~ ${escapeHTML(t.end)} · 最晚 ${escapeHTML(t.maxDateText || t.end)}（${escapeHTML(t.maxLabel || '学期结束')}）· ${escapeHTML(t.sourceText || '')}</div>
       ${t.disabledReason ? `<div style="font-size:12px;color:var(--amber);margin-bottom:8px;">${escapeHTML(t.disabledReason)}</div>` : ''}
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
         <input type="date" id="termDeadline_${escapeHTML(t.id)}" value="${escapeHTML(t.customDateKey || '')}" min="${escapeHTML(t.minDateKey)}" max="${escapeHTML(t.maxDateKey || t.end)}" ${disabled} style="max-width:165px;box-shadow:none;">
