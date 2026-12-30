@@ -1793,6 +1793,15 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
       .p-btn:active, .ky-chip:active { transform: scale(.96) !important; }
     }
 
+/* 假期自动签到关闭提醒：醒目但不遮挡按钮 */
+.holiday-tip{ padding:13px 16px; margin-bottom:14px; border-radius:var(--radius-sm); background:#fffbeb !important; border:1px solid #fde68a !important; border-left:4px solid #d97706 !important; color:#92400e !important; font-size:12.5px; line-height:1.7; }
+#holidayAutoSignTip{ display:flex; align-items:flex-start; gap:12px; flex-wrap:wrap; }
+.holiday-tip b{ color:#92400e !important; }
+.holiday-tip > svg{ color:#d97706 !important; }
+.holiday-tip > div{ flex:1; min-width:200px; }
+.holiday-tip > svg{ flex:0 0 auto; margin-top:2px; }
+.holiday-tip button{ flex:0 0 auto; margin-left:auto; padding:5px 12px; border:1px solid #fcd34d !important; border-radius:var(--radius-sm); color:#b45309 !important; background:#fff !important; font-size:12px; cursor:pointer; }
+.holiday-tip #noticeBannerGo{ background:#d97706 !important; color:#fff !important; border-color:#d97706 !important; font-weight:600; }
 </style>
 </head>
 <body>
@@ -1918,9 +1927,10 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
         <button class="net-tip__close" onclick="dismissNetTip()" aria-label="关闭提示">×</button>
       </div>
       <!-- 站内通知横幅（不遮挡按钮） -->
-      <div id="noticeBanner" class="data-retry" style="border-left-color:var(--blue);">
+      <div id="noticeBanner" class="data-retry holiday-tip" style="border-left-color:var(--blue);">
         <svg class="ico" style="color:var(--blue);"><use href="#i-bullhorn"/></svg>
         <div><b id="noticeBannerTitle">系统通知</b>　<span id="noticeBannerBody"></span></div>
+        <button id="noticeBannerGo" class="hidden" onclick="goPage('subscriptions')">去关闭自动签到</button>
         <button onclick="closeNoticeBanner()">关闭</button>
       </div>
       <!-- 公告区（置顶） -->
@@ -2077,6 +2087,13 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
       <div id="page-subscriptions" class="page">
         <h1 class="page-title">自动签到</h1>
         <p class="page-sub">选好日期和时间，每天自动完成晚寝签到。</p>
+
+        <!-- 假期关闭提醒（与本页开关同屏，不遮挡按钮） -->
+        <div id="holidayAutoSignTip" class="holiday-tip hidden">
+          <svg class="ico" style="color:#b45309;"><use href="#i-bullhorn"/></svg>
+          <div><b>假期自动签到关闭提醒</b>　<span id="holidayAutoSignBody">假期将至，自动签到不会自动暂停，建议在本页自行关闭，避免期间收到通知打扰。</span></div>
+          <button onclick="closeHolidayTip()">我知道了</button>
+        </div>
 
         <div id="emailWarningBox"></div>
 
@@ -3026,6 +3043,10 @@ function goPage(page) {
   const tabMap = { dashboard: 'dashboard', subscriptions: 'subscriptions', profile: 'profile', buy: 'buy' };
   const tabTarget = tabMap[page] || 'more';
   document.querySelectorAll('.tab-item').forEach(t => { t.classList.toggle('active', t.dataset.tab === tabTarget); });
+
+  // 假期提醒横幅只在首页显示；自动签到页由本页提醒卡承接，避免同屏重复
+  const nb = document.getElementById('noticeBanner');
+  if (nb && nb.classList.contains('holiday-tip')) nb.classList.toggle('show', page === 'dashboard');
 
   window.scrollTo({ top: 0, behavior: 'smooth' });
   const loader = PAGE_LOADERS[page];
@@ -5190,14 +5211,36 @@ function init() {
 
 // ===== 站内通知：管理员撤销权益 / 金额不符等，下次打开仪表盘弹窗提示（不发邮件） =====
 let noticeQueue = [];
+let activeHolidayTag = '';
 async function loadUserNotices() {
   try {
     const res = await fetch(`${API_BASE}/notices`, { headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}` } });
     const data = await res.json();
     if (!data.success || !Array.isArray(data.notices) || !data.notices.length) return;
-    // 改为顶部横幅展示（2026-12-01）：不再弹全屏遮罩挡住按钮
+    // 顶部横幅展示（2026-12-01 起不再弹全屏遮罩挡按钮）
     const banner = document.getElementById('noticeBanner');
+    const goBtn = document.getElementById('noticeBannerGo');
+    const tip = document.getElementById('holidayAutoSignTip');
+    const holiday = data.notices.find(n => String(n.tag || '').includes('-holiday'));
+    if (holiday) {
+      activeHolidayTag = holiday.tag;
+      if (banner) {
+        banner.classList.add('holiday-tip', 'show');
+        document.getElementById('noticeBannerTitle').textContent = holiday.title || '假期提醒';
+        document.getElementById('noticeBannerBody').textContent = holiday.content || '';
+      }
+      if (goBtn) goBtn.classList.remove('hidden');
+      if (tip) {
+        document.getElementById('holidayAutoSignBody').textContent = holiday.content || '';
+        tip.classList.remove('hidden');
+      }
+      return;
+    }
+    activeHolidayTag = '';
+    if (goBtn) goBtn.classList.add('hidden');
+    if (tip) tip.classList.add('hidden');
     if (banner) {
+      banner.classList.remove('holiday-tip');
       document.getElementById('noticeBannerTitle').textContent = data.notices[0].title || '系统通知';
       document.getElementById('noticeBannerBody').textContent = data.notices.map(n => n.content || '').filter(Boolean).join(' · ').slice(0, 200);
       banner.classList.add('show');
@@ -5218,10 +5261,26 @@ function closeNoticeModal() {
   if (noticeQueue.length) { setTimeout(showNextNotice, 200); return; }
   fetch(`${API_BASE}/notices/clear`, { method: 'POST', headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}` } }).catch(() => { });
 }
+function clearNoticesWithTag(tag) {
+  return fetch(`${API_BASE}/notices/clear`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('token') || ''}` },
+    body: JSON.stringify(tag ? { tag } : {})
+  }).catch(() => {});
+}
 function closeNoticeBanner() {
   const banner = document.getElementById('noticeBanner');
   if (banner) banner.classList.remove('show');
-  fetch(`${API_BASE}/notices/clear`, { method: 'POST', headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}` } }).catch(() => { });
+  const tip = document.getElementById('holidayAutoSignTip');
+  if (tip) tip.classList.add('hidden');
+  clearNoticesWithTag(activeHolidayTag);
+}
+function closeHolidayTip() {
+  const tip = document.getElementById('holidayAutoSignTip');
+  if (tip) tip.classList.add('hidden');
+  const banner = document.getElementById('noticeBanner');
+  if (banner) banner.classList.remove('show');
+  clearNoticesWithTag(activeHolidayTag);
 }
 
 window.addEventListener('pagehide', () => { if (pollingTimer) { clearInterval(pollingTimer); pollingTimer = null; } });

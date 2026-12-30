@@ -17,6 +17,7 @@ const opsService = require('./opsService');
 const aiService = require('./aiService');
 const kaoyanAssistant = require('./kaoyanAssistant');
 const auditService = require('./auditService');
+const holidayNoticeService = require('./holidayNoticeService');
 const fs = require('fs');
 const http = require('http');
 const uploadsDir = path.join(__dirname, 'uploads');
@@ -200,6 +201,7 @@ const userSchema = new mongoose.Schema({
     title: { type: String, default: '' },
     content: { type: String, default: '' },
     level: { type: String, default: 'warning' },
+    tag: { type: String, default: '' },
     createdAt: { type: Date, default: Date.now }
   }],
   role: { type: String, enum: ['user', 'admin'], default: 'user' },
@@ -3092,8 +3094,13 @@ app.get('/api/notices', authMiddleware, async (req, res) => {
 
 app.post('/api/notices/clear', authMiddleware, async (req, res) => {
   try {
-    req.user.notices = [];
-    await req.user.save();
+    const tag = String(req.body?.tag || '');
+    if (tag) {
+      await User.updateOne({ _id: req.user._id }, { $pull: { notices: { tag } } });
+    } else {
+      req.user.notices = [];
+      await req.user.save();
+    }
     res.json({ success: true, message: '已读' });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -7155,6 +7162,29 @@ app.get('/api/admin/cards/export', adminMiddleware, async (req, res) => {
 
 
 // ============ 管理员群发邮件 ============
+// ============ 假期自动签到关闭提醒（按校历自动触发，支持预览与手动发送）============
+function holidayNoticeOpts(dryRun = false, force = false) {
+  return {
+    mongoose, User, SystemConfig, membership, notifyPrefs, wxpusher,
+    resendKey: RESEND_API_KEY, getWxpusherConfig, dryRun, force
+  };
+}
+app.get('/api/admin/holiday-notice/preview', adminMiddleware, async (req, res) => {
+  try {
+    const win = holidayNoticeService.getHolidayWindow(membership.SEMESTERS);
+    const preview = await holidayNoticeService.runHolidayNotice(holidayNoticeOpts(true, false));
+    res.json({ success: true, window: win, preview, title: holidayNoticeService.TITLE, content: holidayNoticeService.CONTENT });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+app.post('/api/admin/holiday-notice', adminMiddleware, async (req, res) => {
+  try {
+    const dryRun = req.body?.dryRun === true;
+    const force = req.body?.force === true;
+    const stat = await holidayNoticeService.runHolidayNotice(holidayNoticeOpts(dryRun, force));
+    res.json({ success: true, ...stat });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
 app.post('/api/admin/send-bulk-email', adminMiddleware, async (req, res) => {
   try {
     const { subject, content, recipients, filterGuest } = req.body;
@@ -7229,6 +7259,11 @@ cron.schedule(AUTO_SIGN_CRON, () => {
 }, { timezone: "Asia/Shanghai" });
 
 cron.schedule('0 10 * * *', () => { checkRenewalReminders().catch(err => console.error('续费提醒任务失败:', err.message)); }, { timezone: "Asia/Shanghai" });
+// 假期自动签到关闭提醒：按校历在学期结束前 7 天至假期结束，每天 09:30 检查，每学期每用户只发一次（站内 + 邮件/微信）
+cron.schedule('30 9 * * *', () => {
+  holidayNoticeService.runHolidayNotice(holidayNoticeOpts(false, false))
+    .catch(err => console.error('假期提醒任务失败:', err.message));
+}, { timezone: "Asia/Shanghai" });
 // 超级管理终端：每天 08:00 自动巡检（服务/域名/磁盘/备份新鲜度），异常推送手机
 cron.schedule('0 8 * * *', () => { opsService.runDailyOpsCheck(mongoose, notifyAdmin).catch(err => console.error('运维巡检失败:', err.message)); }, { timezone: "Asia/Shanghai" });
 // 超级管理终端：每天 03:00 自动逻辑备份（保留最近 7 份）
