@@ -18,6 +18,7 @@ const aiService = require('./aiService');
 const kaoyanAssistant = require('./kaoyanAssistant');
 const auditService = require('./auditService');
 const holidayNoticeService = require('./holidayNoticeService');
+const autoSignDeadlineService = require('./autoSignDeadlineService');
 const fs = require('fs');
 const http = require('http');
 const uploadsDir = path.join(__dirname, 'uploads');
@@ -1098,11 +1099,13 @@ function canCustomSignTime(user) {
 // ===== 会员权益变化时，同步自动签到订阅（开关 + 签到时间）=====
 // 无签到权限 → 关闭自动签到（并记 autoDisabledBySystem，重新有权限时自动恢复）
 // 无自定义时间权限 → 签到时间回落到默认 21:35
-async function reconcileUserSignAccess(user) {
+async function reconcileUserSignAccess(user, adminCfg = null) {
   const out = { disabled: 0, restored: 0, timeReset: 0 };
   if (!user || !user._id) return out;
   try {
-    const access = hasAutoSignAccess(user);
+    const cfg = adminCfg || await autoSignDeadlineService.getAdminConfig(SystemConfig);
+    const access = hasAutoSignAccess(user)
+      && autoSignDeadlineService.checkAutoSignAllowed({ user, adminCfg: cfg, membership }).allowed;
     const canCustom = canCustomSignTime(user);
     const subs = await Subscription.find({ userId: user._id });
     for (const sub of subs) {
@@ -1138,6 +1141,7 @@ async function reconcileUserSignAccess(user) {
 async function reconcileAllSignAccess() {
   const summary = { checked: 0, disabled: 0, restored: 0, timeReset: 0 };
   try {
+    const adminCfg = await autoSignDeadlineService.getAdminConfig(SystemConfig);
     const subs = await Subscription.find({}).populate('userId');
     const seen = new Set();
     for (const sub of subs) {
@@ -1145,7 +1149,7 @@ async function reconcileAllSignAccess() {
       if (!user || seen.has(String(user._id))) continue;
       seen.add(String(user._id));
       summary.checked++;
-      const r = await reconcileUserSignAccess(user);
+      const r = await reconcileUserSignAccess(user, adminCfg);
       summary.disabled += r.disabled;
       summary.restored += r.restored;
       summary.timeReset += r.timeReset;
@@ -1980,13 +1984,14 @@ async function executeAutoSign(options = {}) {
     try { paused = await SystemConfig.findOne({ key: 'auto_sign_paused' }); }
     catch (e) { console.warn('读取签到暂停配置失败，按未暂停继续:', e.message); }
     if (paused && paused.value === true) { console.log('⏸️ 假期暂停自动签到'); return; }
-    return await runAutoSignBatch({ targetTime, planTime });
+    const adminCfg = await autoSignDeadlineService.getAdminConfig(SystemConfig);
+    return await runAutoSignBatch({ targetTime, planTime, adminCfg });
   } finally {
     autoSignLock.finish();
   }
 }
 
-async function runAutoSignBatch({ targetTime, planTime }) {
+async function runAutoSignBatch({ targetTime, planTime, adminCfg = null }) {
   console.log('⏰ 自动签到任务开始:', getBeijingTime());
   resetSignFailPush();
   let userArray = [];
@@ -2023,12 +2028,19 @@ async function runAutoSignBatch({ targetTime, planTime }) {
     // 按用户分组
     const userMap = new Map();
     let skippedNonVip = 0;
+    let skippedDeadline = 0;
+    const cfg = adminCfg || await autoSignDeadlineService.getAdminConfig(SystemConfig);
     for (const sub of todaySubscriptions) {
       const user = sub.userId;
       if (user && user.isActive !== false) {
         // 自动签到仅对有效付费会员开放；手动签到不受此限制
         if (!hasAutoSignAccess(user)) {
           skippedNonVip++;
+          continue;
+        }
+        // 学期自动签到截止日：管理员预设 / 校历学期末 / 会员到期，取最早
+        if (!autoSignDeadlineService.checkAutoSignAllowed({ user, adminCfg: cfg, membership }).allowed) {
+          skippedDeadline++;
           continue;
         }
         if (!userMap.has(user._id.toString())) {
@@ -2040,6 +2052,9 @@ async function runAutoSignBatch({ targetTime, planTime }) {
     
     if (skippedNonVip > 0) {
       console.log(`⏭️ 跳过 ${skippedNonVip} 个非有效VIP用户`);
+    }
+    if (skippedDeadline > 0) {
+      console.log(`⏭️ 跳过 ${skippedDeadline} 个已到自动签到截止日的用户`);
     }
     userArray = Array.from(userMap.entries());
     console.log(`📊 今天需要签到: ${userArray.length} 个用户`);
@@ -3012,7 +3027,19 @@ app.post('/api/subscriptions', authMiddleware, requireAutoSignAccess, async (req
 app.get('/api/auto-sign', authMiddleware, async (req, res) => {
   try {
     const setting = await getAutoSignSetting(req.user._id);
-    res.json({ success: true, setting: formatAutoSignSetting(setting) });
+    const adminCfg = await autoSignDeadlineService.getAdminConfig(SystemConfig);
+    const paused = await SystemConfig.findOne({ key: 'auto_sign_paused' }).lean().catch(() => null);
+    const d = autoSignDeadlineService.effectiveDeadlineForUser({ user: req.user, adminCfg, membership });
+    const deadlineInfo = d ? {
+      date: d.date.toISOString(),
+      dateKey: autoSignDeadlineService.bjDateKey(d.date),
+      dateText: autoSignDeadlineService.formatDateCN(d.date),
+      reason: d.reason,
+      label: d.label,
+      daysLeft: Math.max(0, Math.ceil((d.date.getTime() - Date.now()) / autoSignDeadlineService.DAY)),
+      paused: !!(paused && paused.value === true)
+    } : { date: null, paused: !!(paused && paused.value === true) };
+    res.json({ success: true, setting: formatAutoSignSetting(setting), deadlineInfo });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -7162,6 +7189,51 @@ app.get('/api/admin/cards/export', adminMiddleware, async (req, res) => {
 
 
 // ============ 管理员群发邮件 ============
+// ============ 学期自动签到截止日（管理员预设 + 校历学期末 + 会员到期，取最早）============
+function deadlineNoticeOpts(dryRun = false, force = false) {
+  return {
+    mongoose, User, SystemConfig, membership, notifyPrefs, wxpusher,
+    resendKey: RESEND_API_KEY, getWxpusherConfig, dryRun, force
+  };
+}
+app.get('/api/admin/autosign-deadline', adminMiddleware, async (req, res) => {
+  try {
+    const config = await autoSignDeadlineService.getAdminConfig(SystemConfig);
+    const pausedDoc = await SystemConfig.findOne({ key: 'auto_sign_paused' }).lean().catch(() => null);
+    const preview = await autoSignDeadlineService.runDeadlineNotice(deadlineNoticeOpts(true, false));
+    res.json({
+      success: true, config, paused: !!(pausedDoc && pausedDoc.value === true),
+      preview, leadDays: autoSignDeadlineService.LEAD_DAYS,
+      title: autoSignDeadlineService.TITLE, semesters: membership.SEMESTERS
+    });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+app.put('/api/admin/autosign-deadline', adminMiddleware, async (req, res) => {
+  try {
+    const enabled = req.body?.enabled === true;
+    const deadline = String(req.body?.deadline || '').trim();
+    const note = String(req.body?.note || '').trim().slice(0, 200);
+    if (enabled && deadline && !autoSignDeadlineService.parseDayEnd(deadline)) {
+      return res.status(400).json({ success: false, message: '截止日格式应为 YYYY-MM-DD' });
+    }
+    const value = { enabled, deadline: enabled ? deadline : '', note, updatedAt: new Date().toISOString() };
+    await SystemConfig.updateOne(
+      { key: autoSignDeadlineService.CONFIG_KEY },
+      { $set: { key: autoSignDeadlineService.CONFIG_KEY, value, updatedAt: new Date() } },
+      { upsert: true }
+    );
+    res.json({ success: true, config: value });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+app.post('/api/admin/autosign-deadline/notice', adminMiddleware, async (req, res) => {
+  try {
+    const dryRun = req.body?.dryRun === true;
+    const force = req.body?.force === true;
+    const stat = await autoSignDeadlineService.runDeadlineNotice(deadlineNoticeOpts(dryRun, force));
+    res.json({ success: true, ...stat });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
 // ============ 假期自动签到关闭提醒（按校历自动触发，支持预览与手动发送）============
 function holidayNoticeOpts(dryRun = false, force = false) {
   return {
@@ -7263,6 +7335,11 @@ cron.schedule('0 10 * * *', () => { checkRenewalReminders().catch(err => console
 cron.schedule('30 9 * * *', () => {
   holidayNoticeService.runHolidayNotice(holidayNoticeOpts(false, false))
     .catch(err => console.error('假期提醒任务失败:', err.message));
+}, { timezone: "Asia/Shanghai" });
+// 自动签到到期提醒：每天 09:35 检查未来 3 天内到期的自动签到，按「截止日+学号」幂等
+cron.schedule('35 9 * * *', () => {
+  autoSignDeadlineService.runDeadlineNotice(deadlineNoticeOpts(false, false))
+    .catch(err => console.error('自动签到到期提醒任务失败:', err.message));
 }, { timezone: "Asia/Shanghai" });
 // 超级管理终端：每天 08:00 自动巡检（服务/域名/磁盘/备份新鲜度），异常推送手机
 cron.schedule('0 8 * * *', () => { opsService.runDailyOpsCheck(mongoose, notifyAdmin).catch(err => console.error('运维巡检失败:', err.message)); }, { timezone: "Asia/Shanghai" });

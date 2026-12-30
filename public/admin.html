@@ -1439,6 +1439,22 @@
             </div>
           </div>
           <div class="content-card span-2">
+            <div class="card-header"><h3><i class="fas fa-hourglass-half"></i> 学期自动签到截止日</h3></div>
+            <p class="hint-text" style="margin-bottom:14px;">实际截止日 = <b>管理员预设</b>、<b>校历学期末</b>、<b>会员到期日</b>三者取最早，到点自动停止自动签到（手动签到不受影响）。到期前 3 天按「截止日 + 学号」幂等发送一次「自动签到即将到期」提醒（站内 + 用户已开启的邮件/微信），仅告知服务停止并附续费入口，不是催续费广告。</p>
+            <div class="form-row">
+              <div class="form-group"><label>启用管理员预设</label><select id="deadlineEnabled"><option value="false">否（仅按校历与会员到期）</option><option value="true">是（使用下方日期）</option></select></div>
+              <div class="form-group"><label>预设截止日（北京时间）</label><input type="date" id="deadlineDate"></div>
+              <div class="form-group"><label>备注（可选）</label><input type="text" id="deadlineNote" placeholder="例如：本学期提前收尾"></div>
+            </div>
+            <div class="chip-row" style="margin-top:12px;">
+              <button class="btn btn-primary" onclick="saveAutoSignDeadline()"><i class="fas fa-save"></i> 保存预设</button>
+              <button class="btn btn-outline" onclick="loadAutoSignDeadline()"><i class="fas fa-sync-alt"></i> 刷新预览</button>
+              <button class="btn btn-secondary" onclick="sendDeadlineNotice(this)"><i class="fas fa-paper-plane"></i> 立即发送到期提醒</button>
+              <span id="deadlineResult" style="font-size:13px;color:var(--muted);"></span>
+            </div>
+            <div id="deadlinePreview" class="hint-text" style="margin-top:12px;line-height:1.8;">加载中...</div>
+          </div>
+          <div class="content-card span-2">
             <div class="card-header"><h3><i class="fas fa-bell"></i> 手机实时提醒（WxPusher）</h3></div>
             <p class="hint-text" style="margin-bottom:14px;">签到汇总、<b>每个人签到失败</b>、补签结果、新留言都会<b>立刻推送到手机</b>。为省 Resend 邮件额度，日常不再发邮件，只有「重要的、或推送失败」时才用邮件兜底。填入 WxPusher 的 SPT 令牌后保存，再点「发送测试提醒」验证。</p>
             <div class="chip-row" style="margin-bottom:12px;">
@@ -4047,7 +4063,62 @@
           if (data.configs.invite_reward_days) document.getElementById('inviteRewardDays').value = data.configs.invite_reward_days;
           loadAlertChannels();
         }
+        loadAutoSignDeadline();
       } catch (e) {}
+    }
+
+    async function loadAutoSignDeadline() {
+      try {
+        const res = await fetch(`${API_BASE}/admin/autosign-deadline`, { headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}` } });
+        const d = await res.json();
+        if (!d.success) return;
+        document.getElementById('deadlineEnabled').value = d.config.enabled ? 'true' : 'false';
+        document.getElementById('deadlineDate').value = d.config.deadline || '';
+        document.getElementById('deadlineNote').value = d.config.note || '';
+        const p = d.preview || {};
+        const lastSem = (d.semesters && d.semesters.length) ? d.semesters[d.semesters.length - 1] : null;
+        document.getElementById('deadlinePreview').innerHTML =
+          `当前口径：管理员预设 <b>${d.config.enabled && d.config.deadline ? d.config.deadline : '未启用'}</b>；`
+          + `校历最新学期末 <b>${lastSem ? lastSem.end : '-'}</b>；全局暂停 <b>${d.paused ? '是' : '否'}</b>。`
+          + `<br>未来 ${d.leadDays} 天内到期预览：命中 <b>${p.due || 0}</b> 人，站内 ${p.inApp || 0}、邮件 ${p.email || 0}、微信 ${p.wechat || 0}，已提醒跳过 ${p.skippedDone || 0}。`;
+      } catch (e) {
+        const el = document.getElementById('deadlinePreview');
+        if (el) el.textContent = '截止日配置加载失败，请刷新重试';
+      }
+    }
+
+    async function saveAutoSignDeadline() {
+      const body = {
+        enabled: document.getElementById('deadlineEnabled').value === 'true',
+        deadline: document.getElementById('deadlineDate').value || '',
+        note: document.getElementById('deadlineNote').value || ''
+      };
+      try {
+        const res = await fetch(`${API_BASE}/admin/autosign-deadline`, {
+          method: 'PUT', headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        const d = await res.json();
+        if (d.success) { showToast('学期截止日预设已保存', 'success'); loadAutoSignDeadline(); }
+        else showToast(d.message || '保存失败', 'error');
+      } catch (e) { showToast('网络错误', 'error'); }
+    }
+
+    async function sendDeadlineNotice(btn) {
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch(`${API_BASE}/admin/autosign-deadline/notice`, {
+          method: 'POST', headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({})
+        });
+        const d = await res.json();
+        const el = document.getElementById('deadlineResult');
+        if (d.success && el) el.textContent = `已发送：站内 ${d.inApp} / 邮件 ${d.email} / 微信 ${d.wechat}，跳过 ${d.skippedDone}，失败 ${d.failed}`;
+        else if (el) el.textContent = d.message || '发送失败';
+      } catch (e) {
+        const el = document.getElementById('deadlineResult');
+        if (el) el.textContent = '网络错误';
+      } finally { if (btn) btn.disabled = false; }
     }
 
     async function saveNoticeConfig() {

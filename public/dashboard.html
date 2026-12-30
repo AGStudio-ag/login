@@ -310,6 +310,8 @@ a{color:inherit;text-decoration:none}
 .hero-auto .row-title{ font-size: 13px; font-weight: 500; color: rgba(255,255,255,.92); }
 .hero-auto .row-sub{ font-size: 12px; color: rgba(255,255,255,.58); margin-top: 2px; }
 .hero-auto .row-sub .ico{ color: #93c5fd !important; font-size: 12px; }
+.hero-auto .row-deadline{ font-size: 11.5px; color: rgba(255,255,255,.52); margin-top: 3px; }
+.hero-auto .row-deadline.is-soon{ color: #fcd34d; }
 .hero-auto .badge-success{ background: rgba(16,185,129,.16); color: #6ee7b7; border-color: rgba(16,185,129,.34); }
 .hero-auto .empty{ text-align: left; padding: 0; color: rgba(255,255,255,.62); font-size: 12.5px; line-height: 1.5; }
 .hero-auto .loading{ text-align: left; padding: 0; color: rgba(255,255,255,.45); font-size: 12.5px; }
@@ -3593,12 +3595,17 @@ async function loadActiveSubs(retryCount) {
     };
     activeSubsLoaded = true;
 
+    const di = data.deadlineInfo || null;
     if (!s.enabled) {
       box.innerHTML = '<p class="empty">自动签到未开启</p>';
     } else {
       const dayText = autoSignState.customDays.length ? autoSignState.customDays.map(d => DAY_NAMES[d]).join('、') : '未选择';
+      const soon = di && di.date && Number(di.daysLeft) <= 3;
+      const deadlineHtml = di && di.date
+        ? `<p class="row-deadline${soon ? ' is-soon' : ''}">截止 ${escapeHTML(di.dateText)}（${escapeHTML(di.label)}）${soon ? ' · 即将到期' : ''}</p>`
+        : '';
       box.innerHTML = `<div class="row">
-        <div><div class="row-title">自动签到已开启</div><p class="row-sub"><svg class="ico" style="color:var(--blue);"><use href="#i-clock"/></svg> ${escapeHTML(autoSignState.signTime)} · 每周 ${escapeHTML(dayText)}</p></div>
+        <div><div class="row-title">自动签到已开启</div><p class="row-sub"><svg class="ico" style="color:var(--blue);"><use href="#i-clock"/></svg> ${escapeHTML(autoSignState.signTime)} · 每周 ${escapeHTML(dayText)}</p>${deadlineHtml}</div>
         <span class="badge badge-success">运行中</span>
       </div>`;
     }
