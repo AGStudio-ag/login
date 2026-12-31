@@ -3245,18 +3245,34 @@ app.get('/api/study/overview', authMiddleware, async (req, res) => {
   } catch (e) { res.status(500).json({ success: false, message: e.message }); }
 });
 
-// 手动创建时归属当前学期（与导入数据统一学期口径）；删除时写 ICS 墓碑（订阅流用）
+// 手动创建时归属当前学期（推断来源，未经过用户确认）；删除/撤销用事务保证墓碑与业务数据一致
 function currentTermStamp() {
   const wi = studyService.weekInfo(membership, new Date());
-  return { termId: wi.semester ? wi.semester.id : '', termSource: 'user_confirmed', termConfidence: 1 };
+  return { termId: wi.semester ? wi.semester.id : '', termSource: 'inferred', termConfidence: wi.semester ? 0.9 : 0.5 };
 }
-async function addStudyTombstone(userId, kind, docId, title, seq) {
+async function runStudyTx(fn) {
+  const session = await mongoose.startSession();
   try {
-    await StudyCalendarTombstone.create({
-      userId, kind, docId, title: String(title || '').slice(0, 100), seq: Math.max(1, Number(seq) || 1),
-      deletedAt: new Date(), expireAt: new Date(Date.now() + studyService.TOMBSTONE_DAYS * 86400000)
-    });
-  } catch (e) {}
+    let out;
+    await session.withTransaction(async () => { out = await fn(session); });
+    return out;
+  } finally {
+    await session.endSession();
+  }
+}
+/** 墓碑 upsert（唯一键 userId+kind+docId，重试幂等）；失败必须抛出，不允许静默吞掉 */
+async function upsertStudyTombstone(session, userId, kind, docId, title, seq) {
+  const now = new Date();
+  await StudyCalendarTombstone.updateOne(
+    { userId, kind, docId },
+    {
+      $set: {
+        title: String(title || '').slice(0, 100), seq: Math.max(1, Number(seq) || 1),
+        deletedAt: now, expireAt: new Date(now.getTime() + studyService.TOMBSTONE_DAYS * 86400000)
+      }
+    },
+    { upsert: true, session }
+  );
 }
 
 app.post('/api/study/courses', authMiddleware, async (req, res) => {
@@ -3303,11 +3319,17 @@ app.post('/api/study/courses/batch', authMiddleware, async (req, res) => {
 app.delete('/api/study/courses/:id', authMiddleware, async (req, res) => {
   try {
     if (!/^[a-f0-9]{24}$/i.test(String(req.params.id))) return res.status(400).json({ success: false, message: '无效的课程 ID' });
-    const doc = await StudyCourse.findOne({ _id: req.params.id, userId: req.user._id }).lean();
-    if (!doc) return res.json({ success: true, deleted: 0 });
-    const r = await StudyCourse.deleteOne({ _id: doc._id, userId: req.user._id });
-    if (r.deletedCount === 1) await addStudyTombstone(req.user._id, 'course', doc._id, doc.name, (Number(doc.rev) || 0) + 1);
-    res.json({ success: true, deleted: r.deletedCount });
+    const userId = req.user._id;
+    const out = await runStudyTx(async (session) => {
+      const doc = await StudyCourse.findOne({ _id: req.params.id, userId }).session(session).lean();
+      if (!doc) return { deleted: 0 };
+      const r = await StudyCourse.deleteOne({ _id: doc._id, userId }).session(session);
+      if (r.deletedCount !== 1) return { deleted: 0 };
+      // 墓碑写入失败则整个事务回滚，删除不会单独生效
+      await upsertStudyTombstone(session, userId, 'course', doc._id, doc.name, (Number(doc.rev) || 0) + 1);
+      return { deleted: 1 };
+    });
+    res.json({ success: true, deleted: out.deleted });
   } catch (e) { res.status(500).json({ success: false, message: e.message }); }
 });
 
@@ -3377,11 +3399,16 @@ app.put('/api/study/deadlines/:id', authMiddleware, async (req, res) => {
 app.delete('/api/study/deadlines/:id', authMiddleware, async (req, res) => {
   try {
     if (!/^[a-f0-9]{24}$/i.test(String(req.params.id))) return res.status(400).json({ success: false, message: '无效的待办 ID' });
-    const doc = await StudyDeadline.findOne({ _id: req.params.id, userId: req.user._id }).lean();
-    if (!doc) return res.json({ success: true, deleted: 0 });
-    const r = await StudyDeadline.deleteOne({ _id: doc._id, userId: req.user._id });
-    if (r.deletedCount === 1) await addStudyTombstone(req.user._id, 'deadline', doc._id, doc.title, (Number(doc.rev) || 0) + 1);
-    res.json({ success: true, deleted: r.deletedCount });
+    const userId = req.user._id;
+    const out = await runStudyTx(async (session) => {
+      const doc = await StudyDeadline.findOne({ _id: req.params.id, userId }).session(session).lean();
+      if (!doc) return { deleted: 0 };
+      const r = await StudyDeadline.deleteOne({ _id: doc._id, userId }).session(session);
+      if (r.deletedCount !== 1) return { deleted: 0 };
+      await upsertStudyTombstone(session, userId, 'deadline', doc._id, doc.title, (Number(doc.rev) || 0) + 1);
+      return { deleted: 1 };
+    });
+    res.json({ success: true, deleted: out.deleted });
   } catch (e) { res.status(500).json({ success: false, message: e.message }); }
 });
 
@@ -3660,8 +3687,21 @@ app.post('/api/study/import/preview', authMiddleware, async (req, res) => {
   } catch (e) { res.status(500).json({ success: false, message: e.message }); }
 });
 
+function studyImportExistingResponse(res, existed) {
+  const status = existed.commitStatus || 'completed';
+  if (status === 'processing') {
+    return res.status(409).json({ success: false, code: 'IMPORT_PROCESSING', message: '上一次导入仍在处理中，请稍后重试', batchId: String(existed._id) });
+  }
+  if (status === 'failed') {
+    return res.status(409).json({ success: false, code: 'IMPORT_FAILED', message: '上一次导入失败，请重新解析后再导入', batchId: String(existed._id) });
+  }
+  return res.json({
+    success: true, idempotent: true, batchId: String(existed._id), counts: existed.counts || {},
+    undoStatus: existed.undoStatus || 'none', commitStatus: 'completed'
+  });
+}
+
 app.post('/api/study/import/commit', authMiddleware, async (req, res) => {
-  let batch = null;
   try {
     if (studyImportRateLimited(req.user._id, 'import-commit', 20)) return res.status(429).json({ success: false, message: '导入太频繁了，请稍后再试' });
     const b = req.body || {};
@@ -3671,9 +3711,7 @@ app.post('/api/study/import/commit', authMiddleware, async (req, res) => {
     const idemKey = (typeof b.idempotencyKey === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(b.idempotencyKey)) ? b.idempotencyKey : '';
     if (idemKey) {
       const existed = await StudyImportBatch.findOne({ userId, idempotencyKey: idemKey }).lean();
-      if (existed) {
-        return res.json({ success: true, idempotent: true, batchId: String(existed._id), counts: existed.counts || {}, undoStatus: existed.undoStatus || 'none' });
-      }
+      if (existed) return studyImportExistingResponse(res, existed);
     }
     const text = typeof b.text === 'string' ? b.text : '';
     const term = studyService.resolveImportTerm({
@@ -3692,146 +3730,181 @@ app.post('/api/study/import/commit', authMiddleware, async (req, res) => {
     invalidSkipped += rawDeadlines.length - inDeadlines.length;
     if (!inCourses.length && !inDeadlines.length) return res.status(400).json({ success: false, message: '没有可导入的数据' });
 
-    const nowDate = new Date();
-    const [exC, exD] = await Promise.all([
-      StudyCourse.find({ userId }).lean(),
-      StudyDeadline.find({ userId }).lean()
-    ]);
-    const cMap = new Map(exC.map(x => [studyService.courseDedupeKey(x), x]));
-    const dMaps = buildDeadlineMaps(exD);
-
+    let out;
     try {
-      batch = new StudyImportBatch({
-        userId, source, note: String(b.note || '').slice(0, 120), counts: {}, undoStatus: 'none',
-        expireAt: new Date(nowDate.getTime() + 180 * 86400000) // 未撤销批次保留 180 天（可撤销窗口）
+      // 批次记录与业务数据写入放在同一事务：进程任意一步退出都不会留下半截数据/半截批次
+      out = await runStudyTx(async (session) => {
+        const nowDate = new Date();
+        const [exC, exD] = await Promise.all([
+          StudyCourse.find({ userId }).session(session).lean(),
+          StudyDeadline.find({ userId }).session(session).lean()
+        ]);
+        const cMap = new Map(exC.map(x => [studyService.courseDedupeKey(x), x]));
+        const dMaps = buildDeadlineMaps(exD);
+
+        const batch = new StudyImportBatch({
+          userId, source, note: String(b.note || '').slice(0, 120), counts: {},
+          commitStatus: 'processing', undoStatus: 'none',
+          expireAt: new Date(nowDate.getTime() + 180 * 86400000) // 未撤销批次保留 180 天（可撤销窗口）
+        });
+        if (idemKey) batch.idempotencyKey = idemKey;
+        await batch.save({ session });
+
+        let createdC = 0, createdD = 0, updatedC = 0, updatedD = 0;
+        let duplicateSkipped = 0, limitSkipped = 0, batchDupSkipped = 0, ambiguousCreated = 0;
+        const seenC = new Set(), seenD = new Set();
+        const courseDocs = [], deadlineDocs = [], courseOps = [], deadlineOps = [];
+        const courseSnaps = [], deadlineSnaps = [];
+
+        for (const c of inCourses) {
+          const k = studyService.courseDedupeKey(c);
+          if (seenC.has(k)) { batchDupSkipped++; continue; }
+          seenC.add(k);
+          const existing = cMap.get(k);
+          if (existing) {
+            if (dupMode === 'update') {
+              const curRev = Number(existing.rev) || 0;
+              const afterRev = curRev + 1;
+              courseSnaps.push({
+                id: existing._id, afterRev,
+                before: {
+                  endTime: existing.endTime || '09:40', location: existing.location || '', teacher: existing.teacher || '',
+                  startWeek: Number(existing.startWeek) || 1, endWeek: Number(existing.endWeek) || 18,
+                  note: existing.note || '', source: existing.source || 'manual'
+                }
+              });
+              // 乐观锁：filter 带读取时的 rev，期间被手动修改则更新不命中
+              const revCond = curRev === 0 ? { $or: [{ rev: 0 }, { rev: { $exists: false } }] } : { rev: curRev };
+              courseOps.push({
+                updateOne: {
+                  filter: { _id: existing._id, userId, ...revCond },
+                  update: {
+                    $set: {
+                      endTime: c.endTime, location: c.location, teacher: c.teacher, endWeek: c.endWeek,
+                      note: c.note, source: c.source, updatedAt: nowDate, lastUpdateBatchId: batch._id
+                    },
+                    $inc: { rev: 1 }
+                  }
+                }
+              });
+              updatedC++;
+            } else duplicateSkipped++;
+            continue;
+          }
+          if (exC.length + createdC >= studyService.MAX_COURSES) { limitSkipped++; continue; }
+          courseDocs.push({
+            ...c, userId, importBatchId: batch._id, rev: 0,
+            termSource: term.source, termConfidence: term.confidence
+          });
+          createdC++;
+        }
+
+        for (const d of inDeadlines) {
+          const exactKey = studyService.deadlineDedupeKey(d);
+          if (seenD.has(exactKey)) { batchDupSkipped++; continue; }
+          seenD.add(exactKey);
+          const m = studyService.matchDeadline(dMaps, d);
+          if (m.existing) {
+            if (dupMode === 'update') {
+              const existing = m.existing;
+              const curRev = Number(existing.rev) || 0;
+              const afterRev = curRev + 1;
+              deadlineSnaps.push({
+                id: existing._id, afterRev,
+                before: {
+                  kind: existing.kind || 'homework', course: existing.course || '',
+                  note: existing.note || '', source: existing.source || 'manual'
+                }
+              });
+              const setFields = { kind: d.kind, source: d.source, updatedAt: nowDate, lastUpdateBatchId: batch._id };
+              if (d.course) setFields.course = d.course;
+              if (d.note) setFields.note = d.note;
+              const revCond = curRev === 0 ? { $or: [{ rev: 0 }, { rev: { $exists: false } }] } : { rev: curRev };
+              deadlineOps.push({
+                updateOne: {
+                  filter: { _id: existing._id, userId, ...revCond },
+                  update: { $set: setFields, $inc: { rev: 1 } }
+                }
+              });
+              updatedD++;
+            } else duplicateSkipped++;
+            continue;
+          }
+          if (m.matchType === 'ambiguous') ambiguousCreated++;
+          if (exD.length + createdD >= studyService.MAX_DEADLINES) { limitSkipped++; continue; }
+          deadlineDocs.push({
+            ...d, userId, importBatchId: batch._id, rev: 0,
+            termSource: term.source, termConfidence: term.confidence
+          });
+          createdD++;
+        }
+
+        if (courseDocs.length) {
+          const inserted = await StudyCourse.insertMany(courseDocs, { session });
+          batch.createdCourseIds = inserted.map(x => x._id);
+        }
+        if (deadlineDocs.length) {
+          const inserted = await StudyDeadline.insertMany(deadlineDocs, { session });
+          batch.createdDeadlineIds = inserted.map(x => x._id);
+        }
+        if (courseOps.length) await StudyCourse.bulkWrite(courseOps, { session });
+        if (deadlineOps.length) await StudyDeadline.bulkWrite(deadlineOps, { session });
+
+        // 乐观锁对账：只有确实命中（lastUpdateBatchId=本批 且 rev=afterRev）才算更新成功；否则记为并发冲突
+        const conflicts = [];
+        const appliedCourseSnaps = [];
+        if (courseSnaps.length) {
+          const ids = courseSnaps.map(s => s.id);
+          const cur = await StudyCourse.find({ _id: { $in: ids }, userId }).session(session).select('_id name rev lastUpdateBatchId').lean();
+          const map = new Map(cur.map(x => [String(x._id), x]));
+          for (const s of courseSnaps) {
+            const doc = map.get(String(s.id));
+            const applied = !!doc && String(doc.lastUpdateBatchId) === String(batch._id) && (Number(doc.rev) || 0) === s.afterRev;
+            if (applied) appliedCourseSnaps.push(s);
+            else conflicts.push({ type: 'course', id: String(s.id), title: (doc && doc.name) || '', reason: 'concurrent_modification' });
+          }
+        }
+        const appliedDeadlineSnaps = [];
+        if (deadlineSnaps.length) {
+          const ids = deadlineSnaps.map(s => s.id);
+          const cur = await StudyDeadline.find({ _id: { $in: ids }, userId }).session(session).select('_id title rev lastUpdateBatchId').lean();
+          const map = new Map(cur.map(x => [String(x._id), x]));
+          for (const s of deadlineSnaps) {
+            const doc = map.get(String(s.id));
+            const applied = !!doc && String(doc.lastUpdateBatchId) === String(batch._id) && (Number(doc.rev) || 0) === s.afterRev;
+            if (applied) appliedDeadlineSnaps.push(s);
+            else conflicts.push({ type: 'deadline', id: String(s.id), title: (doc && doc.title) || '', reason: 'concurrent_modification' });
+          }
+        }
+        updatedC = appliedCourseSnaps.length;
+        updatedD = appliedDeadlineSnaps.length;
+        batch.updatedCourses = appliedCourseSnaps.map(s => ({ id: s.id, before: s.before, afterRev: s.afterRev }));
+        batch.updatedDeadlines = appliedDeadlineSnaps.map(s => ({ id: s.id, before: s.before, afterRev: s.afterRev }));
+
+        batch.counts = {
+          createdCourses: createdC, createdDeadlines: createdD,
+          updatedCourses: updatedC, updatedDeadlines: updatedD,
+          skipped: duplicateSkipped + limitSkipped + batchDupSkipped + invalidSkipped,
+          duplicateSkipped, limitSkipped, batchDupSkipped, invalidSkipped, ambiguousCreated,
+          updateConflicts: conflicts.length
+        };
+        batch.commitStatus = 'completed';
+        await batch.save({ session });
+        return {
+          batchId: String(batch._id), counts: batch.counts, conflicts,
+          term: { termId: term.termId, name: term.name, source: term.source, confidence: term.confidence }
+        };
       });
-      if (idemKey) batch.idempotencyKey = idemKey;
-      await batch.save();
-    } catch (err) {
-      if (err && err.code === 11000 && idemKey) {
+    } catch (e) {
+      // 并发相同幂等键：唯一索引冲突后读取先完成的那一批返回
+      if (e && e.code === 11000 && idemKey) {
         const existed = await StudyImportBatch.findOne({ userId, idempotencyKey: idemKey }).lean();
-        if (existed) return res.json({ success: true, idempotent: true, batchId: String(existed._id), counts: existed.counts || {}, undoStatus: existed.undoStatus || 'none' });
+        if (existed) return studyImportExistingResponse(res, existed);
       }
-      throw err;
+      throw e;
     }
-
-    let createdC = 0, createdD = 0, updatedC = 0, updatedD = 0;
-    let duplicateSkipped = 0, limitSkipped = 0, batchDupSkipped = 0, ambiguousCreated = 0;
-    const seenC = new Set(), seenD = new Set();
-    const courseDocs = [], deadlineDocs = [], courseOps = [], deadlineOps = [];
-
-    for (const c of inCourses) {
-      const k = studyService.courseDedupeKey(c);
-      if (seenC.has(k)) { batchDupSkipped++; continue; }
-      seenC.add(k);
-      const existing = cMap.get(k);
-      if (existing) {
-        if (dupMode === 'update') {
-          const afterRev = (Number(existing.rev) || 0) + 1;
-          batch.updatedCourses.push({
-            id: existing._id, afterRev,
-            before: {
-              endTime: existing.endTime || '09:40', location: existing.location || '', teacher: existing.teacher || '',
-              startWeek: Number(existing.startWeek) || 1, endWeek: Number(existing.endWeek) || 18,
-              note: existing.note || '', source: existing.source || 'manual'
-            }
-          });
-          courseOps.push({
-            updateOne: {
-              filter: { _id: existing._id, userId },
-              update: {
-                $set: {
-                  endTime: c.endTime, location: c.location, teacher: c.teacher, endWeek: c.endWeek,
-                  note: c.note, source: c.source, updatedAt: nowDate
-                },
-                $inc: { rev: 1 }
-              }
-            }
-          });
-          updatedC++;
-        } else duplicateSkipped++;
-        continue;
-      }
-      if (exC.length + createdC >= studyService.MAX_COURSES) { limitSkipped++; continue; }
-      courseDocs.push({
-        ...c, userId, importBatchId: batch._id, rev: 0,
-        termSource: term.source, termConfidence: term.confidence
-      });
-      createdC++;
-    }
-
-    for (const d of inDeadlines) {
-      const exactKey = studyService.deadlineDedupeKey(d);
-      if (seenD.has(exactKey)) { batchDupSkipped++; continue; }
-      seenD.add(exactKey);
-      const m = studyService.matchDeadline(dMaps, d);
-      if (m.existing) {
-        if (dupMode === 'update') {
-          const existing = m.existing;
-          const afterRev = (Number(existing.rev) || 0) + 1;
-          batch.updatedDeadlines.push({
-            id: existing._id, afterRev,
-            before: {
-              kind: existing.kind || 'homework', course: existing.course || '',
-              note: existing.note || '', source: existing.source || 'manual'
-            }
-          });
-          const setFields = { kind: d.kind, source: d.source, updatedAt: nowDate };
-          if (d.course) setFields.course = d.course;
-          if (d.note) setFields.note = d.note;
-          deadlineOps.push({
-            updateOne: {
-              filter: { _id: existing._id, userId },
-              update: { $set: setFields, $inc: { rev: 1 } }
-            }
-          });
-          updatedD++;
-        } else duplicateSkipped++;
-        continue;
-      }
-      if (m.matchType === 'ambiguous') ambiguousCreated++;
-      if (exD.length + createdD >= studyService.MAX_DEADLINES) { limitSkipped++; continue; }
-      deadlineDocs.push({
-        ...d, userId, importBatchId: batch._id, rev: 0,
-        termSource: term.source, termConfidence: term.confidence
-      });
-      createdD++;
-    }
-
-    if (courseDocs.length) {
-      const inserted = await StudyCourse.insertMany(courseDocs);
-      batch.createdCourseIds = inserted.map(x => x._id);
-    }
-    if (deadlineDocs.length) {
-      const inserted = await StudyDeadline.insertMany(deadlineDocs);
-      batch.createdDeadlineIds = inserted.map(x => x._id);
-    }
-    if (courseOps.length) await StudyCourse.bulkWrite(courseOps);
-    if (deadlineOps.length) await StudyDeadline.bulkWrite(deadlineOps);
-
-    batch.counts = {
-      createdCourses: createdC, createdDeadlines: createdD,
-      updatedCourses: updatedC, updatedDeadlines: updatedD,
-      skipped: duplicateSkipped + limitSkipped + batchDupSkipped + invalidSkipped,
-      duplicateSkipped, limitSkipped, batchDupSkipped, invalidSkipped, ambiguousCreated
-    };
-    await batch.save();
-    res.json({
-      success: true, batchId: String(batch._id), counts: batch.counts,
-      term: { termId: term.termId, name: term.name, source: term.source, confidence: term.confidence }
-    });
-  } catch (e) {
-    if (batch && batch._id) {
-      try {
-        await StudyCourse.deleteMany({ userId: req.user._id, importBatchId: batch._id });
-        await StudyDeadline.deleteMany({ userId: req.user._id, importBatchId: batch._id });
-        batch.undoStatus = 'failed';
-        batch.counts = { ...(batch.counts || {}), error: String(e.message || e).slice(0, 200) };
-        await batch.save();
-      } catch (_) { }
-    }
-    res.status(500).json({ success: false, message: e.message });
-  }
+    res.json({ success: true, commitStatus: 'completed', ...out });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
 });
 
 const STUDY_UNDO_LEASE_MS = 5 * 60 * 1000;
@@ -3840,134 +3913,160 @@ app.post('/api/study/import/batches/:id/undo', authMiddleware, async (req, res) 
     if (!/^[a-f0-9]{24}$/i.test(String(req.params.id))) return res.status(400).json({ success: false, message: '无效的批次 ID' });
     if (studyImportRateLimited(req.user._id, 'import-undo', 10)) return res.status(429).json({ success: false, message: '撤销操作太频繁了，请稍后再试' });
     const userId = req.user._id;
-    const now = new Date();
-    const leaseCut = new Date(now.getTime() - STUDY_UNDO_LEASE_MS);
-    // 原子抢占：none/partial/failed 可撤销；undoing 租约超 5 分钟可安全接管
-    const batch = await StudyImportBatch.findOneAndUpdate(
-      {
-        _id: req.params.id, userId,
-        $or: [
-          { undoStatus: { $in: ['none', 'partial', 'failed'] } },
-          { undoStatus: 'undoing', undoStartedAt: { $lt: leaseCut } },
-          { undoStatus: { $exists: false }, undone: { $ne: true } }
-        ]
-      },
-      { $set: { undoStatus: 'undoing', undoStartedAt: now } },
-      { new: true }
-    );
-    if (!batch) {
-      const existing = await StudyImportBatch.findOne({ _id: req.params.id, userId }).lean();
-      if (!existing) return res.status(404).json({ success: false, message: '导入批次不存在' });
-      if (existing.undoStatus === 'undone' || existing.undone === true) return res.status(400).json({ success: false, message: '该批次已撤销' });
-      if (existing.undoStatus === 'undoing') return res.status(409).json({ success: false, message: '撤销正在进行中，请稍后再试' });
-      return res.status(409).json({ success: false, message: '当前状态无法撤销，请稍后重试', undoStatus: existing.undoStatus || 'none' });
+    const pre = await StudyImportBatch.findOne({ _id: req.params.id, userId }).lean();
+    if (!pre) return res.status(404).json({ success: false, message: '导入批次不存在' });
+    if (pre.commitStatus === 'processing') return res.status(409).json({ success: false, code: 'IMPORT_PROCESSING', message: '导入仍在处理中，完成后才能撤销' });
+    if (pre.commitStatus === 'failed') return res.status(409).json({ success: false, code: 'IMPORT_FAILED', message: '该批次导入失败，无需撤销' });
+    if (pre.undoStatus === 'undone' || pre.undone === true) return res.status(400).json({ success: false, message: '该批次已撤销' });
+    const leaseCut = new Date(Date.now() - STUDY_UNDO_LEASE_MS);
+    if (pre.undoStatus === 'undoing' && pre.undoStartedAt && new Date(pre.undoStartedAt).getTime() >= leaseCut.getTime()) {
+      return res.status(409).json({ success: false, code: 'UNDO_IN_PROGRESS', message: '撤销正在进行中，请稍后再试' });
     }
-
-    const report = { deletedCourses: 0, deletedDeadlines: 0, restoredCourses: 0, restoredDeadlines: 0, conflicts: [], alreadyGone: [] };
-    const tombstones = [];
+    const leaseId = crypto.randomBytes(12).toString('hex');
+    let result;
     try {
-      // 1) 本批新增的课程：仅 rev===0（创建后从未被修改）才删除
-      const ccIds = (batch.createdCourseIds || []).map(String);
-      if (ccIds.length) {
-        const docs = await StudyCourse.find({ _id: { $in: ccIds }, userId }).lean();
-        const map = new Map(docs.map(d => [String(d._id), d]));
-        for (const id of ccIds) {
-          const doc = map.get(id);
-          if (!doc) { report.alreadyGone.push({ type: 'course', id }); continue; }
-          if ((Number(doc.rev) || 0) === 0) {
-            const r = await StudyCourse.deleteOne({ _id: doc._id, userId, $or: [{ rev: 0 }, { rev: { $exists: false } }] });
-            if (r.deletedCount === 1) {
-              report.deletedCourses++;
-              tombstones.push({ userId, kind: 'course', docId: doc._id, title: doc.name || '', seq: (Number(doc.rev) || 0) + 1, deletedAt: new Date(), expireAt: new Date(Date.now() + studyService.TOMBSTONE_DAYS * 86400000) });
+      // 整个撤销在一个事务内：抢占（写入 fencing token）→ 删除/还原/墓碑 → 带 leaseId 条件写最终状态。
+      // 旧执行者租约失效后既无法通过最终写入条件，也无法提交事务（其写入随事务回滚）。
+      result = await runStudyTx(async (session) => {
+        const tnow = new Date();
+        const batch = await StudyImportBatch.findOneAndUpdate(
+          {
+            _id: req.params.id, userId,
+            $and: [
+              { $or: [{ commitStatus: 'completed' }, { commitStatus: { $exists: false } }] },
+              {
+                $or: [
+                  { undoStatus: { $in: ['none', 'partial', 'failed'] } },
+                  { undoStatus: 'undoing', undoStartedAt: { $lt: leaseCut } },
+                  { undoStatus: { $exists: false }, undone: { $ne: true } }
+                ]
+              }
+            ]
+          },
+          { $set: { undoStatus: 'undoing', undoStartedAt: tnow, undoLeaseId: leaseId } },
+          { new: true, session }
+        );
+        if (!batch) {
+          const err = new Error('UNDO_CLAIM_FAILED'); err.undoClaimFailed = true; throw err;
+        }
+
+        const report = { deletedCourses: 0, deletedDeadlines: 0, restoredCourses: 0, restoredDeadlines: 0, conflicts: [], alreadyGone: [] };
+
+        // 1) 本批新增的课程：仅 rev===0（创建后从未被修改）才删除；删除与墓碑 upsert 同一事务
+        const ccIds = (batch.createdCourseIds || []).map(String);
+        if (ccIds.length) {
+          const docs = await StudyCourse.find({ _id: { $in: ccIds }, userId }).session(session).lean();
+          const map = new Map(docs.map(d => [String(d._id), d]));
+          for (const id of ccIds) {
+            const doc = map.get(id);
+            if (!doc) { report.alreadyGone.push({ type: 'course', id }); continue; }
+            if ((Number(doc.rev) || 0) === 0) {
+              const r = await StudyCourse.deleteOne({ _id: doc._id, userId, $or: [{ rev: 0 }, { rev: { $exists: false } }] }).session(session);
+              if (r.deletedCount === 1) {
+                report.deletedCourses++;
+                await upsertStudyTombstone(session, userId, 'course', doc._id, doc.name || '', 1);
+              } else {
+                report.conflicts.push({ type: 'course', id, title: doc.name || '', reason: 'modified_after_import' });
+              }
             } else {
               report.conflicts.push({ type: 'course', id, title: doc.name || '', reason: 'modified_after_import' });
             }
-          } else {
-            report.conflicts.push({ type: 'course', id, title: doc.name || '', reason: 'modified_after_import' });
           }
         }
-      }
-      // 2) 本批更新过的课程：仅当当前 rev === afterRev（或已等于 before，说明本批已还原）才还原
-      for (const u of (batch.updatedCourses || [])) {
-        const doc = await StudyCourse.findOne({ _id: u.id, userId }).lean();
-        if (!doc) { report.alreadyGone.push({ type: 'course', id: String(u.id) }); continue; }
-        const before = u.before || {};
-        const curRev = Number(doc.rev) || 0;
-        let canRestore = false;
-        if (u.afterRev != null) canRestore = curRev === Number(u.afterRev);
-        else canRestore = new Date(doc.updatedAt || 0).getTime() <= new Date(batch.createdAt).getTime() + 1000; // legacy 批次
-        if (!canRestore && studyService.courseBeforeMatches(doc, before)) canRestore = true; // 幂等重试：本批已还原
-        if (canRestore) {
-          const filter = { _id: doc._id, userId };
-          if (u.afterRev != null) filter.rev = curRev;
-          else filter.$or = [{ rev: curRev }, { rev: { $exists: false } }];
-          const rr = await StudyCourse.updateOne(filter, { $set: { ...courseBeforeSet(before), updatedAt: new Date() }, $inc: { rev: 1 } });
-          if (rr && rr.matchedCount === 1) report.restoredCourses++;
-          else report.conflicts.push({ type: 'course', id: String(doc._id), title: doc.name || '', reason: 'superseded_by_later_change' });
-        } else {
-          report.conflicts.push({ type: 'course', id: String(doc._id), title: doc.name || '', reason: 'superseded_by_later_change' });
+        // 2) 本批更新过的课程：仅当当前 rev === afterRev（或已等于 before，说明本批已还原）才还原，filter 带 rev 条件
+        for (const u of (batch.updatedCourses || [])) {
+          const doc = await StudyCourse.findOne({ _id: u.id, userId }).session(session).lean();
+          if (!doc) { report.alreadyGone.push({ type: 'course', id: String(u.id) }); continue; }
+          const before = u.before || {};
+          const curRev = Number(doc.rev) || 0;
+          let canRestore = false;
+          if (u.afterRev != null) canRestore = curRev === Number(u.afterRev);
+          else canRestore = new Date(doc.updatedAt || 0).getTime() <= new Date(batch.createdAt).getTime() + 1000; // legacy 批次
+          if (!canRestore && studyService.courseBeforeMatches(doc, before)) canRestore = true; // 幂等重试：本批已还原
+          if (canRestore) {
+            const filter = { _id: doc._id, userId };
+            if (u.afterRev != null) filter.rev = curRev;
+            else filter.$or = [{ rev: curRev }, { rev: { $exists: false } }];
+            const rr = await StudyCourse.updateOne(filter, {
+              $set: { ...courseBeforeSet(before), updatedAt: new Date(), lastUpdateBatchId: null }, $inc: { rev: 1 }
+            }).session(session);
+            if (rr && rr.matchedCount === 1) report.restoredCourses++;
+            else report.conflicts.push({ type: 'course', id: String(doc._id), title: doc.name || '', reason: 'superseded_by_later_change' });
+          } else {
+            report.conflicts.push({ type: 'course', id: String(doc._id), title: doc.name || '', reason: 'superseded_by_later_change' });
+          }
         }
-      }
-      // 3) 本批新增的待办
-      const ddIds = (batch.createdDeadlineIds || []).map(String);
-      if (ddIds.length) {
-        const docs = await StudyDeadline.find({ _id: { $in: ddIds }, userId }).lean();
-        const map = new Map(docs.map(d => [String(d._id), d]));
-        for (const id of ddIds) {
-          const doc = map.get(id);
-          if (!doc) { report.alreadyGone.push({ type: 'deadline', id }); continue; }
-          if ((Number(doc.rev) || 0) === 0) {
-            const r = await StudyDeadline.deleteOne({ _id: doc._id, userId, $or: [{ rev: 0 }, { rev: { $exists: false } }] });
-            if (r.deletedCount === 1) {
-              report.deletedDeadlines++;
-              tombstones.push({ userId, kind: 'deadline', docId: doc._id, title: doc.title || '', seq: (Number(doc.rev) || 0) + 1, deletedAt: new Date(), expireAt: new Date(Date.now() + studyService.TOMBSTONE_DAYS * 86400000) });
+        // 3) 本批新增的待办
+        const ddIds = (batch.createdDeadlineIds || []).map(String);
+        if (ddIds.length) {
+          const docs = await StudyDeadline.find({ _id: { $in: ddIds }, userId }).session(session).lean();
+          const map = new Map(docs.map(d => [String(d._id), d]));
+          for (const id of ddIds) {
+            const doc = map.get(id);
+            if (!doc) { report.alreadyGone.push({ type: 'deadline', id }); continue; }
+            if ((Number(doc.rev) || 0) === 0) {
+              const r = await StudyDeadline.deleteOne({ _id: doc._id, userId, $or: [{ rev: 0 }, { rev: { $exists: false } }] }).session(session);
+              if (r.deletedCount === 1) {
+                report.deletedDeadlines++;
+                await upsertStudyTombstone(session, userId, 'deadline', doc._id, doc.title || '', 1);
+              } else {
+                report.conflicts.push({ type: 'deadline', id, title: doc.title || '', reason: 'modified_after_import' });
+              }
             } else {
               report.conflicts.push({ type: 'deadline', id, title: doc.title || '', reason: 'modified_after_import' });
             }
-          } else {
-            report.conflicts.push({ type: 'deadline', id, title: doc.title || '', reason: 'modified_after_import' });
           }
         }
-      }
-      // 4) 本批更新过的待办
-      for (const u of (batch.updatedDeadlines || [])) {
-        const doc = await StudyDeadline.findOne({ _id: u.id, userId }).lean();
-        if (!doc) { report.alreadyGone.push({ type: 'deadline', id: String(u.id) }); continue; }
-        const before = u.before || {};
-        const curRev = Number(doc.rev) || 0;
-        let canRestore = false;
-        if (u.afterRev != null) canRestore = curRev === Number(u.afterRev);
-        else canRestore = new Date(doc.updatedAt || 0).getTime() <= new Date(batch.createdAt).getTime() + 1000;
-        if (!canRestore && studyService.deadlineBeforeMatches(doc, before)) canRestore = true;
-        if (canRestore) {
-          const filter = { _id: doc._id, userId };
-          if (u.afterRev != null) filter.rev = curRev;
-          else filter.$or = [{ rev: curRev }, { rev: { $exists: false } }];
-          const rr = await StudyDeadline.updateOne(filter, { $set: { ...deadlineBeforeSet(before), updatedAt: new Date() }, $inc: { rev: 1 } });
-          if (rr && rr.matchedCount === 1) report.restoredDeadlines++;
-          else report.conflicts.push({ type: 'deadline', id: String(doc._id), title: doc.title || '', reason: 'superseded_by_later_change' });
-        } else {
-          report.conflicts.push({ type: 'deadline', id: String(doc._id), title: doc.title || '', reason: 'superseded_by_later_change' });
+        // 4) 本批更新过的待办
+        for (const u of (batch.updatedDeadlines || [])) {
+          const doc = await StudyDeadline.findOne({ _id: u.id, userId }).session(session).lean();
+          if (!doc) { report.alreadyGone.push({ type: 'deadline', id: String(u.id) }); continue; }
+          const before = u.before || {};
+          const curRev = Number(doc.rev) || 0;
+          let canRestore = false;
+          if (u.afterRev != null) canRestore = curRev === Number(u.afterRev);
+          else canRestore = new Date(doc.updatedAt || 0).getTime() <= new Date(batch.createdAt).getTime() + 1000;
+          if (!canRestore && studyService.deadlineBeforeMatches(doc, before)) canRestore = true;
+          if (canRestore) {
+            const filter = { _id: doc._id, userId };
+            if (u.afterRev != null) filter.rev = curRev;
+            else filter.$or = [{ rev: curRev }, { rev: { $exists: false } }];
+            const rr = await StudyDeadline.updateOne(filter, {
+              $set: { ...deadlineBeforeSet(before), updatedAt: new Date(), lastUpdateBatchId: null }, $inc: { rev: 1 }
+            }).session(session);
+            if (rr && rr.matchedCount === 1) report.restoredDeadlines++;
+            else report.conflicts.push({ type: 'deadline', id: String(doc._id), title: doc.title || '', reason: 'superseded_by_later_change' });
+          } else {
+            report.conflicts.push({ type: 'deadline', id: String(doc._id), title: doc.title || '', reason: 'superseded_by_later_change' });
+          }
         }
-      }
-      if (tombstones.length) await studyService.StudyCalendarTombstone.insertMany(tombstones).catch(() => { });
-    } catch (inner) {
-      await StudyImportBatch.updateOne({ _id: batch._id, userId }, { $set: { undoStatus: 'failed', undoStartedAt: null } }).catch(() => { });
-      throw inner;
-    }
 
-    batch.undoStatus = 'undone';
-    batch.undone = true;
-    batch.undoneAt = new Date();
-    batch.undoStartedAt = null;
-    batch.undoReport = report;
-    batch.expireAt = new Date(Date.now() + 30 * 86400000);
-    await batch.save();
-    const kept = report.conflicts.length;
+        // 最终状态必须带 fencing token 条件；条件不命中会抛错并让整个事务回滚
+        const fin = await StudyImportBatch.updateOne(
+          { _id: batch._id, userId, undoStatus: 'undoing', undoLeaseId: leaseId },
+          {
+            $set: {
+              undoStatus: 'undone', undone: true, undoneAt: new Date(), undoStartedAt: null,
+              undoReport: report, expireAt: new Date(Date.now() + 30 * 86400000)
+            }
+          },
+          { session }
+        );
+        if (!fin || fin.matchedCount !== 1) {
+          const err = new Error('UNDO_LEASE_LOST'); err.undoLeaseLost = true; throw err;
+        }
+        return { report, counts: batch.counts || {} };
+      });
+    } catch (e) {
+      if (e && e.undoClaimFailed) return res.status(409).json({ success: false, code: 'UNDO_CLAIM_FAILED', message: '批次状态已变化（可能已被撤销或被其他请求接管），请刷新后重试' });
+      if (e && e.undoLeaseLost) return res.status(409).json({ success: false, code: 'UNDO_LEASE_LOST', message: '撤销租约已失效，本次改动已回滚，请重试' });
+      throw e;
+    }
+    const kept = (result.report.conflicts || []).length;
     res.json({
       success: true,
       message: kept ? `已撤销本次导入；${kept} 项因导入后被修改或已被后续批次更新而保留当前值` : '已撤销本次导入',
-      undoStatus: 'undone', report, counts: batch.counts
+      undoStatus: 'undone', report: result.report, counts: result.counts
     });
   } catch (e) { res.status(500).json({ success: false, message: e.message }); }
 });
@@ -3975,7 +4074,7 @@ app.post('/api/study/import/batches/:id/undo', authMiddleware, async (req, res) 
 app.get('/api/study/import/batches', authMiddleware, async (req, res) => {
   try {
     const batches = await StudyImportBatch.find({ userId: req.user._id }).sort({ createdAt: -1 }).limit(5)
-      .select('source note counts undone undoStatus undoReport createdAt').lean();
+      .select('source note counts undone commitStatus undoStatus undoReport createdAt').lean();
     res.json({ success: true, batches });
   } catch (e) { res.status(500).json({ success: false, message: e.message }); }
 });

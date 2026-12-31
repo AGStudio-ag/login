@@ -26,6 +26,8 @@ const studyCourseSchema = new mongoose.Schema({
   termConfidence: { type: Number, min: 0, max: 1, default: 0 },
   // 记录版本（A2/A13）：每次实际修改 +1；同时作为 ICS 的 SEQUENCE
   rev: { type: Number, default: 0 },
+  // 最近一次被导入批次更新的批次 id（提交后冲突核对 + 按 importBatchId 找回本批写入的数据）
+  lastUpdateBatchId: { type: mongoose.Schema.Types.ObjectId, default: null },
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now }
 });
@@ -46,6 +48,7 @@ const studyDeadlineSchema = new mongoose.Schema({
   termSource: { type: String, enum: ['inferred', 'user_confirmed', 'imported', 'legacy'], default: 'inferred' },
   termConfidence: { type: Number, min: 0, max: 1, default: 0 },
   rev: { type: Number, default: 0 },
+  lastUpdateBatchId: { type: mongoose.Schema.Types.ObjectId, default: null },
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now }
 });
@@ -111,8 +114,12 @@ const studyImportBatchSchema = new mongoose.Schema({
   updatedDeadlines: [{ id: mongoose.Schema.Types.ObjectId, before: mongoose.Schema.Types.Mixed, afterRev: mongoose.Schema.Types.Mixed }],
   counts: mongoose.Schema.Types.Mixed,
   undone: { type: Boolean, default: false },
+  // 提交生命周期：仅 completed 批次允许撤销；processing 时同幂等键返回处理中
+  commitStatus: { type: String, enum: ['processing', 'completed', 'failed'], default: 'processing' },
   idempotencyKey: { type: String },
   undoStatus: { type: String, enum: ['none', 'undoing', 'undone', 'partial', 'failed'], default: 'none' },
+  // 撤销租约 fencing token：每次抢占/接管生成新值，最终状态更新必须带该条件
+  undoLeaseId: { type: String, default: null },
   undoStartedAt: { type: Date, default: null },
   undoneAt: { type: Date, default: null },
   undoReport: { type: mongoose.Schema.Types.Mixed, default: null },
@@ -121,8 +128,9 @@ const studyImportBatchSchema = new mongoose.Schema({
 });
 studyImportBatchSchema.index({ userId: 1, createdAt: -1 });
 studyImportBatchSchema.index({ expireAt: 1 }, { expireAfterSeconds: 0 });
+// 仅非空字符串幂等键参与唯一约束（空字符串/缺失值不冲突）
 studyImportBatchSchema.index({ userId: 1, idempotencyKey: 1 }, {
-  unique: true, partialFilterExpression: { idempotencyKey: { $type: 'string' } }
+  unique: true, partialFilterExpression: { idempotencyKey: { $type: 'string', $gt: '' } }
 });
 const StudyImportBatch = mongoose.model('StudyImportBatch', studyImportBatchSchema);
 
@@ -138,6 +146,8 @@ const studyCalendarTombstoneSchema = new mongoose.Schema({
 });
 studyCalendarTombstoneSchema.index({ expireAt: 1 }, { expireAfterSeconds: 0 });
 studyCalendarTombstoneSchema.index({ userId: 1, deletedAt: -1 });
+// 稳定唯一键：同一用户 + 类型 + 文档 只保留一条墓碑，重试幂等
+studyCalendarTombstoneSchema.index({ userId: 1, kind: 1, docId: 1 }, { unique: true });
 const StudyCalendarTombstone = mongoose.model('StudyCalendarTombstone', studyCalendarTombstoneSchema);
 
 function pad2(n) { return String(n).padStart(2, '0'); }

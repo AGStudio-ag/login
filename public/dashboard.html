@@ -4550,6 +4550,7 @@ async function commitStudyImport() {
       let msg = `导入完成：课程 +${c.createdCourses || 0}、待办 +${c.createdDeadlines || 0}`;
       if ((c.updatedCourses || 0) + (c.updatedDeadlines || 0)) msg += `、更新 ${(c.updatedCourses || 0) + (c.updatedDeadlines || 0)}`;
       if (c.skipped) msg += `、跳过 ${c.skipped}`;
+      if (c.updateConflicts) msg += `；${c.updateConflicts} 条因并发修改未更新`;
       showToast(msg, 'success');
       const pv = document.getElementById('impPreview'); if (pv) pv.classList.add('hidden');
       const ta = document.getElementById('impText'); if (ta) ta.value = '';
@@ -4560,7 +4561,9 @@ async function commitStudyImport() {
       loadImportBatches();
     } else showToast((r && r.message) || '导入失败', 'error');
   } catch (e) {
-    // 失败时保留 studyImportIdemKey，重试复用同一个 key，服务端保证不会产生两个批次
+    // 明确失败（400/5xx）时重置幂等键；网络错误与处理中(409)/限流(429) 保留同一 key，重试时复用
+    const st = e && e.status;
+    if (st && st !== 409 && st !== 429) studyImportIdemKey = '';
     showToast((e && e.message) || '导入失败', 'error');
   } finally {
     studyImportSubmitting = false;
