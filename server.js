@@ -20,7 +20,7 @@ const auditService = require('./auditService');
 const holidayNoticeService = require('./holidayNoticeService');
 const autoSignDeadlineService = require('./autoSignDeadlineService');
 const studyService = require('./studyService');
-const { StudyCourse, StudyDeadline, StudyPlan, StudySession, StudyMistake } = studyService;
+const { StudyCourse, StudyDeadline, StudyPlan, StudySession, StudyMistake, StudyImportBatch } = studyService;
 const fs = require('fs');
 const http = require('http');
 const uploadsDir = path.join(__dirname, 'uploads');
@@ -3518,6 +3518,175 @@ app.post('/api/study/mistakes/:id/ai-explain', authMiddleware, async (req, res) 
     await doc.save();
     res.json({ success: true, analysis: doc.analysis, mistake: doc });
   } catch (e) { res.status(502).json({ success: false, message: 'AI 暂时不可用：' + (e.message || '未知错误') }); }
+});
+
+// ============ 统一导入中心（阶段一：粘贴/CSV 导入 → 预览 → 确认 → 批次撤销；ICS 导出）============
+app.post('/api/study/import/preview', authMiddleware, async (req, res) => {
+  try {
+    const b = req.body || {};
+    const source = studyService.IMPORT_SOURCES.includes(b.source) ? b.source : 'paste';
+    let parsed = { courses: [], deadlines: [], errors: [] };
+    if (typeof b.text === 'string' && b.text.trim()) parsed = studyService.parseImportText(b.text);
+    const rawCourses = [...parsed.courses, ...(Array.isArray(b.courses) ? b.courses : [])];
+    const rawDeadlines = [...parsed.deadlines, ...(Array.isArray(b.deadlines) ? b.deadlines : [])];
+
+    const seenC = new Set(), seenD = new Set();
+    const normC = [];
+    for (const c of rawCourses) {
+      const n = studyService.normalizeCourseItem(c, source);
+      if (!n) continue;
+      const k = studyService.courseDedupeKey(n);
+      if (seenC.has(k)) continue;
+      seenC.add(k); normC.push(n);
+    }
+    const normD = [];
+    for (const d of rawDeadlines) {
+      const n = studyService.normalizeDeadlineItem(d, source);
+      if (!n) continue;
+      const k = studyService.deadlineDedupeKey(n);
+      if (seenD.has(k)) continue;
+      seenD.add(k); normD.push(n);
+    }
+
+    const [exC, exD] = await Promise.all([
+      StudyCourse.find({ userId: req.user._id }).select('name dayOfWeek startTime').lean(),
+      StudyDeadline.find({ userId: req.user._id }).select('title dueAt').lean()
+    ]);
+    const cMap = new Map(exC.map(x => [studyService.courseDedupeKey(x), String(x._id)]));
+    const dMap = new Map(exD.map(x => [studyService.deadlineDedupeKey(x), String(x._id)]));
+    const courses = normC.map(c => {
+      const k = studyService.courseDedupeKey(c);
+      return { ...c, duplicate: cMap.has(k), existingId: cMap.get(k) || null };
+    });
+    const deadlines = normD.map(d => {
+      const k = studyService.deadlineDedupeKey(d);
+      return { ...d, duplicate: dMap.has(k), existingId: dMap.get(k) || null };
+    });
+    res.json({
+      success: true, source, courses, deadlines, errors: parsed.errors || [],
+      counts: {
+        courses: courses.length, deadlines: deadlines.length,
+        duplicates: courses.filter(x => x.duplicate).length + deadlines.filter(x => x.duplicate).length
+      }
+    });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+app.post('/api/study/import/commit', authMiddleware, async (req, res) => {
+  try {
+    const b = req.body || {};
+    const source = studyService.IMPORT_SOURCES.includes(b.source) ? b.source : 'paste';
+    const dupMode = b.duplicateMode === 'update' ? 'update' : 'skip';
+    const inCourses = (Array.isArray(b.courses) ? b.courses : []).map(c => studyService.normalizeCourseItem(c, source)).filter(Boolean);
+    const inDeadlines = (Array.isArray(b.deadlines) ? b.deadlines : []).map(d => studyService.normalizeDeadlineItem(d, source)).filter(Boolean);
+    if (!inCourses.length && !inDeadlines.length) return res.status(400).json({ success: false, message: '没有可导入的数据' });
+    if (inCourses.length > 200 || inDeadlines.length > 500) return res.status(400).json({ success: false, message: '单次导入数量过多，请分批导入' });
+
+    const [exC, exD, cntC, cntD] = await Promise.all([
+      StudyCourse.find({ userId: req.user._id }).lean(),
+      StudyDeadline.find({ userId: req.user._id }).lean(),
+      StudyCourse.countDocuments({ userId: req.user._id }),
+      StudyDeadline.countDocuments({ userId: req.user._id })
+    ]);
+    const cMap = new Map(exC.map(x => [studyService.courseDedupeKey(x), x]));
+    const dMap = new Map(exD.map(x => [studyService.deadlineDedupeKey(x), x]));
+
+    const batch = new StudyImportBatch({ userId: req.user._id, source, note: String(b.note || '').slice(0, 120), counts: {} });
+    await batch.save();
+
+    let createdC = 0, createdD = 0, updatedC = 0, updatedD = 0, skipped = 0;
+    const seenC = new Set(), seenD = new Set();
+    for (const c of inCourses) {
+      const k = studyService.courseDedupeKey(c);
+      if (seenC.has(k)) { skipped++; continue; }
+      seenC.add(k);
+      const existing = cMap.get(k);
+      if (existing) {
+        if (dupMode === 'update') {
+          batch.updatedCourses.push({
+            id: existing._id,
+            before: { endTime: existing.endTime, location: existing.location, teacher: existing.teacher, startWeek: existing.startWeek, endWeek: existing.endWeek, note: existing.note, source: existing.source }
+          });
+          await StudyCourse.updateOne({ _id: existing._id, userId: req.user._id }, {
+            $set: { endTime: c.endTime, location: c.location, teacher: c.teacher, startWeek: c.startWeek, endWeek: c.endWeek, note: c.note, source, updatedAt: new Date() }
+          });
+          updatedC++;
+        } else skipped++;
+        continue;
+      }
+      if (cntC + createdC >= studyService.MAX_COURSES) { skipped++; continue; }
+      const doc = await StudyCourse.create({ ...c, userId: req.user._id, importBatchId: batch._id });
+      batch.createdCourseIds.push(doc._id);
+      createdC++;
+    }
+    for (const d of inDeadlines) {
+      const k = studyService.deadlineDedupeKey(d);
+      if (seenD.has(k)) { skipped++; continue; }
+      seenD.add(k);
+      const existing = dMap.get(k);
+      if (existing) {
+        if (dupMode === 'update') {
+          batch.updatedDeadlines.push({
+            id: existing._id,
+            before: { kind: existing.kind, course: existing.course, note: existing.note, source: existing.source }
+          });
+          await StudyDeadline.updateOne({ _id: existing._id, userId: req.user._id }, {
+            $set: { kind: d.kind, course: d.course, note: d.note, source, updatedAt: new Date() }
+          });
+          updatedD++;
+        } else skipped++;
+        continue;
+      }
+      if (cntD + createdD >= studyService.MAX_DEADLINES) { skipped++; continue; }
+      const doc = await StudyDeadline.create({ ...d, userId: req.user._id, importBatchId: batch._id });
+      batch.createdDeadlineIds.push(doc._id);
+      createdD++;
+    }
+    batch.counts = { createdCourses: createdC, createdDeadlines: createdD, updatedCourses: updatedC, updatedDeadlines: updatedD, skipped };
+    await batch.save();
+    res.json({ success: true, batchId: String(batch._id), counts: batch.counts });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+app.post('/api/study/import/batches/:id/undo', authMiddleware, async (req, res) => {
+  try {
+    if (!/^[a-f0-9]{24}$/i.test(String(req.params.id))) return res.status(400).json({ success: false, message: '无效的批次 ID' });
+    const batch = await StudyImportBatch.findOne({ _id: req.params.id, userId: req.user._id });
+    if (!batch) return res.status(404).json({ success: false, message: '导入批次不存在' });
+    if (batch.undone) return res.status(400).json({ success: false, message: '该批次已撤销' });
+    if (batch.createdCourseIds.length) await StudyCourse.deleteMany({ _id: { $in: batch.createdCourseIds }, userId: req.user._id });
+    if (batch.createdDeadlineIds.length) await StudyDeadline.deleteMany({ _id: { $in: batch.createdDeadlineIds }, userId: req.user._id });
+    for (const u of batch.updatedCourses) {
+      await StudyCourse.updateOne({ _id: u.id, userId: req.user._id }, { $set: { ...(u.before || {}), updatedAt: new Date() } });
+    }
+    for (const u of batch.updatedDeadlines) {
+      await StudyDeadline.updateOne({ _id: u.id, userId: req.user._id }, { $set: { ...(u.before || {}), updatedAt: new Date() } });
+    }
+    batch.undone = true;
+    await batch.save();
+    res.json({ success: true, message: '已撤销本次导入', counts: batch.counts });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+app.get('/api/study/import/batches', authMiddleware, async (req, res) => {
+  try {
+    const batches = await StudyImportBatch.find({ userId: req.user._id }).sort({ createdAt: -1 }).limit(5)
+      .select('source note counts undone createdAt').lean();
+    res.json({ success: true, batches });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+app.get('/api/study/export/ics', authMiddleware, async (req, res) => {
+  try {
+    const [courses, deadlines] = await Promise.all([
+      StudyCourse.find({ userId: req.user._id }).lean(),
+      StudyDeadline.find({ userId: req.user._id, done: false }).lean()
+    ]);
+    const ics = studyService.buildIcs({ courses, deadlines, membership, now: new Date() });
+    res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="ag-campus.ics"');
+    res.send(ics);
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
 });
 
 // ============ 站内通知（管理员留的提示，用户下次打开仪表盘时弹窗，不发邮件）============
