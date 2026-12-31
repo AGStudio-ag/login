@@ -3,7 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>AG 智能考勤 · 控制面板</title>
+<title>AG 智能考勤 · 学习与校园中心</title>
+<meta name="theme-color" content="#2563eb">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="AG考勤">
 <style>
 /* ============================================================
    Design Tokens (丰富强调色，Vercel / DeepSeek 质感)
@@ -2341,6 +2349,13 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
           </div>
         </div>
 
+        <div class="card" style="margin-top:16px;" id="installAppCard">
+          <h2 class="card-heading"><svg class="ico" style="color:var(--blue);"><use href="#i-qrcode"/></svg> 安装到主屏 / 桌面</h2>
+          <p style="font-size:13px;color:var(--text-secondary);margin:0 0 12px;">把 AG 考勤 / 学习中心加到手机主屏或电脑桌面，像 App 一样常驻打开，不用每次输网址。</p>
+          <button class="btn btn-primary btn-sm" onclick="installPwa()" id="installPwaBtn">安装到主屏 / 桌面</button>
+          <p id="installPwaHint" style="font-size:12px;color:var(--text-tertiary);margin:8px 0 0;line-height:1.6;">安卓 Chrome / Edge 会弹出安装确认；iPhone 请点浏览器分享 →「添加到主屏幕」。</p>
+        </div>
+
         <div class="card" style="margin-top:16px;">
           <h2 class="card-heading"><svg class="ico" style="color:var(--text-secondary);"><use href="#i-info"/></svg> 帮助</h2>
           <p style="font-size:13px;color:var(--text-secondary);margin:0 0 12px;">第一次使用？跟着引导快速认识签到、打卡和自动签到的入口。</p>
@@ -2595,6 +2610,49 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
             <p class="loading" style="margin:0;">加载中…</p>
           </div>
           <div id="studyToday" style="margin-top:12px;"></div>
+          <div id="studyExams" style="margin-top:12px;"></div>
+        </div>
+
+        <div class="card" style="margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+            <h2 class="card-heading" style="margin:0;"><svg class="ico" style="color:var(--green);"><use href="#i-check"/></svg> 今日学习计划</h2>
+            <button class="btn btn-primary btn-sm" onclick="toggleStudyBox('studyPlanForm')">+ 添加计划</button>
+          </div>
+          <div id="studyPlanForm" class="hidden" style="border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;margin-bottom:12px;background:var(--bg);">
+            <div class="field" style="margin-bottom:10px;"><label>计划内容</label><input id="spTitle" maxlength="80" placeholder="例如：复习高数第三章"></div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;">
+              <div class="field" style="margin-bottom:0;"><label>日期</label><input type="date" id="spDate"></div>
+              <div class="field" style="margin-bottom:0;"><label>开始（可选）</label><input type="time" id="spStart"></div>
+              <div class="field" style="margin-bottom:0;"><label>结束（可选）</label><input type="time" id="spEnd"></div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
+              <button class="btn btn-primary btn-sm" onclick="addStudyPlan()">保存计划</button>
+              <button class="btn btn-outline btn-sm" onclick="toggleStudyBox('studyPlanForm')">取消</button>
+            </div>
+          </div>
+          <div id="studyPlans"><p class="loading">加载中…</p></div>
+        </div>
+
+        <div class="card" style="margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+            <h2 class="card-heading" style="margin:0;"><svg class="ico" style="color:var(--purple);"><use href="#i-clock"/></svg> 番茄钟 · 自习记录</h2>
+            <span id="studyFocusStats" style="font-size:12px;color:var(--text-tertiary);"></span>
+          </div>
+          <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;">
+            <div id="pomodoroDisplay" style="font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;min-width:112px;line-height:1;">25:00</div>
+            <div style="flex:1;min-width:170px;">
+              <input id="pomodoroLabel" maxlength="40" placeholder="这次专注学什么？（可选，如 高数）" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;background:var(--surface);color:var(--text-primary);">
+              <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center;">
+                <button class="btn btn-primary btn-sm" id="pomodoroStartBtn" onclick="pomodoroToggle()">开始专注</button>
+                <button class="btn btn-outline btn-sm" id="pomodoroFinishBtn" onclick="pomodoroFinish()" style="display:none;">结束并记录</button>
+                <button class="btn btn-outline btn-sm" onclick="pomodoroReset()">重置</button>
+                <select id="pomodoroDuration" onchange="pomodoroSetDuration()" style="font-size:12px;padding:4px 8px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);color:var(--text-primary);">
+                  <option value="25">25 分钟</option><option value="45">45 分钟</option><option value="15">15 分钟</option><option value="60">60 分钟</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <p id="pomodoroHint" style="font-size:12px;color:var(--text-tertiary);margin:10px 0 0;">专注结束会自动记一次自习；中途结束也可手动记录已专注时长（不足 1 分钟不记录）。</p>
         </div>
 
         <div class="card" style="margin-bottom:14px;">
@@ -4180,6 +4238,46 @@ function renderStudy(d) {
       }).join('');
     }
   }
+
+  const exBox = document.getElementById('studyExams');
+  if (exBox) {
+    const exams = d.exams || [];
+    exBox.innerHTML = exams.length ? exams.map(x => {
+      const days = Number(x.daysLeft);
+      const dayText = days <= 0 ? '今天 / 明天' : `还有 ${days} 天`;
+      return `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 10px;border-radius:var(--radius-sm);background:rgba(217,119,6,.08);border:1px solid rgba(217,119,6,.25);margin-top:6px;font-size:13px;flex-wrap:wrap;">
+        <span><b>${escapeHTML(x.title)}</b>${x.course ? ' · ' + escapeHTML(x.course) : ''}</span>
+        <span style="color:var(--amber,#d97706);font-weight:600;">${dayText}</span>
+      </div>`;
+    }).join('') : '';
+  }
+
+  const plBox = document.getElementById('studyPlans');
+  if (plBox) {
+    const plans = d.plans || [];
+    const todayKey = (d.today && d.today.dateKey) || '';
+    const todayPlans = plans.filter(p => p.date === todayKey);
+    const laterPlans = plans.filter(p => p.date > todayKey);
+    const prow = (p) => `<div style="display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--border);${p.done ? 'opacity:.55;' : ''}">
+      <input type="checkbox" ${p.done ? 'checked' : ''} onchange="toggleStudyPlan('${escapeHTML(p._id)}', this.checked)" style="width:18px;height:18px;margin-top:2px;flex:0 0 auto;">
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:14px;font-weight:600;${p.done ? 'text-decoration:line-through;' : ''}">${escapeHTML(p.title)}</div>
+        <div style="font-size:12px;color:var(--text-tertiary);margin-top:2px;">${p.startTime ? escapeHTML(p.startTime) + (p.endTime ? '~' + escapeHTML(p.endTime) : '') : '全天'}${p.date !== todayKey ? ' · ' + escapeHTML(String(p.date || '').slice(5)) : ''}</div>
+      </div>
+      <button class="btn btn-outline btn-sm" onclick="deleteStudyPlan('${escapeHTML(p._id)}')" style="flex:0 0 auto;">删除</button>
+    </div>`;
+    let html = '';
+    if (todayPlans.length) html += todayPlans.map(prow).join('');
+    else html += '<p style="font-size:13px;color:var(--text-tertiary);margin:0 0 4px;">今天还没有学习计划：点「+ 添加计划」安排自习、复习或作业时间。</p>';
+    if (laterPlans.length) html += `<div style="font-size:12px;color:var(--text-tertiary);margin:12px 0 4px;">本周稍后（${laterPlans.length}）</div>` + laterPlans.slice(0, 10).map(prow).join('');
+    plBox.innerHTML = html;
+  }
+
+  const fs = document.getElementById('studyFocusStats');
+  if (fs) {
+    const f = d.focus || {};
+    fs.textContent = `今日 ${Number(f.todayMinutes) || 0} 分钟 / ${Number(f.todayCount) || 0} 次 · 本周 ${Number(f.weekMinutes) || 0} 分钟`;
+  }
 }
 
 async function addStudyDeadline() {
@@ -4260,6 +4358,200 @@ async function deleteStudyCourse(id) {
   if (!confirm('删除这门课？')) return;
   try { await api('/study/courses/' + id, { method: 'DELETE' }); loadStudy(); }
   catch (e) { showToast((e && e.message) || '删除失败', 'error'); }
+}
+
+/* ============================================================
+   学习计划 + 番茄钟（二期）
+   ============================================================ */
+async function addStudyPlan() {
+  const title = (document.getElementById('spTitle')?.value || '').trim();
+  if (!title) { showToast('请填写计划内容', 'error'); return; }
+  try {
+    await api('/study/plans', {
+      method: 'POST',
+      body: {
+        title,
+        date: document.getElementById('spDate')?.value || '',
+        startTime: document.getElementById('spStart')?.value || '',
+        endTime: document.getElementById('spEnd')?.value || ''
+      }
+    });
+    ['spTitle', 'spStart', 'spEnd'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+    toggleStudyBox('studyPlanForm');
+    showToast('学习计划已添加', 'success');
+    loadStudy();
+  } catch (e) { showToast((e && e.message) || '保存失败', 'error'); }
+}
+
+async function toggleStudyPlan(id, done) {
+  try { await api('/study/plans/' + id, { method: 'PUT', body: { done } }); loadStudy(); }
+  catch (e) { showToast((e && e.message) || '操作失败', 'error'); loadStudy(); }
+}
+
+async function deleteStudyPlan(id) {
+  if (!confirm('删除这条学习计划？')) return;
+  try { await api('/study/plans/' + id, { method: 'DELETE' }); loadStudy(); }
+  catch (e) { showToast((e && e.message) || '删除失败', 'error'); }
+}
+
+const POMO_KEY = 'ag_pomodoro_v2';
+let pomo = { running: false, durationMin: 25, remainingMs: 25 * 60000, endsAt: 0, startedAt: 0, label: '' };
+let pomoTimerId = null;
+
+function pomoSave() { try { localStorage.setItem(POMO_KEY, JSON.stringify(pomo)); } catch (e) {} }
+
+function pomoLoad() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(POMO_KEY) || 'null');
+    if (raw && typeof raw === 'object') {
+      const dur = [15, 25, 45, 60].includes(Number(raw.durationMin)) ? Number(raw.durationMin) : 25;
+      pomo = {
+        running: !!raw.running,
+        durationMin: dur,
+        remainingMs: Math.max(0, Number(raw.remainingMs) >= 0 ? Number(raw.remainingMs) : dur * 60000),
+        endsAt: Number(raw.endsAt) || 0,
+        startedAt: Number(raw.startedAt) || 0,
+        label: String(raw.label || '').slice(0, 40)
+      };
+    }
+  } catch (e) {}
+  const labelEl = document.getElementById('pomodoroLabel');
+  if (labelEl && pomo.label) labelEl.value = pomo.label;
+}
+
+function pomoFmt(ms) {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  return String(Math.floor(total / 60)).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0');
+}
+
+function pomoRender() {
+  const disp = document.getElementById('pomodoroDisplay');
+  const startBtn = document.getElementById('pomodoroStartBtn');
+  const finishBtn = document.getElementById('pomodoroFinishBtn');
+  const durSel = document.getElementById('pomodoroDuration');
+  if (durSel && Number(durSel.value) !== pomo.durationMin) durSel.value = String(pomo.durationMin);
+  if (disp) disp.textContent = pomoFmt(pomo.running ? pomo.endsAt - Date.now() : pomo.remainingMs);
+  if (startBtn) startBtn.textContent = pomo.running ? '暂停' : ((pomo.remainingMs < pomo.durationMin * 60000 && pomo.remainingMs > 0) ? '继续专注' : '开始专注');
+  const active = pomo.running || (pomo.remainingMs > 0 && pomo.remainingMs < pomo.durationMin * 60000);
+  if (finishBtn) finishBtn.style.display = active ? '' : 'none';
+}
+
+function pomoEnsureTimer() {
+  if (pomoTimerId) return;
+  pomoTimerId = setInterval(pomoTick, 500);
+}
+
+async function pomoRecord(minutes, label, startedAt) {
+  try {
+    const d = await api('/study/sessions', {
+      method: 'POST',
+      body: { minutes, label, startedAt: startedAt ? new Date(startedAt).toISOString() : undefined }
+    });
+    if (d && d.success) {
+      showToast(`已记录自习 ${minutes} 分钟`, 'success');
+      loadStudy();
+    }
+  } catch (e) { showToast((e && e.message) || '记录失败', 'error'); }
+}
+
+async function pomoTick() {
+  if (!pomo.running) return;
+  const left = pomo.endsAt - Date.now();
+  if (left > 0) { pomoRender(); return; }
+  // 专注完成
+  const minutes = Math.max(1, Math.round(pomo.durationMin));
+  const label = (document.getElementById('pomodoroLabel')?.value || pomo.label || '').trim();
+  const startedAt = pomo.startedAt || (Date.now() - pomo.durationMin * 60000);
+  pomo.running = false;
+  pomo.remainingMs = pomo.durationMin * 60000;
+  pomo.endsAt = 0;
+  pomo.startedAt = 0;
+  pomoSave(); pomoRender();
+  showToast('专注完成！休息一下吧', 'success');
+  await pomoRecord(minutes, label, startedAt);
+}
+
+function pomodoroToggle() {
+  if (pomo.running) {
+    pomo.running = false;
+    pomo.remainingMs = Math.max(0, pomo.endsAt - Date.now());
+    pomoSave(); pomoRender();
+    return;
+  }
+  if (pomo.remainingMs <= 0) pomo.remainingMs = pomo.durationMin * 60000;
+  const labelEl = document.getElementById('pomodoroLabel');
+  if (labelEl) pomo.label = (labelEl.value || '').trim().slice(0, 40);
+  pomo.running = true;
+  pomo.endsAt = Date.now() + pomo.remainingMs;
+  if (!pomo.startedAt) pomo.startedAt = Date.now();
+  pomoEnsureTimer();
+  pomoSave(); pomoRender();
+}
+
+async function pomodoroFinish() {
+  const startedAt = pomo.startedAt || 0;
+  const elapsedMin = startedAt
+    ? (Date.now() - startedAt) / 60000
+    : (pomo.durationMin * 60000 - pomo.remainingMs) / 60000;
+  const minutes = Math.min(300, Math.round(elapsedMin));
+  const label = (document.getElementById('pomodoroLabel')?.value || pomo.label || '').trim().slice(0, 40);
+  pomodoroReset(true);
+  if (minutes < 1) { showToast('专注不足 1 分钟，未记录', 'info'); return; }
+  await pomoRecord(minutes, label, startedAt || (Date.now() - minutes * 60000));
+}
+
+function pomodoroReset(silent) {
+  const labelEl = document.getElementById('pomodoroLabel');
+  const keepLabel = labelEl ? labelEl.value : '';
+  pomo.running = false;
+  pomo.remainingMs = pomo.durationMin * 60000;
+  pomo.endsAt = 0;
+  pomo.startedAt = 0;
+  pomoSave(); pomoRender();
+  if (labelEl) labelEl.value = keepLabel;
+  if (!silent) showToast('已重置番茄钟', 'info');
+}
+
+function pomodoroSetDuration() {
+  const sel = document.getElementById('pomodoroDuration');
+  const v = Number(sel && sel.value) || 25;
+  if (pomo.running) {
+    showToast('计时中，先暂停或重置再改时长', 'info');
+    if (sel) sel.value = String(pomo.durationMin);
+    return;
+  }
+  pomo.durationMin = v;
+  pomo.remainingMs = v * 60000;
+  pomoSave(); pomoRender();
+}
+
+// PWA：安装到主屏 / 桌面
+let deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+});
+async function installPwa() {
+  if (deferredInstallPrompt) {
+    try {
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      return;
+    } catch (e) {}
+  }
+  const hint = document.getElementById('installPwaHint');
+  const ua = navigator.userAgent || '';
+  if (hint) {
+    hint.textContent = /iPhone|iPad|iPod/i.test(ua)
+      ? 'iPhone：点 Safari 底部「分享」→「添加到主屏幕」，即可像 App 一样常驻打开。'
+      : '当前浏览器未弹出安装确认：可在浏览器菜单里选「安装应用 / 添加到主屏幕」；电脑 Chrome / Edge 地址栏右侧也会出现安装图标。';
+  }
+}
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/ag-sw.js', { scope: '/' }).catch(() => {});
+  });
 }
 
 /* ============================================================
@@ -5534,6 +5826,7 @@ function goToSponsor() {
 
 function init() {
   initNetTip();
+  pomoLoad(); pomoRender(); pomoEnsureTimer();
   bindWeekdayButtons();
   loadUserInfo(); loadStats(); loadActiveSubs(); loadNotice();
   renderSponsorCard();

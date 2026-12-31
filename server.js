@@ -20,7 +20,7 @@ const auditService = require('./auditService');
 const holidayNoticeService = require('./holidayNoticeService');
 const autoSignDeadlineService = require('./autoSignDeadlineService');
 const studyService = require('./studyService');
-const { StudyCourse, StudyDeadline } = studyService;
+const { StudyCourse, StudyDeadline, StudyPlan, StudySession } = studyService;
 const fs = require('fs');
 const http = require('http');
 const uploadsDir = path.join(__dirname, 'uploads');
@@ -3206,20 +3206,38 @@ app.get('/api/study/overview', authMiddleware, async (req, res) => {
     const now = new Date();
     const wi = studyService.weekInfo(membership, now);
     const day = studyService.bjDayOfWeek(now);
-    const [courses, deadlines] = await Promise.all([
+    const { from: weekFrom, to: weekTo, today: todayKey } = studyService.bjWeekRange(now);
+    const [courses, deadlines, plans, focus] = await Promise.all([
       StudyCourse.find({ userId: req.user._id }).sort({ dayOfWeek: 1, startTime: 1 }).lean(),
-      StudyDeadline.find({ userId: req.user._id }).sort({ done: 1, dueAt: 1 }).limit(studyService.MAX_DEADLINES).lean()
+      StudyDeadline.find({ userId: req.user._id }).sort({ done: 1, dueAt: 1 }).limit(studyService.MAX_DEADLINES).lean(),
+      StudyPlan.find({ userId: req.user._id, date: { $gte: weekFrom, $lte: weekTo } })
+        .sort({ date: 1, startTime: 1, createdAt: 1 }).lean(),
+      studyService.focusSummary(req.user._id, now)
     ]);
     const todayCourses = courses
       .filter(c => c.dayOfWeek === day && studyService.courseInWeek(c, wi.week))
       .sort((a, b) => a.startTime.localeCompare(b.startTime));
+    const exams = deadlines
+      .filter(d => d.kind === 'exam' && !d.done && new Date(d.dueAt).getTime() >= now.getTime() - 12 * 3600 * 1000)
+      .slice(0, 3)
+      .map(d => ({
+        ...d,
+        daysLeft: Math.ceil((new Date(d.dueAt).getTime() - now.getTime()) / 86400000)
+      }));
     res.json({
       success: true,
       week: wi,
-      today: { dayOfWeek: day, courses: todayCourses },
+      today: { dayOfWeek: day, courses: todayCourses, dateKey: todayKey },
       courses,
       deadlines,
-      counts: { courses: courses.length, pending: deadlines.filter(d => !d.done).length }
+      exams,
+      plans,
+      focus,
+      counts: {
+        courses: courses.length,
+        pending: deadlines.filter(d => !d.done).length,
+        plansToday: plans.filter(p => p.date === todayKey && !p.done).length
+      }
     });
   } catch (e) { res.status(500).json({ success: false, message: e.message }); }
 });
@@ -3335,6 +3353,80 @@ app.delete('/api/study/deadlines/:id', authMiddleware, async (req, res) => {
     if (!/^[a-f0-9]{24}$/i.test(String(req.params.id))) return res.status(400).json({ success: false, message: '无效的待办 ID' });
     const r = await StudyDeadline.deleteOne({ _id: req.params.id, userId: req.user._id });
     res.json({ success: true, deleted: r.deletedCount });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+// 学习计划（按天）
+app.post('/api/study/plans', authMiddleware, async (req, res) => {
+  try {
+    const b = req.body || {};
+    const title = String(b.title || '').trim().slice(0, 80);
+    if (!title) return res.status(400).json({ success: false, message: '请填写计划内容' });
+    const date = studyService.isValidDateKey(b.date) ? b.date : studyService.bjDateKey(new Date());
+    const count = await StudyPlan.countDocuments({ userId: req.user._id });
+    if (count >= 300) return res.status(400).json({ success: false, message: '学习计划最多保存 300 条' });
+    const doc = await StudyPlan.create({
+      userId: req.user._id, date, title,
+      startTime: studyService.parseTime(b.startTime) || '',
+      endTime: studyService.parseTime(b.endTime) || ''
+    });
+    res.json({ success: true, plan: doc });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+app.put('/api/study/plans/:id', authMiddleware, async (req, res) => {
+  try {
+    if (!/^[a-f0-9]{24}$/i.test(String(req.params.id))) return res.status(400).json({ success: false, message: '无效的计划 ID' });
+    const b = req.body || {};
+    const doc = await StudyPlan.findOne({ _id: req.params.id, userId: req.user._id });
+    if (!doc) return res.status(404).json({ success: false, message: '计划不存在' });
+    if (b.title !== undefined) {
+      const t = String(b.title || '').trim().slice(0, 80);
+      if (!t) return res.status(400).json({ success: false, message: '计划内容不能为空' });
+      doc.title = t;
+    }
+    if (b.date !== undefined && studyService.isValidDateKey(b.date)) doc.date = b.date;
+    if (b.startTime !== undefined) doc.startTime = studyService.parseTime(b.startTime) || '';
+    if (b.endTime !== undefined) doc.endTime = studyService.parseTime(b.endTime) || '';
+    if (b.done !== undefined) { doc.done = !!b.done; doc.doneAt = doc.done ? new Date() : null; }
+    doc.updatedAt = new Date();
+    await doc.save();
+    res.json({ success: true, plan: doc });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+app.delete('/api/study/plans/:id', authMiddleware, async (req, res) => {
+  try {
+    if (!/^[a-f0-9]{24}$/i.test(String(req.params.id))) return res.status(400).json({ success: false, message: '无效的计划 ID' });
+    const r = await StudyPlan.deleteOne({ _id: req.params.id, userId: req.user._id });
+    res.json({ success: true, deleted: r.deletedCount });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+// 番茄钟 / 自习记录
+app.post('/api/study/sessions', authMiddleware, async (req, res) => {
+  try {
+    const b = req.body || {};
+    const minutes = Math.round(Number(b.minutes));
+    if (!Number.isFinite(minutes) || minutes < 1 || minutes > 300) {
+      return res.status(400).json({ success: false, message: '专注时长需在 1~300 分钟之间' });
+    }
+    const now = new Date();
+    let startedAt = null;
+    if (b.startedAt) {
+      const s = new Date(b.startedAt);
+      if (Number.isFinite(s.getTime())) startedAt = s;
+    }
+    const doc = await StudySession.create({
+      userId: req.user._id,
+      date: studyService.bjDateKey(now),
+      minutes,
+      label: String(b.label || '').trim().slice(0, 40),
+      startedAt,
+      endedAt: now
+    });
+    const focus = await studyService.focusSummary(req.user._id, now);
+    res.json({ success: true, session: doc, focus });
   } catch (e) { res.status(500).json({ success: false, message: e.message }); }
 });
 

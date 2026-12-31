@@ -380,7 +380,11 @@ body.dark .login-panel{
   try{ sessionStorage.setItem(FLAG,'1'); }catch(e){}
   if(!('serviceWorker' in navigator) || location.search.indexOf('swfix=1')>=0) return;
   navigator.serviceWorker.getRegistrations().then(function(regs){
-    var bad=regs.filter(function(r){ return (r.scope||'').replace(/\/$/,'')===location.origin.replace(/\/$/,''); });
+    var bad=regs.filter(function(r){
+      if((r.scope||'').replace(/\/$/,'')!==location.origin.replace(/\/$/,'')) return false;
+      var sw=(r.active&&r.active.scriptURL)||(r.waiting&&r.waiting.scriptURL)||(r.installing&&r.installing.scriptURL)||'';
+      return sw.indexOf('/ag-sw.js')<0;
+    });
     if(!bad.length) return;
     Promise.all(bad.map(function(r){return r.unregister();})).then(function(){
       if('caches' in window){ caches.keys().then(function(ks){ return Promise.all(ks.map(function(k){return caches.delete(k);})); }).then(function(){ location.reload(); }); }

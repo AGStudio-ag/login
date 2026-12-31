@@ -39,6 +39,34 @@ studyDeadlineSchema.index({ userId: 1, dueAt: 1 });
 const StudyCourse = mongoose.model('StudyCourse', studyCourseSchema);
 const StudyDeadline = mongoose.model('StudyDeadline', studyDeadlineSchema);
 
+// 二期：学习计划（按天）+ 番茄钟自习记录
+const studyPlanSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  date: { type: String, required: true }, // YYYY-MM-DD（北京时间）
+  title: { type: String, required: true, trim: true, maxlength: 80 },
+  startTime: { type: String, default: '' },
+  endTime: { type: String, default: '' },
+  done: { type: Boolean, default: false },
+  doneAt: { type: Date, default: null },
+  createdAt: { type: Date, default: Date.now },
+  updatedAt: { type: Date, default: Date.now }
+});
+studyPlanSchema.index({ userId: 1, date: 1, startTime: 1 });
+
+const studySessionSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  date: { type: String, required: true }, // YYYY-MM-DD（北京时间）
+  minutes: { type: Number, required: true, min: 1, max: 300 },
+  label: { type: String, default: '', trim: true, maxlength: 40 },
+  startedAt: { type: Date, default: null },
+  endedAt: { type: Date, default: Date.now },
+  createdAt: { type: Date, default: Date.now }
+});
+studySessionSchema.index({ userId: 1, date: 1 });
+
+const StudyPlan = mongoose.model('StudyPlan', studyPlanSchema);
+const StudySession = mongoose.model('StudySession', studySessionSchema);
+
 function pad2(n) { return String(n).padStart(2, '0'); }
 
 function bjDateKey(date = new Date()) {
@@ -236,8 +264,39 @@ async function runDailyStudyNotice({ User, membership, now = new Date(), dryRun 
   return { tag, users: users.length, sent, dryRun };
 }
 
+/** 本周周一~周日的日期 key（北京时间） */
+function bjWeekRange(now = new Date()) {
+  const day = bjDayOfWeek(now);
+  const todayStart = new Date(bjDateKey(now) + 'T00:00:00+08:00').getTime();
+  const monday = new Date(todayStart - (day - 1) * 86400000);
+  const sunday = new Date(monday.getTime() + 6 * 86400000);
+  return { from: bjDateKey(monday), to: bjDateKey(sunday), today: bjDateKey(now) };
+}
+
+function isValidDateKey(str) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(str || ''))) return false;
+  const d = new Date(str + 'T00:00:00+08:00');
+  return Number.isFinite(d.getTime()) && bjDateKey(d) === str;
+}
+
+/** 自习/番茄钟统计（今日 + 本周），数据量小用 find 后内存汇总 */
+async function focusSummary(userId, now = new Date()) {
+  const { from, to, today } = bjWeekRange(now);
+  const sessions = await StudySession.find({ userId, date: { $gte: from, $lte: to } })
+    .select('date minutes').lean();
+  let todayMinutes = 0, todayCount = 0, weekMinutes = 0;
+  for (const s of sessions) {
+    const m = Number(s.minutes) || 0;
+    weekMinutes += m;
+    if (s.date === today) { todayMinutes += m; todayCount++; }
+  }
+  return { todayMinutes, todayCount, weekMinutes, today, weekFrom: from, weekTo: to };
+}
+
 module.exports = {
-  StudyCourse, StudyDeadline, DAY_LABELS, KIND_LABELS, MAX_COURSES, MAX_DEADLINES,
+  StudyCourse, StudyDeadline, StudyPlan, StudySession,
+  DAY_LABELS, KIND_LABELS, MAX_COURSES, MAX_DEADLINES,
   bjDateKey, bjDayOfWeek, parseTime, addMinutes, parseDayOfWeek, parseDueAt,
-  weekInfo, courseInWeek, parseCoursesText, parseDeadlinesText, fmtDue, runDailyStudyNotice
+  weekInfo, courseInWeek, parseCoursesText, parseDeadlinesText, fmtDue, runDailyStudyNotice,
+  bjWeekRange, isValidDateKey, focusSummary
 };
