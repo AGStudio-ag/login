@@ -1875,6 +1875,7 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
       <div class="side-group-label">常用</div>
       <button class="side-item active" data-nav="dashboard"><svg class="ico"><use href="#i-home"/></svg> 首页</button>
       <button class="side-item" data-nav="subscriptions"><svg class="ico"><use href="#i-calendar"/></svg> 自动签到</button>
+      <button class="side-item" data-nav="study"><svg class="ico"><use href="#i-list"/></svg> 学习中心</button>
       <button class="side-item" data-nav="profile"><svg class="ico"><use href="#i-user"/></svg> 我的</button>
 
       <div class="side-group-label">更多</div>
@@ -2296,6 +2297,11 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
         <div class="card">
           <h2 class="card-heading"><svg class="ico" style="color:var(--text-secondary);"><use href="#i-grid"/></svg> 更多功能</h2>
           <div class="more-grid">
+            <button class="more-item" data-nav="study">
+              <svg class="ico" style="color:var(--blue);"><use href="#i-list"/></svg>
+              <span>学习中心</span>
+              <small>课表 · 作业与考试 DDL</small>
+            </button>
             <button class="more-item" data-nav="email">
               <svg class="ico" style="color:var(--blue);"><use href="#i-mail"/></svg>
               <span>邮箱</span>
@@ -2576,6 +2582,90 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
             <input type="text" id="redeemCode" placeholder="输入卡密" style="text-transform:uppercase" autocomplete="off">
           </div>
           <button class="btn btn-primary btn-block" onclick="redeemCode('redeemCode')">立即兑换</button>
+        </div>
+      </div>
+
+      <!-- ================= 学习中心（一期：课表 + DDL） ================= -->
+      <div id="page-study" class="page">
+        <h1 class="page-title">学习中心</h1>
+        <p class="page-sub">课表、作业与考试 DDL 放一页；数据只保存在你自己的账号里。每天 09:40 有课或有临近待办会发站内提醒。</p>
+
+        <div class="card" style="margin-bottom:14px;">
+          <div id="studyWeekHead" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <p class="loading" style="margin:0;">加载中…</p>
+          </div>
+          <div id="studyToday" style="margin-top:12px;"></div>
+        </div>
+
+        <div class="card" style="margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+            <h2 class="card-heading" style="margin:0;"><svg class="ico" style="color:var(--amber);"><use href="#i-clock"/></svg> 作业 / 考试 DDL</h2>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-primary btn-sm" onclick="toggleStudyBox('studyDeadlineForm')">+ 添加</button>
+              <button class="btn btn-outline btn-sm" onclick="toggleStudyBox('studyDeadlineImport')">批量粘贴</button>
+            </div>
+          </div>
+          <div id="studyDeadlineForm" class="hidden" style="border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;margin-bottom:12px;background:var(--bg);">
+            <div class="field" style="margin-bottom:10px;"><label>标题</label><input id="sdTitle" maxlength="100" placeholder="例如：高数作业第三章"></div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;">
+              <div class="field" style="margin-bottom:0;"><label>类型</label><select id="sdKind"><option value="homework">作业</option><option value="exam">考试</option><option value="other">其他</option></select></div>
+              <div class="field" style="margin-bottom:0;"><label>截止时间</label><input type="datetime-local" id="sdDue"></div>
+              <div class="field" style="margin-bottom:0;"><label>课程（可选）</label><input id="sdCourse" maxlength="60" placeholder="例如：高等数学"></div>
+            </div>
+            <div class="field" style="margin:10px 0 0;"><label>备注（可选）</label><input id="sdNote" maxlength="300" placeholder="例如：第三章课后题 1-15"></div>
+            <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
+              <button class="btn btn-primary btn-sm" onclick="addStudyDeadline()">保存待办</button>
+              <button class="btn btn-outline btn-sm" onclick="toggleStudyBox('studyDeadlineForm')">取消</button>
+            </div>
+          </div>
+          <div id="studyDeadlineImport" class="hidden" style="border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;margin-bottom:12px;background:var(--bg);">
+            <p style="font-size:12px;color:var(--text-tertiary);margin:0 0 8px;line-height:1.6;">每行一条：<code>YYYY-MM-DD HH:mm 标题 [#课程] [@exam]</code>；只写日期默认 23:59；<code>@homework</code> / <code>@exam</code> / <code>@other</code> 标类型。</p>
+            <textarea id="sdImportText" rows="3" placeholder="2027-01-05 23:59 高数作业第三章 #高等数学&#10;2027-01-08 14:00 期末考试 @exam"></textarea>
+            <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center;">
+              <button class="btn btn-primary btn-sm" onclick="importStudyDeadlines()">导入</button>
+              <button class="btn btn-outline btn-sm" onclick="toggleStudyBox('studyDeadlineImport')">取消</button>
+              <span id="sdImportResult" style="font-size:12px;color:var(--text-tertiary);"></span>
+            </div>
+          </div>
+          <div id="studyDeadlines"><p class="loading">加载中…</p></div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+            <h2 class="card-heading" style="margin:0;"><svg class="ico" style="color:var(--blue);"><use href="#i-calendar"/></svg> 课表</h2>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-primary btn-sm" onclick="toggleStudyBox('studyCourseForm')">+ 课程</button>
+              <button class="btn btn-outline btn-sm" onclick="toggleStudyBox('studyCourseImport')">批量粘贴</button>
+            </div>
+          </div>
+          <div id="studyCourseForm" class="hidden" style="border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;margin-bottom:12px;background:var(--bg);">
+            <div class="field" style="margin-bottom:10px;"><label>课程名</label><input id="scName" maxlength="60" placeholder="例如：高等数学"></div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;">
+              <div class="field" style="margin-bottom:0;"><label>周几</label><select id="scDay"><option value="1">周一</option><option value="2">周二</option><option value="3">周三</option><option value="4">周四</option><option value="5">周五</option><option value="6">周六</option><option value="7">周日</option></select></div>
+              <div class="field" style="margin-bottom:0;"><label>开始</label><input type="time" id="scStart" value="08:00"></div>
+              <div class="field" style="margin-bottom:0;"><label>结束</label><input type="time" id="scEnd" value="09:40"></div>
+              <div class="field" style="margin-bottom:0;"><label>起始周</label><input type="number" id="scStartWeek" value="1" min="1" max="30"></div>
+              <div class="field" style="margin-bottom:0;"><label>结束周</label><input type="number" id="scEndWeek" value="18" min="1" max="30"></div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px;">
+              <div class="field" style="margin-bottom:0;"><label>地点（可选）</label><input id="scLocation" maxlength="60" placeholder="教A101"></div>
+              <div class="field" style="margin-bottom:0;"><label>教师（可选）</label><input id="scTeacher" maxlength="40" placeholder="张老师"></div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
+              <button class="btn btn-primary btn-sm" onclick="addStudyCourse()">保存课程</button>
+              <button class="btn btn-outline btn-sm" onclick="toggleStudyBox('studyCourseForm')">取消</button>
+            </div>
+          </div>
+          <div id="studyCourseImport" class="hidden" style="border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;margin-bottom:12px;background:var(--bg);">
+            <p style="font-size:12px;color:var(--text-tertiary);margin:0 0 8px;line-height:1.6;">每行一门，逗号分隔：<code>课程名, 周几, 开始时间, 结束时间, 地点, 教师, 周次范围</code>（后 5 项可缺省）。</p>
+            <textarea id="scImportText" rows="3" placeholder="高等数学, 周一, 08:00, 09:40, 教A101, 张老师, 1-16&#10;大学英语, 周三, 14:00, 15:40, 外语楼203"></textarea>
+            <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center;">
+              <button class="btn btn-primary btn-sm" onclick="importStudyCourses()">导入</button>
+              <button class="btn btn-outline btn-sm" onclick="toggleStudyBox('studyCourseImport')">取消</button>
+              <span id="scImportResult" style="font-size:12px;color:var(--text-tertiary);"></span>
+            </div>
+          </div>
+          <div id="studyWeekCourses"><p class="loading">加载中…</p></div>
         </div>
       </div>
 
@@ -3027,6 +3117,7 @@ function logout() {
 const PAGE_LOADERS = {
   dashboard: () => { loadStats(); loadActiveSubs(); loadNotice(); loadVipNotice(); api('/feedback/my').then(d => window.fbRefreshDots((d && d.feedbacks) || [])).catch(() => {}); },
   subscriptions: loadAutoSignSetting,
+  study: loadStudy,
   email: loadEmailStatus,
   profile: loadProfile,
   invite: loadInviteInfo,
@@ -3988,6 +4079,187 @@ async function clearAutoSignDeadline(semesterId) {
     showToast(d.message || '已清除自设截止日', 'success');
     loadAutoSignSetting(); loadActiveSubs();
   } catch (e) { showToast((e && e.message) || '网络错误', 'error'); }
+}
+
+/* ============================================================
+   学习中心（一期：课表 + 作业/考试 DDL）
+   ============================================================ */
+let studyLoaded = false;
+function toggleStudyBox(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.toggle('hidden');
+}
+function studyKindLabel(k) { return k === 'exam' ? '考试' : (k === 'other' ? '其他' : '作业'); }
+function studyDayLabel(d) { return '周' + DAY_NAMES[Number(d) % 7]; }
+
+async function loadStudy() {
+  try {
+    const d = await api('/study/overview');
+    if (!d.success) throw new Error(d.message || '读取失败');
+    studyLoaded = true;
+    renderStudy(d);
+  } catch (e) {
+    if (studyLoaded) return;
+    const box = document.getElementById('studyDeadlines');
+    if (box) box.innerHTML = '<p class="empty">学习中心加载失败：' + escapeHTML((e && e.message) || '') + ' <button class="btn btn-outline btn-sm" onclick="loadStudy()">重试</button></p>';
+  }
+}
+
+function renderStudy(d) {
+  const wk = d.week || {};
+  const head = document.getElementById('studyWeekHead');
+  if (head) {
+    const sem = wk.semester;
+    const weekText = wk.week ? `第 ${wk.week} 周` : (wk.inSemester ? '学期中' : '假期中');
+    head.innerHTML = `<div><strong style="font-size:15px;">${weekText}</strong>${sem ? `<span style="font-size:12px;color:var(--text-tertiary);margin-left:8px;">${escapeHTML(sem.name)}</span>` : ''}</div>`
+      + `<span style="font-size:12px;color:var(--text-tertiary);">${escapeHTML(sem ? sem.start + ' ~ ' + sem.end : '')}</span>`;
+  }
+
+  const todayBox = document.getElementById('studyToday');
+  if (todayBox) {
+    const cs = (d.today && d.today.courses) || [];
+    todayBox.innerHTML = `<div style="font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:6px;">今日课程（${studyDayLabel(d.today ? d.today.dayOfWeek : 1)}）</div>`
+      + (cs.length
+        ? cs.map(c => `<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--border);font-size:13px;flex-wrap:wrap;">
+            <strong style="min-width:44px;">${escapeHTML(c.startTime)}</strong>
+            <span style="color:var(--text-tertiary);font-size:12px;min-width:44px;">${escapeHTML(c.endTime || '')}</span>
+            <span style="flex:1;min-width:120px;"><b>${escapeHTML(c.name)}</b>${c.location ? ' · ' + escapeHTML(c.location) : ''}${c.teacher ? ' · ' + escapeHTML(c.teacher) : ''}</span>
+          </div>`).join('')
+        : '<p style="font-size:13px;color:var(--text-tertiary);margin:0;">今天没有课，好好休息或安排自习。</p>');
+  }
+
+  const dlBox = document.getElementById('studyDeadlines');
+  if (dlBox) {
+    const list = d.deadlines || [];
+    if (!list.length) {
+      dlBox.innerHTML = '<p class="empty" style="margin:0;">还没有待办：点「+ 添加」或「批量粘贴」录入作业/考试截止时间。</p>';
+    } else {
+      const now = Date.now();
+      const pending = list.filter(x => !x.done);
+      const done = list.filter(x => x.done);
+      const row = (x) => {
+        const due = x.dueAt ? new Date(x.dueAt) : null;
+        const diff = due ? due.getTime() - now : 0;
+        const overdue = !x.done && diff < 0;
+        const soon = !x.done && diff >= 0 && diff <= 24 * 3600 * 1000;
+        const dueText = due ? new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(due) : '';
+        const color = overdue ? 'var(--red,#dc2626)' : (soon ? 'var(--amber,#d97706)' : 'var(--text-tertiary)');
+        return `<div style="display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--border);${x.done ? 'opacity:.55;' : ''}">
+          <input type="checkbox" ${x.done ? 'checked' : ''} onchange="toggleStudyDeadline('${escapeHTML(x._id)}', this.checked)" style="width:18px;height:18px;margin-top:2px;flex:0 0 auto;">
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:14px;font-weight:600;${x.done ? 'text-decoration:line-through;' : ''}">${escapeHTML(x.title)} <span class="badge" style="margin-left:4px;font-size:10px;">${studyKindLabel(x.kind)}</span></div>
+            <div style="font-size:12px;color:${color};margin-top:2px;">${escapeHTML(dueText)}${overdue ? ' · 已逾期' : (soon ? ' · 24 小时内' : '')}${x.course ? ' · ' + escapeHTML(x.course) : ''}</div>
+          </div>
+          <button class="btn btn-outline btn-sm" onclick="deleteStudyDeadline('${escapeHTML(x._id)}')" style="flex:0 0 auto;">删除</button>
+        </div>`;
+      };
+      dlBox.innerHTML = (pending.length ? pending.map(row).join('') : '<p style="font-size:13px;color:var(--text-tertiary);margin:6px 0;">没有未完成的待办。</p>')
+        + (done.length ? `<div style="font-size:12px;color:var(--text-tertiary);margin:12px 0 4px;">已完成（${done.length}）</div>` + done.slice(0, 10).map(row).join('') : '');
+    }
+  }
+
+  const wkBox = document.getElementById('studyWeekCourses');
+  if (wkBox) {
+    const cs = d.courses || [];
+    if (!cs.length) {
+      wkBox.innerHTML = '<p class="empty" style="margin:0;">还没有课程：点「+ 课程」或「批量粘贴」录入课表。</p>';
+    } else {
+      wkBox.innerHTML = [1, 2, 3, 4, 5, 6, 7].map(day => {
+        const list = cs.filter(c => c.dayOfWeek === day).sort((a, b) => a.startTime.localeCompare(b.startTime));
+        if (!list.length) return '';
+        return `<div style="margin-bottom:8px;">
+          <div style="font-size:12px;font-weight:600;color:var(--text-secondary);margin:8px 0 4px;">${studyDayLabel(day)}</div>
+          ${list.map(c => `<div style="display:flex;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--border);font-size:13px;flex-wrap:wrap;">
+            <strong style="min-width:44px;">${escapeHTML(c.startTime)}</strong>
+            <span style="color:var(--text-tertiary);font-size:12px;min-width:44px;">${escapeHTML(c.endTime || '')}</span>
+            <span style="flex:1;min-width:110px;"><b>${escapeHTML(c.name)}</b>${c.location ? ' · ' + escapeHTML(c.location) : ''}${c.teacher ? ' · ' + escapeHTML(c.teacher) : ''}</span>
+            <span style="font-size:11px;color:var(--text-tertiary);">${Number(c.startWeek) || 1}-${Number(c.endWeek) || 18} 周</span>
+            <button class="btn btn-outline btn-sm" onclick="deleteStudyCourse('${escapeHTML(c._id)}')">删除</button>
+          </div>`).join('')}
+        </div>`;
+      }).join('');
+    }
+  }
+}
+
+async function addStudyDeadline() {
+  const title = (document.getElementById('sdTitle')?.value || '').trim();
+  const dueAt = document.getElementById('sdDue')?.value || '';
+  if (!title) { showToast('请填写标题', 'error'); return; }
+  if (!dueAt) { showToast('请选择截止时间', 'error'); return; }
+  try {
+    await api('/study/deadlines', {
+      method: 'POST',
+      body: { title, dueAt, kind: document.getElementById('sdKind')?.value || 'homework', course: document.getElementById('sdCourse')?.value || '', note: document.getElementById('sdNote')?.value || '' }
+    });
+    ['sdTitle', 'sdDue', 'sdCourse', 'sdNote'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+    toggleStudyBox('studyDeadlineForm');
+    showToast('待办已添加', 'success');
+    loadStudy();
+  } catch (e) { showToast((e && e.message) || '保存失败', 'error'); }
+}
+
+async function importStudyDeadlines() {
+  const text = document.getElementById('sdImportText')?.value || '';
+  if (!text.trim()) { showToast('请先粘贴内容', 'error'); return; }
+  try {
+    const d = await api('/study/deadlines/batch', { method: 'POST', body: { text } });
+    const el = document.getElementById('sdImportResult');
+    if (el) el.textContent = `已导入 ${d.imported} 条` + (d.errors && d.errors.length ? `，${d.errors.length} 行未识别` : '');
+    if (d.imported) { document.getElementById('sdImportText').value = ''; loadStudy(); }
+  } catch (e) { showToast((e && e.message) || '导入失败', 'error'); }
+}
+
+async function toggleStudyDeadline(id, done) {
+  try {
+    await api('/study/deadlines/' + id, { method: 'PUT', body: { done } });
+    loadStudy();
+  } catch (e) { showToast((e && e.message) || '操作失败', 'error'); loadStudy(); }
+}
+
+async function deleteStudyDeadline(id) {
+  if (!confirm('删除这条待办？')) return;
+  try { await api('/study/deadlines/' + id, { method: 'DELETE' }); loadStudy(); }
+  catch (e) { showToast((e && e.message) || '删除失败', 'error'); }
+}
+
+async function addStudyCourse() {
+  const name = (document.getElementById('scName')?.value || '').trim();
+  if (!name) { showToast('请填写课程名', 'error'); return; }
+  const body = {
+    name,
+    dayOfWeek: Number(document.getElementById('scDay')?.value || 1),
+    startTime: document.getElementById('scStart')?.value || '08:00',
+    endTime: document.getElementById('scEnd')?.value || '',
+    startWeek: Number(document.getElementById('scStartWeek')?.value || 1),
+    endWeek: Number(document.getElementById('scEndWeek')?.value || 18),
+    location: document.getElementById('scLocation')?.value || '',
+    teacher: document.getElementById('scTeacher')?.value || ''
+  };
+  try {
+    await api('/study/courses', { method: 'POST', body });
+    ['scName', 'scLocation', 'scTeacher'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+    toggleStudyBox('studyCourseForm');
+    showToast('课程已添加', 'success');
+    loadStudy();
+  } catch (e) { showToast((e && e.message) || '保存失败', 'error'); }
+}
+
+async function importStudyCourses() {
+  const text = document.getElementById('scImportText')?.value || '';
+  if (!text.trim()) { showToast('请先粘贴内容', 'error'); return; }
+  try {
+    const d = await api('/study/courses/batch', { method: 'POST', body: { text } });
+    const el = document.getElementById('scImportResult');
+    if (el) el.textContent = `已导入 ${d.imported} 门` + (d.errors && d.errors.length ? `，${d.errors.length} 行未识别` : '');
+    if (d.imported) { document.getElementById('scImportText').value = ''; loadStudy(); }
+  } catch (e) { showToast((e && e.message) || '导入失败', 'error'); }
+}
+
+async function deleteStudyCourse(id) {
+  if (!confirm('删除这门课？')) return;
+  try { await api('/study/courses/' + id, { method: 'DELETE' }); loadStudy(); }
+  catch (e) { showToast((e && e.message) || '删除失败', 'error'); }
 }
 
 /* ============================================================

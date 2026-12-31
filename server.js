@@ -19,6 +19,8 @@ const kaoyanAssistant = require('./kaoyanAssistant');
 const auditService = require('./auditService');
 const holidayNoticeService = require('./holidayNoticeService');
 const autoSignDeadlineService = require('./autoSignDeadlineService');
+const studyService = require('./studyService');
+const { StudyCourse, StudyDeadline } = studyService;
 const fs = require('fs');
 const http = require('http');
 const uploadsDir = path.join(__dirname, 'uploads');
@@ -3196,6 +3198,144 @@ app.post('/api/subscriptions/:id/toggle', authMiddleware, requireAutoSignAccess,
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
+});
+
+// ============ 学习中心（一期：课表 + 作业/考试 DDL，仅保存用户自己录入的数据）============
+app.get('/api/study/overview', authMiddleware, async (req, res) => {
+  try {
+    const now = new Date();
+    const wi = studyService.weekInfo(membership, now);
+    const day = studyService.bjDayOfWeek(now);
+    const [courses, deadlines] = await Promise.all([
+      StudyCourse.find({ userId: req.user._id }).sort({ dayOfWeek: 1, startTime: 1 }).lean(),
+      StudyDeadline.find({ userId: req.user._id }).sort({ done: 1, dueAt: 1 }).limit(studyService.MAX_DEADLINES).lean()
+    ]);
+    const todayCourses = courses
+      .filter(c => c.dayOfWeek === day && studyService.courseInWeek(c, wi.week))
+      .sort((a, b) => a.startTime.localeCompare(b.startTime));
+    res.json({
+      success: true,
+      week: wi,
+      today: { dayOfWeek: day, courses: todayCourses },
+      courses,
+      deadlines,
+      counts: { courses: courses.length, pending: deadlines.filter(d => !d.done).length }
+    });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+app.post('/api/study/courses', authMiddleware, async (req, res) => {
+  try {
+    const b = req.body || {};
+    const name = String(b.name || '').trim().slice(0, 60);
+    const dayOfWeek = Number(b.dayOfWeek);
+    const startTime = studyService.parseTime(b.startTime);
+    if (!name) return res.status(400).json({ success: false, message: '请填写课程名' });
+    if (!(dayOfWeek >= 1 && dayOfWeek <= 7)) return res.status(400).json({ success: false, message: '请选择星期几' });
+    if (!startTime) return res.status(400).json({ success: false, message: '请填写开始时间（如 08:00）' });
+    const count = await StudyCourse.countDocuments({ userId: req.user._id });
+    if (count >= studyService.MAX_COURSES) return res.status(400).json({ success: false, message: `最多保存 ${studyService.MAX_COURSES} 门课程` });
+    const startWeek = Math.min(30, Math.max(1, Number(b.startWeek) || 1));
+    const endWeek = Math.min(30, Math.max(startWeek, Number(b.endWeek) || 18));
+    const endTime = studyService.parseTime(b.endTime) || studyService.addMinutes(startTime, 100);
+    const doc = await StudyCourse.create({
+      userId: req.user._id, name, dayOfWeek, startTime, endTime,
+      location: String(b.location || '').trim().slice(0, 60),
+      teacher: String(b.teacher || '').trim().slice(0, 40),
+      startWeek, endWeek,
+      note: String(b.note || '').trim().slice(0, 200)
+    });
+    res.json({ success: true, course: doc });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+app.post('/api/study/courses/batch', authMiddleware, async (req, res) => {
+  try {
+    const parsed = studyService.parseCoursesText(req.body?.text);
+    const count = await StudyCourse.countDocuments({ userId: req.user._id });
+    const room = Math.max(0, studyService.MAX_COURSES - count);
+    const items = parsed.items.slice(0, room).map(i => ({ ...i, userId: req.user._id }));
+    if (items.length) await StudyCourse.insertMany(items);
+    res.json({
+      success: true, imported: items.length,
+      skipped: Math.max(0, parsed.items.length - items.length), errors: parsed.errors
+    });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+app.delete('/api/study/courses/:id', authMiddleware, async (req, res) => {
+  try {
+    if (!/^[a-f0-9]{24}$/i.test(String(req.params.id))) return res.status(400).json({ success: false, message: '无效的课程 ID' });
+    const r = await StudyCourse.deleteOne({ _id: req.params.id, userId: req.user._id });
+    res.json({ success: true, deleted: r.deletedCount });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+app.post('/api/study/deadlines', authMiddleware, async (req, res) => {
+  try {
+    const b = req.body || {};
+    const title = String(b.title || '').trim().slice(0, 100);
+    const dueAt = studyService.parseDueAt(b.dueAt);
+    if (!title) return res.status(400).json({ success: false, message: '请填写标题' });
+    if (!dueAt) return res.status(400).json({ success: false, message: '请填写有效的截止时间' });
+    const count = await StudyDeadline.countDocuments({ userId: req.user._id });
+    if (count >= studyService.MAX_DEADLINES) return res.status(400).json({ success: false, message: `最多保存 ${studyService.MAX_DEADLINES} 条待办` });
+    const kind = ['homework', 'exam', 'other'].includes(b.kind) ? b.kind : 'homework';
+    const doc = await StudyDeadline.create({
+      userId: req.user._id, title, kind, dueAt,
+      course: String(b.course || '').trim().slice(0, 60),
+      note: String(b.note || '').trim().slice(0, 300)
+    });
+    res.json({ success: true, deadline: doc });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+app.post('/api/study/deadlines/batch', authMiddleware, async (req, res) => {
+  try {
+    const parsed = studyService.parseDeadlinesText(req.body?.text);
+    const count = await StudyDeadline.countDocuments({ userId: req.user._id });
+    const room = Math.max(0, studyService.MAX_DEADLINES - count);
+    const items = parsed.items.slice(0, room).map(i => ({ ...i, userId: req.user._id }));
+    if (items.length) await StudyDeadline.insertMany(items);
+    res.json({
+      success: true, imported: items.length,
+      skipped: Math.max(0, parsed.items.length - items.length), errors: parsed.errors
+    });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+app.put('/api/study/deadlines/:id', authMiddleware, async (req, res) => {
+  try {
+    if (!/^[a-f0-9]{24}$/i.test(String(req.params.id))) return res.status(400).json({ success: false, message: '无效的待办 ID' });
+    const b = req.body || {};
+    const doc = await StudyDeadline.findOne({ _id: req.params.id, userId: req.user._id });
+    if (!doc) return res.status(404).json({ success: false, message: '待办不存在' });
+    if (b.title !== undefined) {
+      const t = String(b.title || '').trim().slice(0, 100);
+      if (!t) return res.status(400).json({ success: false, message: '标题不能为空' });
+      doc.title = t;
+    }
+    if (b.dueAt !== undefined) {
+      const d = studyService.parseDueAt(b.dueAt);
+      if (!d) return res.status(400).json({ success: false, message: '截止时间无效' });
+      doc.dueAt = d;
+    }
+    if (['homework', 'exam', 'other'].includes(b.kind)) doc.kind = b.kind;
+    if (b.course !== undefined) doc.course = String(b.course || '').trim().slice(0, 60);
+    if (b.note !== undefined) doc.note = String(b.note || '').trim().slice(0, 300);
+    if (b.done !== undefined) { doc.done = !!b.done; doc.doneAt = doc.done ? new Date() : null; }
+    doc.updatedAt = new Date();
+    await doc.save();
+    res.json({ success: true, deadline: doc });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+app.delete('/api/study/deadlines/:id', authMiddleware, async (req, res) => {
+  try {
+    if (!/^[a-f0-9]{24}$/i.test(String(req.params.id))) return res.status(400).json({ success: false, message: '无效的待办 ID' });
+    const r = await StudyDeadline.deleteOne({ _id: req.params.id, userId: req.user._id });
+    res.json({ success: true, deleted: r.deletedCount });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
 });
 
 // ============ 站内通知（管理员留的提示，用户下次打开仪表盘时弹窗，不发邮件）============
@@ -7562,6 +7702,12 @@ cron.schedule('30 9 * * *', () => {
 cron.schedule('35 9 * * *', () => {
   autoSignDeadlineService.runDeadlineNotice(deadlineNoticeOpts(false, false))
     .catch(err => console.error('自动签到到期提醒任务失败:', err.message));
+}, { timezone: "Asia/Shanghai" });
+// 学习中心：每天 09:40 站内提醒今日课程与 24h 内待办（只写站内通知，按日期+用户幂等）
+cron.schedule('40 9 * * *', () => {
+  studyService.runDailyStudyNotice({ User, membership })
+    .then(r => { if (r.sent) console.log('📚 学习提醒已发:', r.sent, '/', r.users); })
+    .catch(err => console.error('学习提醒任务失败:', err.message));
 }, { timezone: "Asia/Shanghai" });
 // 超级管理终端：每天 08:00 自动巡检（服务/域名/磁盘/备份新鲜度），异常推送手机
 cron.schedule('0 8 * * *', () => { opsService.runDailyOpsCheck(mongoose, notifyAdmin).catch(err => console.error('运维巡检失败:', err.message)); }, { timezone: "Asia/Shanghai" });
