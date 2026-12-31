@@ -20,7 +20,7 @@ const auditService = require('./auditService');
 const holidayNoticeService = require('./holidayNoticeService');
 const autoSignDeadlineService = require('./autoSignDeadlineService');
 const studyService = require('./studyService');
-const { StudyCourse, StudyDeadline, StudyPlan, StudySession } = studyService;
+const { StudyCourse, StudyDeadline, StudyPlan, StudySession, StudyMistake } = studyService;
 const fs = require('fs');
 const http = require('http');
 const uploadsDir = path.join(__dirname, 'uploads');
@@ -3428,6 +3428,96 @@ app.post('/api/study/sessions', authMiddleware, async (req, res) => {
     const focus = await studyService.focusSummary(req.user._id, now);
     res.json({ success: true, session: doc, focus });
   } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+// 错题本（三期）
+app.get('/api/study/mistakes', authMiddleware, async (req, res) => {
+  try {
+    const list = await StudyMistake.find({ userId: req.user._id })
+      .sort({ mastered: 1, createdAt: -1 }).limit(studyService.MAX_MISTAKES).lean();
+    res.json({
+      success: true, mistakes: list,
+      counts: { total: list.length, unmastered: list.filter(x => !x.mastered).length }
+    });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+app.post('/api/study/mistakes', authMiddleware, async (req, res) => {
+  try {
+    const b = req.body || {};
+    const question = String(b.question || '').trim().slice(0, 2000);
+    if (!question) return res.status(400).json({ success: false, message: '请填写题目或错因' });
+    const count = await StudyMistake.countDocuments({ userId: req.user._id });
+    if (count >= studyService.MAX_MISTAKES) {
+      return res.status(400).json({ success: false, message: `错题本最多保存 ${studyService.MAX_MISTAKES} 条` });
+    }
+    const doc = await StudyMistake.create({
+      userId: req.user._id,
+      course: String(b.course || '').trim().slice(0, 60),
+      question,
+      myAnswer: String(b.myAnswer || '').trim().slice(0, 1000),
+      correctAnswer: String(b.correctAnswer || '').trim().slice(0, 1000)
+    });
+    res.json({ success: true, mistake: doc });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+app.put('/api/study/mistakes/:id', authMiddleware, async (req, res) => {
+  try {
+    if (!/^[a-f0-9]{24}$/i.test(String(req.params.id))) return res.status(400).json({ success: false, message: '无效的错题 ID' });
+    const b = req.body || {};
+    const doc = await StudyMistake.findOne({ _id: req.params.id, userId: req.user._id });
+    if (!doc) return res.status(404).json({ success: false, message: '错题不存在' });
+    if (b.course !== undefined) doc.course = String(b.course || '').trim().slice(0, 60);
+    if (b.question !== undefined) {
+      const q = String(b.question || '').trim().slice(0, 2000);
+      if (!q) return res.status(400).json({ success: false, message: '题目不能为空' });
+      doc.question = q;
+    }
+    if (b.myAnswer !== undefined) doc.myAnswer = String(b.myAnswer || '').trim().slice(0, 1000);
+    if (b.correctAnswer !== undefined) doc.correctAnswer = String(b.correctAnswer || '').trim().slice(0, 1000);
+    if (b.mastered !== undefined) { doc.mastered = !!b.mastered; doc.masteredAt = doc.mastered ? new Date() : null; }
+    doc.updatedAt = new Date();
+    await doc.save();
+    res.json({ success: true, mistake: doc });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+app.delete('/api/study/mistakes/:id', authMiddleware, async (req, res) => {
+  try {
+    if (!/^[a-f0-9]{24}$/i.test(String(req.params.id))) return res.status(400).json({ success: false, message: '无效的错题 ID' });
+    const r = await StudyMistake.deleteOne({ _id: req.params.id, userId: req.user._id });
+    res.json({ success: true, deleted: r.deletedCount });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+// AI 讲思路：只讲解知识点与思路，不代写作业；每用户每分钟最多 3 次
+const mistakeAiHits = new Map();
+app.post('/api/study/mistakes/:id/ai-explain', authMiddleware, async (req, res) => {
+  try {
+    if (!/^[a-f0-9]{24}$/i.test(String(req.params.id))) return res.status(400).json({ success: false, message: '无效的错题 ID' });
+    const doc = await StudyMistake.findOne({ _id: req.params.id, userId: req.user._id });
+    if (!doc) return res.status(404).json({ success: false, message: '错题不存在' });
+    const key = String(req.user._id);
+    const now = Date.now();
+    if (mistakeAiHits.size > 5000) mistakeAiHits.clear();
+    const hits = (mistakeAiHits.get(key) || []).filter(t => now - t < 60000);
+    if (hits.length >= 3) return res.status(429).json({ success: false, message: 'AI 讲题太频繁了，请 1 分钟后再试' });
+    hits.push(now);
+    mistakeAiHits.set(key, hits);
+
+    const sys = '你是大学课程辅导老师。请用简洁中文讲解这道错题，分 4 段：1) 考察的知识点；2) 正确思路（分步骤）；3) 结合学生的原答案指出易错点；4) 一句同类题自检建议。'
+      + '不要直接代写整份作业，不要输出 Markdown 标题符号，控制在 400 字以内，语气鼓励。';
+    const userMsg = `课程：${doc.course || '未填'}\n题目/错因：${doc.question}\n我的答案：${doc.myAnswer || '未填'}\n正确答案：${doc.correctAnswer || '未填'}`;
+    const analysis = await aiService.chat([
+      { role: 'system', content: sys },
+      { role: 'user', content: userMsg.slice(0, 3000) }
+    ], { timeout: 45000 });
+    doc.analysis = String(analysis || '').trim().slice(0, 4000);
+    doc.updatedAt = new Date();
+    await doc.save();
+    res.json({ success: true, analysis: doc.analysis, mistake: doc });
+  } catch (e) { res.status(502).json({ success: false, message: 'AI 暂时不可用：' + (e.message || '未知错误') }); }
 });
 
 // ============ 站内通知（管理员留的提示，用户下次打开仪表盘时弹窗，不发邮件）============

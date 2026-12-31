@@ -67,6 +67,23 @@ studySessionSchema.index({ userId: 1, date: 1 });
 const StudyPlan = mongoose.model('StudyPlan', studyPlanSchema);
 const StudySession = mongoose.model('StudySession', studySessionSchema);
 
+// 三期：错题本（含 AI 讲思路结果）
+const studyMistakeSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  course: { type: String, default: '', trim: true, maxlength: 60 },
+  question: { type: String, required: true, maxlength: 2000 },
+  myAnswer: { type: String, default: '', maxlength: 1000 },
+  correctAnswer: { type: String, default: '', maxlength: 1000 },
+  analysis: { type: String, default: '', maxlength: 4000 },
+  mastered: { type: Boolean, default: false },
+  masteredAt: { type: Date, default: null },
+  createdAt: { type: Date, default: Date.now },
+  updatedAt: { type: Date, default: Date.now }
+});
+studyMistakeSchema.index({ userId: 1, mastered: 1, createdAt: -1 });
+
+const StudyMistake = mongoose.model('StudyMistake', studyMistakeSchema);
+
 function pad2(n) { return String(n).padStart(2, '0'); }
 
 function bjDateKey(date = new Date()) {
@@ -144,9 +161,50 @@ function courseInWeek(course, week) {
   return Number(course.startWeek || 1) <= week && Number(course.endWeek || 18) >= week;
 }
 
+/** 宽松解析（OCR 文本常见：无逗号空格分隔）：必须含「周几 + HH:MM」 */
+function parseLooseCourseLine(line) {
+  const raw = String(line || '').replace(/[｜|]/g, ' ').replace(/\s+/g, ' ').trim();
+  const dayMatch = raw.match(/(?:周|星期|礼拜)\s*([一二三四五六日天1-7])/);
+  if (!dayMatch) return null;
+  const dayMap = { '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '日': 7, '天': 7 };
+  const day = /^[1-7]$/.test(dayMatch[1]) ? Number(dayMatch[1]) : dayMap[dayMatch[1]];
+  if (!day) return null;
+  const rangeMatch = raw.match(/(\d{1,2})[:：](\d{2})\s*[-~至到]\s*(\d{1,2})[:：](\d{2})/);
+  const singleMatch = rangeMatch ? null : raw.match(/(\d{1,2})[:：](\d{2})/);
+  const start = rangeMatch ? parseTime(rangeMatch[1] + ':' + rangeMatch[2]) : (singleMatch ? parseTime(singleMatch[1] + ':' + singleMatch[2]) : '');
+  if (!start) return null;
+  const end = rangeMatch ? parseTime(rangeMatch[3] + ':' + rangeMatch[4]) : addMinutes(start, 100);
+  let startWeek = 1, endWeek = 18;
+  let rest = raw
+    .replace(dayMatch[0], ' ')
+    .replace(rangeMatch ? rangeMatch[0] : singleMatch[0], ' ')
+    .replace(/(\d{1,2})\s*[-~]\s*(\d{1,2})\s*周/g, (m, a, b) => {
+      const x = Number(a), y = Number(b);
+      if (x >= 1 && y >= x && y <= 30) { startWeek = x; endWeek = y; }
+      return ' ';
+    })
+    .replace(/第?\s*\d{1,2}\s*[-~]\s*\d{1,2}\s*节/g, ' ')
+    .replace(/\s+/g, ' ').trim();
+  rest = rest.replace(/^[0-9.、\-·\[\]【】()（）]+/, '').trim();
+  if (!rest) return null;
+  const tokens = rest.split(/\s+/).filter(t => t && !/^\d{1,2}[:：]\d{2}$/.test(t));
+  const name = (tokens.shift() || '').slice(0, 60);
+  if (!name) return null;
+  let location = '', teacher = '';
+  for (const tk of tokens) {
+    if (!location && /[A-Za-z0-9]|楼|室|馆|场|教|机|中心|校区/.test(tk)) location = tk;
+    else if (!teacher) teacher = tk;
+  }
+  return {
+    name, dayOfWeek: day, startTime: start, endTime: end || addMinutes(start, 100),
+    location: location.slice(0, 60), teacher: teacher.slice(0, 40), startWeek, endWeek
+  };
+}
+
 /**
  * 批量粘贴课表：每行一门课，逗号/制表符/竖线分隔
  * 格式：课程名, 周几, 开始时间, 结束时间, 地点, 教师, 周次范围（后 5 项可缺省，时间缺省按 08:00-09:40 / 开始+100分钟）
+ * 也兼容 OCR/空格分隔的宽松格式：高等数学 周一 08:00-09:40 教A101；无法确认的行会进入 errors 由用户修改。
  */
 function parseCoursesText(text) {
   const out = { items: [], errors: [] };
@@ -155,7 +213,9 @@ function parseCoursesText(text) {
     const lineNo = idx + 1;
     const parts = line.split(/[,\t，|]/).map(x => x.trim()).filter(Boolean);
     if (parts.length < 2) {
-      out.errors.push({ line: lineNo, text: line, reason: '至少需要「课程名, 周几, 开始时间」' });
+      const loose = parseLooseCourseLine(line);
+      if (loose) { out.items.push(loose); return; }
+      out.errors.push({ line: lineNo, text: line, reason: '无法识别：至少需要「课程名, 周几, 开始时间」' });
       return;
     }
     const name = parts[0].slice(0, 60);
@@ -173,8 +233,12 @@ function parseCoursesText(text) {
       }
       rest.push(p);
     }
-    if (!day) { out.errors.push({ line: lineNo, text: line, reason: '缺少周几（如 周一）' }); return; }
-    if (!start) { out.errors.push({ line: lineNo, text: line, reason: '缺少开始时间（如 08:00）' }); return; }
+    if (!day || !start) {
+      const loose = parseLooseCourseLine(line);
+      if (loose) { out.items.push(loose); return; }
+      out.errors.push({ line: lineNo, text: line, reason: !day ? '缺少周几（如 周一）' : '缺少开始时间（如 08:00）' });
+      return;
+    }
     if (!end) end = addMinutes(start, 100);
     location = (rest[0] || '').slice(0, 60);
     teacher = (rest[1] || '').slice(0, 40);
@@ -294,8 +358,8 @@ async function focusSummary(userId, now = new Date()) {
 }
 
 module.exports = {
-  StudyCourse, StudyDeadline, StudyPlan, StudySession,
-  DAY_LABELS, KIND_LABELS, MAX_COURSES, MAX_DEADLINES,
+  StudyCourse, StudyDeadline, StudyPlan, StudySession, StudyMistake,
+  DAY_LABELS, KIND_LABELS, MAX_COURSES, MAX_DEADLINES, MAX_MISTAKES: 200,
   bjDateKey, bjDayOfWeek, parseTime, addMinutes, parseDayOfWeek, parseDueAt,
   weekInfo, courseInWeek, parseCoursesText, parseDeadlinesText, fmtDue, runDailyStudyNotice,
   bjWeekRange, isValidDateKey, focusSummary
