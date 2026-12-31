@@ -21,7 +21,7 @@ const holidayNoticeService = require('./holidayNoticeService');
 const autoSignDeadlineService = require('./autoSignDeadlineService');
 const studyService = require('./studyService');
 const xlsxImportService = require('./xlsxImportService');
-const { StudyCourse, StudyDeadline, StudyPlan, StudySession, StudyMistake, StudyImportBatch, StudyCalendarTombstone } = studyService;
+const { StudyCourse, StudyDeadline, StudyPlan, StudySession, StudyMistake, StudyImportBatch, StudyCalendarTombstone, StudyCalendarToken } = studyService;
 const fs = require('fs');
 const http = require('http');
 const uploadsDir = path.join(__dirname, 'uploads');
@@ -710,6 +710,11 @@ async function resolveUser(userId) {
 }
 async function resolveStudentId(userId) { return (await resolveUser(userId)).studentId; }
 
+/** URL 里携带订阅 token 的路径脱敏：订阅 token 不得写入访问/审计日志 */
+function redactLogPath(p) {
+  return String(p || '').replace(/^(\/api\/study\/calendar\/)[A-Za-z0-9_-]{16,}(\.ics)?$/i, '$1[token]$2');
+}
+
 const VISITOR_LOG_PATHS = /^\/api\//;
 // 管理后台自己的请求不记录（避免自己刷屏、占资源）
 const VISITOR_SKIP_PATHS = /^\/api\/admin\//;
@@ -756,7 +761,7 @@ app.use((req, res, next) => {
         if (isAdmin) return;
         const location = await lookupIpLocation(ip);
         await VisitorLog.create({
-          ip, method: req.method, path: req.path.slice(0, 200), status: res.statusCode,
+          ip, method: req.method, path: redactLogPath(req.path).slice(0, 200), status: res.statusCode,
           durationMs: Date.now() - start, studentId, location,
           userAgent: ua, browser: parsed.browser, os: parsed.os, device: parsed.device
         }).catch(() => {});
@@ -800,7 +805,7 @@ app.use((req, res, next) => {
             isAdmin = !!info.isAdmin;
           } catch {}
         }
-        const path = req.path.slice(0, 200);
+        const path = redactLogPath(req.path).slice(0, 200);
         const level = auditService.levelOf(res.statusCode, path, req.method);
         const category = isAdmin ? 'admin' : (res.statusCode >= 500 ? 'system' : 'user');
         const action = auditService.actionOf(path, req.method);
@@ -4119,6 +4124,120 @@ app.get('/api/study/export/ics', authMiddleware, async (req, res) => {
     res.setHeader('Content-Disposition', 'attachment; filename="ag-campus.ics"');
     res.send(ics);
   } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+// ============ 学习日历动态订阅（Step 2：独立 token / ETag 304 / 频率限制 / 撤销重置）============
+const studyCalHits = new Map();
+function studyCalendarRateLimited(bucket, key, limit, windowMs = 60000) {
+  const k = bucket + ':' + key;
+  const now = Date.now();
+  if (studyCalHits.size > 5000) studyCalHits.clear();
+  const arr = (studyCalHits.get(k) || []).filter(t => now - t < windowMs);
+  if (arr.length >= limit) { studyCalHits.set(k, arr); return true; }
+  arr.push(now); studyCalHits.set(k, arr);
+  return false;
+}
+function hashStudyCalToken(token) {
+  return crypto.createHash('sha256').update(String(token)).digest('hex');
+}
+function studyCalUrls(token) {
+  const httpsUrl = `https://api.agai.online/api/study/calendar/${token}.ics`;
+  return { httpsUrl, webcalUrl: httpsUrl.replace('https://', 'webcal://') };
+}
+function studyCalendarSubscriptionStatus(doc) {
+  if (!doc) return { enabled: false, tokenPrefix: '', label: '', createdAt: null, lastUsedAt: null };
+  return { enabled: true, tokenPrefix: doc.tokenPrefix || '', label: doc.label || '', createdAt: doc.createdAt || null, lastUsedAt: doc.lastUsedAt || null };
+}
+
+app.get('/api/study/calendar/subscription', authMiddleware, async (req, res) => {
+  try {
+    const doc = await StudyCalendarToken.findOne({ userId: req.user._id, revokedAt: null }).sort({ createdAt: -1 }).lean();
+    res.json({ success: true, ...studyCalendarSubscriptionStatus(doc) });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+app.post('/api/study/calendar/subscription', authMiddleware, async (req, res) => {
+  try {
+    if (studyCalendarRateLimited('cal-sub-manage', String(req.user._id), 10)) return res.status(429).json({ success: false, message: '操作太频繁了，请稍后再试' });
+    const now = new Date();
+    // 每个用户仅保留一个有效订阅：重新生成即吊销旧的，旧链接立即失效
+    await StudyCalendarToken.updateMany({ userId: req.user._id, revokedAt: null }, { $set: { revokedAt: now } });
+    const token = crypto.randomBytes(24).toString('hex'); // 48 位 hex
+    const doc = await StudyCalendarToken.create({
+      userId: req.user._id, tokenHash: hashStudyCalToken(token), tokenPrefix: token.slice(0, 6),
+      label: String(req.body?.label || '').slice(0, 40) || '我的学习日历', revokedAt: null, lastUsedAt: null
+    });
+    const urls = studyCalUrls(token);
+    res.json({ success: true, enabled: true, token, tokenPrefix: doc.tokenPrefix, label: doc.label, createdAt: doc.createdAt, ...urls });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+app.delete('/api/study/calendar/subscription', authMiddleware, async (req, res) => {
+  try {
+    if (studyCalendarRateLimited('cal-sub-manage', String(req.user._id), 10)) return res.status(429).json({ success: false, message: '操作太频繁了，请稍后再试' });
+    const r = await StudyCalendarToken.updateMany({ userId: req.user._id, revokedAt: null }, { $set: { revokedAt: new Date() } });
+    res.json({ success: true, revoked: r.modifiedCount || 0 });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+// 公开订阅地址：token 即凭据（不经过 JWT）；无效/撤销/停用统一 404，不泄露差异
+app.get(/^\/api\/study\/calendar\/([A-Za-z0-9_-]{24,64})\.ics$/, async (req, res) => {
+  try {
+    const rawToken = String(req.params[0] || '');
+    const ip = clientIp(req);
+    if (studyCalendarRateLimited('cal-ip', ip, 120) || studyCalendarRateLimited('cal-token', hashStudyCalToken(rawToken).slice(0, 16), 30)) {
+      res.setHeader('Retry-After', '60');
+      return res.status(429).type('text/plain').send('Too many requests');
+    }
+    const tk = await StudyCalendarToken.findOne({ tokenHash: hashStudyCalToken(rawToken), revokedAt: null }).lean();
+    if (!tk) return res.status(404).type('text/plain').send('Not found');
+    const user = await User.findById(tk.userId).select('isActive').lean();
+    if (!user || user.isActive === false) return res.status(404).type('text/plain').send('Not found');
+    const userId = tk.userId;
+    const [courses, deadlines, tombstones] = await Promise.all([
+      StudyCourse.find({ userId }).lean(),
+      StudyDeadline.find({ userId, done: false }).lean(),
+      StudyCalendarTombstone.find({ userId }).lean()
+    ]);
+    // 稳定排序 → 输出稳定，方便 ETag 命中
+    courses.sort((a, b) => String(a._id).localeCompare(String(b._id)));
+    deadlines.sort((a, b) => (new Date(a.dueAt).getTime() - new Date(b.dueAt).getTime()) || String(a._id).localeCompare(String(b._id)));
+    tombstones.sort((a, b) => (new Date(a.deletedAt).getTime() - new Date(b.deletedAt).getTime()) || String(a._id).localeCompare(String(b._id)));
+
+    const etag = '"' + crypto.createHash('sha256').update(JSON.stringify({
+      c: courses.map(c => [c._id, Number(c.rev) || 0, c.termId || '', c.name || '', c.dayOfWeek || 0, c.startTime || '', c.endTime || '', c.startWeek || 1, c.endWeek || 18, c.location || '', c.teacher || '', c.updatedAt ? new Date(c.updatedAt).getTime() : 0]),
+      d: deadlines.map(d => [d._id, Number(d.rev) || 0, d.termId || '', d.title || '', d.kind || '', d.dueAt || '', d.course || '', d.note || '', d.updatedAt ? new Date(d.updatedAt).getTime() : 0]),
+      t: tombstones.map(t => [t._id, t.kind || '', String(t.docId || ''), Number(t.seq) || 1, t.deletedAt ? new Date(t.deletedAt).getTime() : 0]),
+      v: 2
+    })).digest('hex').slice(0, 32) + '"';
+    let lastModified = null;
+    for (const arr of [courses, deadlines, tombstones]) {
+      for (const x of arr) {
+        const dt = new Date(x.updatedAt || x.deletedAt || x.createdAt || 0);
+        if (Number.isFinite(dt.getTime()) && dt.getTime() > 0 && (!lastModified || dt.getTime() > lastModified.getTime())) lastModified = dt;
+      }
+    }
+    res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+    res.setHeader('Content-Disposition', 'inline; filename="ag-campus.ics"');
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    res.setHeader('ETag', etag);
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    if (lastModified) res.setHeader('Last-Modified', lastModified.toUTCString());
+
+    const inm = String(req.headers['if-none-match'] || '');
+    const etagMatched = inm.split(',').map(v => v.trim().replace(/^W\//, '')).some(v => v === etag);
+    if (etagMatched) return res.status(304).end();
+
+    const ics = studyService.buildCalendarFeed({ courses, deadlines, tombstones, membership, now: new Date(), mode: 'subscription' });
+    // lastUsedAt 节流更新（每小时最多写一次，避免客户端轮询放大写库）
+    const hourAgo = new Date(Date.now() - 3600 * 1000).getTime();
+    if (!tk.lastUsedAt || new Date(tk.lastUsedAt).getTime() < hourAgo) {
+      StudyCalendarToken.updateOne({ _id: tk._id }, { $set: { lastUsedAt: new Date() } }).catch(() => { });
+    }
+    res.send(ics);
+  } catch (e) {
+    res.status(500).type('text/plain').send('Calendar unavailable');
+  }
 });
 
 // ============ 站内通知（管理员留的提示，用户下次打开仪表盘时弹窗，不发邮件）============

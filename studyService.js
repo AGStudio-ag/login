@@ -150,6 +150,19 @@ studyCalendarTombstoneSchema.index({ userId: 1, deletedAt: -1 });
 studyCalendarTombstoneSchema.index({ userId: 1, kind: 1, docId: 1 }, { unique: true });
 const StudyCalendarTombstone = mongoose.model('StudyCalendarTombstone', studyCalendarTombstoneSchema);
 
+// 学习日历订阅 Token（Step 2）：只存 sha256 哈希，不存明文；同一用户仅保留一个有效订阅
+const studyCalendarTokenSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  tokenHash: { type: String, required: true, unique: true },
+  tokenPrefix: { type: String, default: '' },
+  label: { type: String, default: '', maxlength: 40 },
+  revokedAt: { type: Date, default: null },
+  lastUsedAt: { type: Date, default: null },
+  createdAt: { type: Date, default: Date.now }
+});
+studyCalendarTokenSchema.index({ userId: 1, revokedAt: 1 });
+const StudyCalendarToken = mongoose.model('StudyCalendarToken', studyCalendarTokenSchema);
+
 function pad2(n) { return String(n).padStart(2, '0'); }
 
 function bjDateKey(date = new Date()) {
@@ -826,7 +839,7 @@ function deadlineBeforeMatches(doc, before) {
 }
 
 module.exports = {
-  StudyCourse, StudyDeadline, StudyPlan, StudySession, StudyMistake, StudyImportBatch, StudyCalendarTombstone,
+  StudyCourse, StudyDeadline, StudyPlan, StudySession, StudyMistake, StudyImportBatch, StudyCalendarTombstone, StudyCalendarToken,
   DAY_LABELS, KIND_LABELS, MAX_COURSES, MAX_DEADLINES, MAX_MISTAKES: 200,
   IMPORT_SOURCES, TERM_SOURCES, TOMBSTONE_DAYS,
   bjDateKey, bjDayOfWeek, parseTime, addMinutes, parseDayOfWeek, parseDueAt,

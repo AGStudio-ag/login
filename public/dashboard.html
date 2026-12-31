@@ -2637,6 +2637,15 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
         </div>
 
         <div class="card" style="margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+            <h2 class="card-heading" style="margin:0;"><svg class="ico" style="color:var(--blue);"><use href="#i-calendar"/></svg> 日历订阅</h2>
+            <button class="btn btn-outline btn-sm" id="calSubOpenBtn" onclick="openCalendarSubscription()">管理订阅</button>
+          </div>
+          <p style="font-size:12px;color:var(--text-tertiary);margin:0;line-height:1.7;">让手机日历（Apple 日历 / Google 日历 / Outlook）长期订阅你的课表与作业考试：修改后自动同步，删除的课程会以「已取消」通知日历移除。也可以点上方「导出 .ics 日历」一次性导入。</p>
+          <div id="calSubBox" class="hidden" style="margin-top:12px;border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;background:var(--bg);"></div>
+        </div>
+
+        <div class="card" style="margin-bottom:14px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
             <h2 class="card-heading" style="margin:0;"><svg class="ico" style="color:var(--green);"><use href="#i-check"/></svg> 今日学习计划</h2>
             <button class="btn btn-primary btn-sm" onclick="toggleStudyBox('studyPlanForm')">+ 添加计划</button>
@@ -4674,6 +4683,82 @@ async function exportStudyIcs() {
     setTimeout(() => URL.revokeObjectURL(url), 2000);
     showToast('已导出 ag-campus.ics，可导入手机日历', 'success');
   } catch (e) { showToast((e && e.message) || '导出失败', 'error'); }
+}
+
+/* ============================================================
+   日历订阅（Step 2：独立订阅地址 / 重置 / 关闭）
+   ============================================================ */
+let calSubState = null;
+function calSubTimeText(v) {
+  if (!v) return '';
+  const d = new Date(v);
+  if (!Number.isFinite(d.getTime())) return '';
+  return d.toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+}
+async function openCalendarSubscription() {
+  const box = document.getElementById('calSubBox');
+  if (!box) return;
+  box.classList.remove('hidden');
+  box.innerHTML = '<p class="loading" style="margin:0;">加载中…</p>';
+  try {
+    const d = await api('/study/calendar/subscription');
+    calSubState = d;
+    renderCalendarSubscription(d);
+  } catch (e) {
+    box.innerHTML = '<p class="empty" style="margin:0;">订阅状态加载失败：' + escapeHTML((e && e.message) || '') + ' <button class="btn btn-outline btn-sm" onclick="openCalendarSubscription()">重试</button></p>';
+  }
+}
+function renderCalendarSubscription(d) {
+  const box = document.getElementById('calSubBox');
+  if (!box) return;
+  const urlBlock = d.httpsUrl ? `<div style="margin-bottom:10px;">
+      <div style="font-size:12px;color:var(--text-tertiary);margin-bottom:6px;">订阅地址（为安全起见仅本次显示，请立即复制）：</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <input id="calSubUrl" readonly value="${escapeHTML(d.httpsUrl)}" onclick="this.select()" style="flex:1;min-width:220px;padding:7px 9px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:12px;background:var(--surface);color:var(--text-primary);">
+        <button class="btn btn-primary btn-sm" onclick="copyCalSubUrl()">复制链接</button>
+        <a class="btn btn-outline btn-sm" href="${escapeHTML(d.webcalUrl || d.httpsUrl)}">用日历 App 打开</a>
+      </div>
+      <div style="font-size:12px;color:var(--text-tertiary);margin-top:6px;line-height:1.7;">iPhone / Apple 日历：点「用日历 App 打开」；Google 日历：设置 → 添加日历 → 通过网址粘贴；Outlook：添加日历 → 从 Internet 订阅。订阅刷新通常有 1~24 小时延迟。</div>
+    </div>` : '';
+  const statusText = d.enabled
+    ? `已开启（${escapeHTML(d.tokenPrefix || '')}…${d.lastUsedAt ? ' · 最近拉取 ' + escapeHTML(calSubTimeText(d.lastUsedAt)) : ' · 日历客户端尚未拉取'}）`
+    : '未开启';
+  box.innerHTML = `${urlBlock}
+    <div style="font-size:12.5px;color:var(--text-secondary);line-height:1.8;">状态：${statusText}</div>
+    ${d.enabled && !d.httpsUrl ? '<div style="font-size:12px;color:var(--text-tertiary);margin-top:4px;">完整订阅链接只在生成/重置时显示一次；忘记的话点「重置订阅链接」会生成新链接（旧链接立即失效）。</div>' : ''}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+      <button class="btn btn-primary btn-sm" onclick="createCalendarSubscription()">${d.enabled ? '重置订阅链接' : '生成订阅链接'}</button>
+      ${d.enabled ? '<button class="btn btn-outline btn-sm" onclick="revokeCalendarSubscription()">关闭订阅</button>' : ''}
+    </div>`;
+}
+async function createCalendarSubscription() {
+  if (calSubState && calSubState.enabled && !confirm('重置后旧订阅链接会立即失效，需要在日历 App 里重新添加。继续？')) return;
+  try {
+    const d = await api('/study/calendar/subscription', { method: 'POST', body: {} });
+    calSubState = d;
+    renderCalendarSubscription(d);
+    showToast('订阅链接已生成，请复制到日历 App', 'success');
+  } catch (e) { showToast((e && e.message) || '生成订阅链接失败', 'error'); }
+}
+async function revokeCalendarSubscription() {
+  if (!confirm('关闭订阅后当前订阅链接立即失效，日历 App 将不再更新。继续？')) return;
+  try {
+    await api('/study/calendar/subscription', { method: 'DELETE' });
+    calSubState = null;
+    showToast('已关闭日历订阅', 'success');
+    openCalendarSubscription();
+  } catch (e) { showToast((e && e.message) || '关闭失败', 'error'); }
+}
+function copyCalSubUrl() {
+  const el = document.getElementById('calSubUrl');
+  if (!el) return;
+  el.select();
+  const done = () => showToast('已复制订阅链接', 'success');
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(el.value).then(done).catch(() => { try { document.execCommand('copy'); done(); } catch (e) { showToast('复制失败，请手动选择复制', 'error'); } });
+    } else { document.execCommand('copy'); done(); }
+  } catch (e) { showToast('复制失败，请手动选择复制', 'error'); }
 }
 
 /* ============================================================
