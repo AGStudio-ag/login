@@ -20,6 +20,12 @@ const studyCourseSchema = new mongoose.Schema({
   // 数据来源标记（手动 / 粘贴 / 学习通 / 教务 / Excel / CSV）与导入批次（用于撤销）
   source: { type: String, enum: ['manual', 'paste', 'chaoxing', 'academic', 'excel', 'csv', 'txt'], default: 'manual' },
   importBatchId: { type: mongoose.Schema.Types.ObjectId, default: null },
+  // 学期归属（A1）：termId='' 表示未指定（按当前/即将开始学期解释）
+  termId: { type: String, default: '', index: true },
+  termSource: { type: String, enum: ['inferred', 'user_confirmed', 'imported', 'legacy'], default: 'inferred' },
+  termConfidence: { type: Number, min: 0, max: 1, default: 0 },
+  // 记录版本（A2/A13）：每次实际修改 +1；同时作为 ICS 的 SEQUENCE
+  rev: { type: Number, default: 0 },
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now }
 });
@@ -36,6 +42,10 @@ const studyDeadlineSchema = new mongoose.Schema({
   doneAt: { type: Date, default: null },
   source: { type: String, enum: ['manual', 'paste', 'chaoxing', 'academic', 'excel', 'csv', 'txt'], default: 'manual' },
   importBatchId: { type: mongoose.Schema.Types.ObjectId, default: null },
+  termId: { type: String, default: '', index: true },
+  termSource: { type: String, enum: ['inferred', 'user_confirmed', 'imported', 'legacy'], default: 'inferred' },
+  termConfidence: { type: Number, min: 0, max: 1, default: 0 },
+  rev: { type: Number, default: 0 },
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now }
 });
@@ -90,19 +100,45 @@ studyMistakeSchema.index({ userId: 1, mastered: 1, createdAt: -1 });
 const StudyMistake = mongoose.model('StudyMistake', studyMistakeSchema);
 
 // 统一导入中心：导入批次（记录新增 id 与更新前快照，支持整批撤销）
+// A2/A3/A13：增加 rev 快照 afterRev、undoStatus 状态机、幂等键、TTL 过期与撤销报告
 const studyImportBatchSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
   source: { type: String, default: 'paste' },
   note: { type: String, default: '', maxlength: 120 },
   createdCourseIds: [{ type: mongoose.Schema.Types.ObjectId }],
   createdDeadlineIds: [{ type: mongoose.Schema.Types.ObjectId }],
-  updatedCourses: [{ id: mongoose.Schema.Types.ObjectId, before: mongoose.Schema.Types.Mixed }],
-  updatedDeadlines: [{ id: mongoose.Schema.Types.ObjectId, before: mongoose.Schema.Types.Mixed }],
+  updatedCourses: [{ id: mongoose.Schema.Types.ObjectId, before: mongoose.Schema.Types.Mixed, afterRev: mongoose.Schema.Types.Mixed }],
+  updatedDeadlines: [{ id: mongoose.Schema.Types.ObjectId, before: mongoose.Schema.Types.Mixed, afterRev: mongoose.Schema.Types.Mixed }],
   counts: mongoose.Schema.Types.Mixed,
   undone: { type: Boolean, default: false },
+  idempotencyKey: { type: String },
+  undoStatus: { type: String, enum: ['none', 'undoing', 'undone', 'partial', 'failed'], default: 'none' },
+  undoStartedAt: { type: Date, default: null },
+  undoneAt: { type: Date, default: null },
+  undoReport: { type: mongoose.Schema.Types.Mixed, default: null },
+  expireAt: { type: Date, default: null },
   createdAt: { type: Date, default: Date.now }
 });
+studyImportBatchSchema.index({ userId: 1, createdAt: -1 });
+studyImportBatchSchema.index({ expireAt: 1 }, { expireAfterSeconds: 0 });
+studyImportBatchSchema.index({ userId: 1, idempotencyKey: 1 }, {
+  unique: true, partialFilterExpression: { idempotencyKey: { $type: 'string' } }
+});
 const StudyImportBatch = mongoose.model('StudyImportBatch', studyImportBatchSchema);
+
+// ICS 订阅删除墓碑（阶段一先记录，阶段二订阅流输出 STATUS:CANCELLED；TTL 30 天自动清理）
+const studyCalendarTombstoneSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  kind: { type: String, enum: ['course', 'deadline'], required: true },
+  docId: { type: mongoose.Schema.Types.ObjectId, required: true },
+  title: { type: String, default: '' },
+  seq: { type: Number, default: 1 },
+  deletedAt: { type: Date, default: Date.now },
+  expireAt: { type: Date, required: true }
+});
+studyCalendarTombstoneSchema.index({ expireAt: 1 }, { expireAfterSeconds: 0 });
+studyCalendarTombstoneSchema.index({ userId: 1, deletedAt: -1 });
+const StudyCalendarTombstone = mongoose.model('StudyCalendarTombstone', studyCalendarTombstoneSchema);
 
 function pad2(n) { return String(n).padStart(2, '0'); }
 
@@ -133,10 +169,13 @@ function addMinutes(hhmm, mins) {
   return pad2(Math.floor(total / 60)) + ':' + pad2(total % 60);
 }
 
-/** 周几：周一/星期一/礼拜一/一/1 ... 周日/周天/星期日/7 */
+/** 周几：周一/星期一/礼拜一/一/1/Mon/Monday ... 周日/周天/星期日/7/Sun */
 function parseDayOfWeek(str) {
   let s = String(str || '').trim();
   if (/^[1-7]$/.test(s)) return Number(s);
+  const en = { mon: 1, monday: 1, tue: 2, tues: 2, tuesday: 2, wed: 3, wednesday: 3, thu: 4, thur: 4, thurs: 4, thursday: 4, fri: 5, friday: 5, sat: 6, saturday: 6, sun: 7, sunday: 7 };
+  const low = s.toLowerCase();
+  if (en[low]) return en[low];
   s = s.replace(/^(周|星期|礼拜)/, '');
   const map = { '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '日': 7, '天': 7 };
   return map[s] || 0;
@@ -144,8 +183,13 @@ function parseDayOfWeek(str) {
 
 /** 解析截止时间：带时区后缀（Z 或 ±HH:MM）按绝对时间；否则按北京时间（Asia/Shanghai）理解 */
 function parseDueAt(input) {
-  const s = String(input == null ? '' : input).trim();
+  let s = String(input == null ? '' : input).trim();
   if (!s) return null;
+  // 兼容 2027/1/5、2027.1.5、2027年1月5日（统一成 YYYY-MM-DD 再解析）
+  const cn = s.match(/^(\d{4})\s*[年\/.]\s*(\d{1,2})\s*[月\/.]\s*(\d{1,2})\s*日?(?:[ T](\d{1,2})[:：](\d{2}))?/);
+  if (cn) {
+    s = `${cn[1]}-${pad2(cn[2])}-${pad2(cn[3])}` + (cn[4] != null ? ` ${pad2(cn[4])}:${cn[5]}` : '');
+  }
   // 已经带时区的 ISO 字符串（如 2027-01-06T15:59:00.000Z）→ 直接按绝对时间解析，不能再当北京时间
   if (/T\d{1,2}:\d{2}/.test(s) && /(Z|[+-]\d{2}:?\d{2})$/i.test(s)) {
     const d = new Date(s);
@@ -165,9 +209,10 @@ function parseDueAt(input) {
   return Number.isFinite(d.getTime()) ? d : null;
 }
 
-/** 当前学期与周次（按校历；假期返回下一学期、周次 0） */
-function weekInfo(membership, now = new Date()) {
-  const sem = membership && membership.semesterForDate ? membership.semesterForDate(now) : null;
+/** 当前学期与周次（按动态学期目录；假期返回即将开始的学期、周次 0） */
+function weekInfo(membership, now = new Date(), user = null) {
+  const svc = require('./autoSignDeadlineService');
+  const sem = svc.currentSemester(membership, now, user) || svc.presetSemesters(membership, now, user)[0] || null;
   if (!sem) return { semester: null, week: 0, totalWeeks: 0, inSemester: false };
   const start = new Date(sem.start + 'T00:00:00+08:00').getTime();
   const end = new Date(sem.end + 'T23:59:59+08:00').getTime();
@@ -280,11 +325,11 @@ function parseDeadlinesText(text) {
   const lines = String(text || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
   lines.forEach((line, idx) => {
     const lineNo = idx + 1;
-    const m = line.match(/^(\d{4}-\d{2}-\d{2})(?:[ T](\d{1,2}):(\d{2}))?\s+(.+)$/);
+    const m = line.match(/^(\d{4}-\d{2}-\d{2})(?:[ T](\d{1,2}):(\d{2})(?::\d{2})?(?:\.\d+)?(Z|[+-]\d{2}:?\d{2})?)?\s+(.+)$/);
     if (!m) { out.errors.push({ line: lineNo, text: line, reason: '格式：YYYY-MM-DD HH:mm 标题 [#课程] [@exam]' }); return; }
-    const due = parseDueAt(m[2] ? `${m[1]} ${m[2]}:${m[3]}` : m[1]);
+    const due = parseDueAt(m[2] ? `${m[1]}T${pad2(m[2])}:${m[3]}${m[4] ? ':00' + m[4] : ''}` : m[1]);
     if (!due) { out.errors.push({ line: lineNo, text: line, reason: '截止时间无效' }); return; }
-    let rest = m[4];
+    let rest = m[5];
     let course = '';
     let kind = 'homework';
     rest = rest.replace(/#([^\s#]+)/g, (_, c) => { if (!course) course = c.slice(0, 60); return ''; });
@@ -316,6 +361,7 @@ function fmtDue(dueAt, now = new Date()) {
 async function runDailyStudyNotice({ User, membership, now = new Date(), dryRun = false } = {}) {
   const day = bjDayOfWeek(now);
   const wi = weekInfo(membership, now);
+  const termId = wi.semester ? wi.semester.id : '';
   const tag = 'study-daily-' + bjDateKey(now);
   const soon = new Date(now.getTime() + 24 * 3600 * 1000);
   const [courseUserIds, deadlineUserIds] = await Promise.all([
@@ -332,7 +378,10 @@ async function runDailyStudyNotice({ User, membership, now = new Date(), dryRun 
   for (const u of users) {
     if ((u.notices || []).some(n => n.tag === tag)) continue;
     const courses = await StudyCourse.find({ userId: u._id, dayOfWeek: day }).lean();
-    const todayCourses = courses.filter(c => courseInWeek(c, wi.week)).sort((a, b) => a.startTime.localeCompare(b.startTime));
+    const todayCourses = courses
+      .filter(c => !termId || !c.termId || c.termId === termId)
+      .filter(c => courseInWeek(c, wi.week))
+      .sort((a, b) => a.startTime.localeCompare(b.startTime));
     const deadlines = await StudyDeadline.find({ userId: u._id, done: false, dueAt: { $lte: soon } }).sort({ dueAt: 1 }).limit(5).lean();
     if (!todayCourses.length && !deadlines.length) continue;
 
@@ -383,30 +432,108 @@ async function focusSummary(userId, now = new Date()) {
 }
 
 /* ============================================================
-   统一导入中心（阶段一）：格式识别 / 归一化 / 去重 key / ICS 导出
+   统一导入中心（阶段一 + 审计修复 A1-A13）：学期归属 / 归一化 / 去重身份 / 匹配 / ICS
    ============================================================ */
 const IMPORT_SOURCES = ['manual', 'paste', 'chaoxing', 'academic', 'excel', 'csv', 'txt'];
+const TERM_SOURCES = ['inferred', 'user_confirmed', 'imported', 'legacy'];
+const TOMBSTONE_DAYS = 30;
+const DAY_MS = 86400000;
 
 function bjDateTimeKey(date) {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', hour12: false
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
   }).format(date);
 }
 
-function courseDedupeKey(c) {
-  return [String(c.name || '').trim(), Number(c.dayOfWeek) || 0, String(c.startTime || '')].join('|');
+/** 全角 ASCII/数字/括号 → 半角，全角空格 → 普通空格 */
+function toHalfWidth(s) {
+  return String(s == null ? '' : s)
+    .replace(/[\uFF01-\uFF5E]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+    .replace(/\u3000/g, ' ');
 }
-function deadlineDedupeKey(d) {
-  const t = d.dueAt instanceof Date ? d.dueAt : new Date(d.dueAt);
-  // 用 UTC ISO 到分钟作为 key，避免 Intl 格式差异与时区歧义
-  return [String(d.title || '').trim(), Number.isFinite(t.getTime()) ? t.toISOString().slice(0, 16) : ''].join('|');
+
+/** 去重用的文本归一化：全角转半角、连续空白压一、trim（不删内部空格） */
+function normText(s) {
+  return toHalfWidth(s).replace(/\s+/g, ' ').trim();
+}
+
+/** 从文本识别学年学期：2026-2027-1 / 2026-2027学年第二学期 / 2027年秋季学期 等 */
+function detectTermIdFromText(text) {
+  const s = toHalfWidth(String(text || '')).slice(0, 20000);
+  if (!s) return '';
+  let m = s.match(/(20\d{2})\s*[-–—~至]\s*(20\d{2})\s*[-年]?\s*学年?\s*第\s*([12一二])\s*学期/);
+  if (m) return `${m[1]}-${m[2]}-${m[3] === '一' ? 1 : (m[3] === '二' ? 2 : m[3])}`;
+  m = s.match(/(20\d{2})\s*[-–—~]\s*(20\d{2})-([12])\b/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = s.match(/(20\d{2})\s*年?\s*(秋|春)\s*季?\s*学期?/);
+  if (m) {
+    const y = Number(m[1]);
+    return m[2] === '秋' ? `${y}-${y + 1}-1` : `${y - 1}-${y}-2`;
+  }
+  return '';
+}
+
+/** 文本中出现的最大周次（用于判断周次是否超出学期总周数） */
+function maxWeekInText(text) {
+  const s = String(text || '');
+  let max = 0, m;
+  const re = /(\d{1,2})\s*[-~至到]\s*(\d{1,2})\s*周/g;
+  while ((m = re.exec(s))) {
+    const b = Number(m[2]);
+    if (b >= 1 && b <= 30 && b > max) max = b;
+  }
+  const re2 = /第\s*(\d{1,2})\s*周/g;
+  while ((m = re2.exec(s))) {
+    const b = Number(m[1]);
+    if (b >= 1 && b <= 30 && b > max) max = b;
+  }
+  return max;
+}
+
+/** 解析学期归属（A1）：返回 { termId, name, start, end, source, confidence, requiresConfirm, candidates } */
+function resolveImportTerm({ membership, now = new Date(), text = '', requestedTermId = '', termConfirmed = false } = {}) {
+  const svc = require('./autoSignDeadlineService');
+  const catalog = svc.buildSemesterCatalog({ membership, now, maxTerms: 16 });
+  const byId = new Map(catalog.map(s => [s.id, s]));
+  const candidates = catalog.slice(0, 6).map(s => ({ id: s.id, name: s.name, start: s.start, end: s.end }));
+  const reqId = String(requestedTermId || '').trim();
+  let termId = '', source = 'inferred', confidence = 0;
+
+  const detected = detectTermIdFromText(text);
+  if (detected && byId.has(detected) && (!reqId || reqId === detected)) {
+    termId = detected; source = 'imported'; confidence = 1;
+  } else if (reqId && byId.has(reqId)) {
+    termId = reqId; source = 'user_confirmed'; confidence = 1;
+  } else {
+    const cur = svc.currentSemester(membership, now);
+    const next = catalog.find(s => new Date(s.start + 'T00:00:00+08:00').getTime() > now.getTime()) || null;
+    const target = cur || next || catalog[0] || null;
+    if (!target) {
+      return { termId: '', name: '', start: '', end: '', source: 'inferred', confidence: 0, requiresConfirm: true, candidates };
+    }
+    termId = target.id;
+    const startMs = new Date(target.start + 'T00:00:00+08:00').getTime();
+    const endMs = new Date(target.end + 'T23:59:59+08:00').getTime();
+    const totalWeeks = Math.max(1, Math.ceil((endMs - startMs) / (7 * DAY_MS)));
+    const maxWeek = maxWeekInText(text);
+    const fits = !maxWeek || maxWeek <= totalWeeks;
+    if (cur) confidence = fits ? 0.9 : 0.6;
+    else confidence = fits ? 0.85 : 0.6;
+    if (termConfirmed) { source = 'user_confirmed'; confidence = 1; }
+  }
+  const requiresConfirm = source === 'inferred' && confidence < 0.8;
+  const t = byId.get(termId) || null;
+  return {
+    termId, name: t ? t.name : '', start: t ? t.start : '', end: t ? t.end : '',
+    source, confidence, requiresConfirm, candidates
+  };
 }
 
 /** 规范化课程（来自前端回传或解析结果） */
-function normalizeCourseItem(raw, source = 'paste') {
+function normalizeCourseItem(raw, source = 'paste', termId = '') {
   if (!raw || typeof raw !== 'object') return null;
-  const name = String(raw.name || '').trim().slice(0, 60);
+  const name = normText(raw.name).slice(0, 60);
   const day = Number(raw.dayOfWeek);
   const start = parseTime(raw.startTime);
   if (!name || !(day >= 1 && day <= 7) || !start) return null;
@@ -415,26 +542,59 @@ function normalizeCourseItem(raw, source = 'paste') {
   const ew = Math.min(30, Math.max(sw, Number(raw.endWeek) || 18));
   return {
     name, dayOfWeek: day, startTime: start, endTime: end,
-    location: String(raw.location || '').trim().slice(0, 60),
-    teacher: String(raw.teacher || '').trim().slice(0, 40),
+    location: normText(raw.location).slice(0, 60),
+    teacher: normText(raw.teacher).slice(0, 40),
     startWeek: sw, endWeek: ew,
-    note: String(raw.note || '').trim().slice(0, 200),
-    source: IMPORT_SOURCES.includes(source) ? source : 'paste'
+    note: normText(raw.note).slice(0, 200),
+    source: IMPORT_SOURCES.includes(source) ? source : 'paste',
+    termId: String(termId || '')
   };
 }
 
-function normalizeDeadlineItem(raw, source = 'paste') {
+function normalizeDeadlineItem(raw, source = 'paste', termId = '') {
   if (!raw || typeof raw !== 'object') return null;
-  const title = String(raw.title || '').trim().slice(0, 100);
+  const title = normText(raw.title).slice(0, 100);
   const due = parseDueAt(raw.dueAt);
   if (!title || !due) return null;
   const kind = ['homework', 'exam', 'other'].includes(raw.kind) ? raw.kind : 'homework';
   return {
     title, kind, dueAt: due.toISOString(),
-    course: String(raw.course || '').trim().slice(0, 60),
-    note: String(raw.note || '').trim().slice(0, 300),
-    source: IMPORT_SOURCES.includes(source) ? source : 'paste'
+    course: normText(raw.course).slice(0, 60),
+    note: normText(raw.note).slice(0, 300),
+    source: IMPORT_SOURCES.includes(source) ? source : 'paste',
+    termId: String(termId || '')
   };
+}
+
+/* 去重身份（A4 + Q7）：
+ * - 课程：termId | normName | dayOfWeek | startTime | startWeek（endWeek/teacher/location/endTime 为可更新属性）
+ * - 待办：termId | normTitle | kind | dueAt(UTC 分钟) | normCourse；base key（不含课程）用于课程补填匹配
+ */
+function courseDedupeKey(c) {
+  return [String(c.termId || ''), normText(c.name), Number(c.dayOfWeek) || 0, String(c.startTime || ''), Number(c.startWeek) || 1].join('|');
+}
+function deadlineBaseKey(d) {
+  const t = d.dueAt instanceof Date ? d.dueAt : new Date(d.dueAt);
+  const kind = ['homework', 'exam', 'other'].includes(d.kind) ? d.kind : 'homework';
+  return [String(d.termId || ''), normText(d.title), kind, Number.isFinite(t.getTime()) ? t.toISOString().slice(0, 16) : ''].join('|');
+}
+function deadlineDedupeKey(d) {
+  return deadlineBaseKey(d) + '|' + normText(d.course);
+}
+
+/** DDL 两段匹配：精确键 → base key 候选（唯一且课程兼容才合并；多候选视为不同作业） */
+function matchDeadline(maps, d) {
+  const exact = maps.exact.get(deadlineDedupeKey(d));
+  if (exact) return { matchType: 'exact', existing: exact };
+  const list = maps.base.get(deadlineBaseKey(d)) || [];
+  const dn = normText(d.course);
+  const compat = list.filter(x => {
+    const xn = normText(x.course || '');
+    return !xn || !dn || xn === dn;
+  });
+  if (compat.length === 1) return { matchType: 'course_backfill', existing: compat[0] };
+  if (compat.length > 1) return { matchType: 'ambiguous', existing: null, candidates: compat.map(x => String(x._id)) };
+  return { matchType: 'new', existing: null };
 }
 
 /** 自动识别粘贴文本：每行先试「YYYY-MM-DD ... 标题」→ DDL；否则试课程表（逗号/宽松格式） */
@@ -443,6 +603,8 @@ function parseImportText(text) {
   const lines = String(text || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
   lines.forEach((line, idx) => {
     const lineNo = idx + 1;
+    // 纯学期标题行（如「2026-2027学年第二学期」）跳过，不计入错误
+    if (/^20\d{2}\s*[-–—~]\s*20\d{2}\s*学年?\s*第?\s*[12一二]\s*学期$/.test(line)) return;
     // 跳过表头行（不含周几、不以日期开头）
     if (/^(课程|课程名|课程名称|course|标题|title|作业|考试|截止|deadline|时间|time)/i.test(line)
       && !/(周[一二三四五六日天1-7]|星期)/.test(line) && !/^\d{4}-\d{2}-\d{2}/.test(line)) return;
@@ -453,11 +615,20 @@ function parseImportText(text) {
       return;
     }
     // 兼容 CSV 列顺序：标题,日期时间,课程（日期不在行首，且不是「周几 + 时间」的课程行）
-    const inlineDate = line.match(/(\d{4}-\d{2}-\d{2})(?:[ T](\d{1,2}):(\d{2}))?/);
+    const inlineDate = line.match(/(\d{4}-\d{2}-\d{2})(?:[ T](\d{1,2})[:：](\d{2})(?::\d{2})?(?:\.\d+)?(Z|[+-]\d{2}:?\d{2})?)?/);
     if (inlineDate) {
-      const dueStr = inlineDate[1] + (inlineDate[2] ? ' ' + pad2(inlineDate[2]) + ':' + inlineDate[3] : '');
-      const rest = line.replace(inlineDate[0], ' ').replace(/[,，]/g, ' ').replace(/\s+/g, ' ').trim();
-      if (rest) {
+      let dueStr = inlineDate[1];
+      if (inlineDate[2]) {
+        dueStr = inlineDate[4]
+          ? `${inlineDate[1]}T${pad2(inlineDate[2])}:${inlineDate[3]}:00${inlineDate[4]}`
+          : `${inlineDate[1]} ${pad2(inlineDate[2])}:${inlineDate[3]}`;
+      }
+      // CSV 列序「标题,日期时间,课程」：按逗号分段保留课程列，避免标题把课程名拼进去
+      const segs = line.replace(inlineDate[0], ' ').split(/[,，]/).map(x => x.trim()).filter(Boolean);
+      if (segs.length) {
+        const titleSeg = segs[0].replace(/\s+/g, ' ').trim();
+        const courseSeg = segs.length >= 2 ? segs[1].replace(/^#/, '').replace(/\s+/g, ' ').trim() : '';
+        const rest = courseSeg ? `${titleSeg} #${courseSeg}` : titleSeg;
         const r = parseDeadlinesText(dueStr + ' ' + rest);
         if (r.items.length) { out.deadlines.push(r.items[0]); return; }
       }
@@ -469,7 +640,7 @@ function parseImportText(text) {
   return out;
 }
 
-// ===== ICS 导出（课程重复事件 + 待办/考试）=====
+// ===== ICS（A5/A6/A7）：稳定 UID、SEQUENCE=rev、LAST-MODIFIED、删除墓碑、按学期/时间过滤 =====
 function icsEsc(s) {
   return String(s == null ? '' : s)
     .replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,')
@@ -493,7 +664,7 @@ function icsFold(line) {
 function icsLocal(date) {
   const dp = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
   }).formatToParts(date).reduce((a, p) => { a[p.type] = p.value; return a; }, {});
   return `${dp.year}${dp.month}${dp.day}T${dp.hour}${dp.minute}${dp.second}`;
 }
@@ -501,58 +672,100 @@ function icsUtcStamp(date = new Date()) {
   return date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
 }
 
-function buildIcs({ courses = [], deadlines = [], membership, now = new Date() } = {}) {
+/**
+ * 统一日历流生成：
+ * - 课程：当前学期 + 下一学期的课程，按各自学期起始日锚定周次；UID 稳定（ag-course-<id>@agai.online），SEQUENCE=rev
+ * - 待办：未完成、截止日在 [now-7d, now+180d]；DTSTART=dueAt，DTEND=+30min，VALARM -PT30M（截止前 30 分钟提醒）
+ * - mode='subscription' 时追加删除墓碑 STATUS:CANCELLED（阶段二订阅使用）
+ */
+function buildCalendarFeed({ courses = [], deadlines = [], tombstones = [], membership, now = new Date(), mode = 'file' } = {}) {
+  const svc = require('./autoSignDeadlineService');
+  const catalog = svc.buildSemesterCatalog({ membership, now, maxTerms: 16 });
+  const byId = new Map(catalog.map(s => [s.id, s]));
+  const cur = svc.currentSemester(membership, now);
+  const curIdx = cur ? catalog.findIndex(s => s.id === cur.id) : 0;
+  const windowTerms = catalog.slice(Math.max(0, curIdx), Math.max(0, curIdx) + 2);
+  const allowedSet = new Set(windowTerms.map(s => s.id));
+  const fallbackTermId = (windowTerms[0] && windowTerms[0].id) || '';
   const lines = [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//AG Campus//Study Center//ZH', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
     'X-WR-CALNAME:AG Campus 学习日历', 'X-WR-TIMEZONE:Asia/Shanghai',
+    'X-PUBLISHED-TTL:PT1H', 'REFRESH-INTERVAL;VALUE=DURATION:PT1H',
     'BEGIN:VTIMEZONE', 'TZID:Asia/Shanghai',
     'BEGIN:STANDARD', 'DTSTART:19700101T000000', 'TZOFFSETFROM:+0800', 'TZOFFSETTO:+0800', 'TZNAME:CST', 'END:STANDARD',
     'END:VTIMEZONE'
   ];
   const stamp = icsUtcStamp(now);
-
-  // 课程锚点：当前/即将开始的学期（校历）；找不到则用本周周一
-  const sem = membership && membership.semesterForDate ? membership.semesterForDate(now) : null;
-  const anchorKey = sem ? sem.start : bjDateKey(now);
-  const anchor = new Date(anchorKey + 'T00:00:00+08:00');
-  const anchorDow = bjDayOfWeek(anchor);
-  const monday0 = new Date(anchor.getTime() - (anchorDow - 1) * 86400000);
+  const inWindow = (termId) => {
+    const id = termId || fallbackTermId;
+    if (!id) return true;
+    if (!allowedSet.size) return true;
+    return allowedSet.has(id);
+  };
 
   for (const c of courses) {
+    const effTermId = c.termId || fallbackTermId;
+    if (!inWindow(effTermId)) continue;
+    const term = byId.get(effTermId) || windowTerms[0] || null;
     const sw = Math.max(1, Number(c.startWeek) || 1);
     const ew = Math.max(sw, Number(c.endWeek) || 18);
-    const count = ew - sw + 1;
     const day = Math.min(7, Math.max(1, Number(c.dayOfWeek) || 1));
-    const firstDate = new Date(monday0.getTime() + (sw - 1) * 7 * 86400000 + (day - 1) * 86400000);
+    // 该学期第一个周一（以学期开始日所在周为第 1 周）
+    let monday0;
+    let maxWeeks = 30;
+    if (term) {
+      const semStart = new Date(term.start + 'T00:00:00+08:00');
+      const semEnd = new Date(term.end + 'T23:59:59+08:00');
+      const anchorDow = bjDayOfWeek(semStart);
+      monday0 = new Date(semStart.getTime() - (anchorDow - 1) * DAY_MS);
+      maxWeeks = Math.max(1, Math.ceil((semEnd.getTime() - semStart.getTime()) / (7 * DAY_MS)));
+    } else {
+      const today = bjDayOfWeek(now);
+      monday0 = new Date(new Date(bjDateKey(now) + 'T00:00:00+08:00').getTime() - (today - 1) * DAY_MS);
+    }
+    const lastWeek = Math.min(ew, maxWeeks);
+    if (sw > lastWeek) continue;
+    const count = lastWeek - sw + 1;
+    const firstDate = new Date(monday0.getTime() + (sw - 1) * 7 * DAY_MS + (day - 1) * DAY_MS);
     const [sh, sm] = String(c.startTime || '08:00').split(':').map(Number);
     const [eh, em] = String(c.endTime || '09:40').split(':').map(Number);
     const dtStart = new Date(firstDate.getTime() + (sh * 60 + sm) * 60000);
     const dtEnd = new Date(firstDate.getTime() + (eh * 60 + em) * 60000);
+    const rev = Number(c.rev) || 0;
     lines.push('BEGIN:VEVENT');
-    lines.push(`UID:ag-course-${c._id || c.name}-${c.dayOfWeek}-${c.startTime}@agai.online`);
+    lines.push(`UID:ag-course-${c._id || 'x'}@agai.online`);
     lines.push(`DTSTAMP:${stamp}`);
+    if (c.updatedAt) lines.push(`LAST-MODIFIED:${icsUtcStamp(new Date(c.updatedAt))}`);
+    lines.push(`SEQUENCE:${rev}`);
     lines.push(`DTSTART;TZID=Asia/Shanghai:${icsLocal(dtStart)}`);
     lines.push(`DTEND;TZID=Asia/Shanghai:${icsLocal(dtEnd)}`);
     lines.push(`RRULE:FREQ=WEEKLY;COUNT=${count}`);
     lines.push(icsFold(`SUMMARY:${icsEsc('上课：' + c.name)}`));
     if (c.location) lines.push(icsFold(`LOCATION:${icsEsc(c.location)}`));
-    lines.push(icsFold(`DESCRIPTION:${icsEsc(`${c.teacher ? '教师：' + c.teacher + '；' : ''}第 ${sw}-${ew} 周`)}`));
+    lines.push(icsFold(`DESCRIPTION:${icsEsc(`${c.teacher ? '教师：' + c.teacher + '；' : ''}第 ${sw}-${lastWeek} 周`)}`));
     lines.push('BEGIN:VALARM', 'TRIGGER:-PT20M', 'ACTION:DISPLAY');
     lines.push(icsFold(`DESCRIPTION:${icsEsc(c.name + ' 即将上课')}`));
     lines.push('END:VALARM', 'END:VEVENT');
   }
 
   const kindText = { homework: '作业', exam: '考试', other: '待办' };
+  const minDue = now.getTime() - 7 * DAY_MS;
+  const maxDue = now.getTime() + 180 * DAY_MS;
   for (const d of deadlines) {
     if (d.done) continue;
     const due = new Date(d.dueAt);
     if (!Number.isFinite(due.getTime())) continue;
-    const start = new Date(due.getTime() - 30 * 60000);
+    if (due.getTime() < minDue || due.getTime() > maxDue) continue;
+    if (d.termId && !inWindow(d.termId)) continue;
+    const end = new Date(due.getTime() + 30 * 60000);
+    const rev = Number(d.rev) || 0;
     lines.push('BEGIN:VEVENT');
-    lines.push(`UID:ag-deadline-${d._id || d.title}-${due.getTime()}@agai.online`);
+    lines.push(`UID:ag-deadline-${d._id || 'x'}@agai.online`);
     lines.push(`DTSTAMP:${stamp}`);
-    lines.push(`DTSTART;TZID=Asia/Shanghai:${icsLocal(start)}`);
-    lines.push(`DTEND;TZID=Asia/Shanghai:${icsLocal(due)}`);
+    if (d.updatedAt) lines.push(`LAST-MODIFIED:${icsUtcStamp(new Date(d.updatedAt))}`);
+    lines.push(`SEQUENCE:${rev}`);
+    lines.push(`DTSTART;TZID=Asia/Shanghai:${icsLocal(due)}`);
+    lines.push(`DTEND;TZID=Asia/Shanghai:${icsLocal(end)}`);
     lines.push(icsFold(`SUMMARY:${icsEsc(`[${kindText[d.kind] || '待办'}] ${d.title}`)}`));
     if (d.course) lines.push(icsFold(`DESCRIPTION:${icsEsc(`课程：${d.course}${d.note ? '；' + d.note : ''}`)}`));
     lines.push('BEGIN:VALARM', 'TRIGGER:-PT30M', 'ACTION:DISPLAY');
@@ -560,16 +773,58 @@ function buildIcs({ courses = [], deadlines = [], membership, now = new Date() }
     lines.push('END:VALARM', 'END:VEVENT');
   }
 
+  if (mode === 'subscription' && tombstones.length) {
+    for (const t of tombstones) {
+      if (!t || !t.docId) continue;
+      const prefix = t.kind === 'course' ? 'ag-course' : 'ag-deadline';
+      const at = t.deletedAt ? new Date(t.deletedAt) : now;
+      const atEnd = new Date(at.getTime() + 15 * 60000);
+      lines.push('BEGIN:VEVENT');
+      lines.push(`UID:${prefix}-${t.docId}@agai.online`);
+      lines.push(`DTSTAMP:${stamp}`);
+      lines.push(`SEQUENCE:${Math.max(1, Number(t.seq) || 1)}`);
+      lines.push(`DTSTART;TZID=Asia/Shanghai:${icsLocal(at)}`);
+      lines.push(`DTEND;TZID=Asia/Shanghai:${icsLocal(atEnd)}`);
+      lines.push('STATUS:CANCELLED');
+      lines.push(icsFold(`SUMMARY:${icsEsc('[已取消] ' + (t.title || ''))}`));
+      lines.push('END:VEVENT');
+    }
+  }
+
   lines.push('END:VCALENDAR');
   return lines.join('\r\n') + '\r\n';
 }
+const buildIcs = buildCalendarFeed;
+
+/** 撤销冲突判定辅助：当前记录是否仍等于批次更新后的值（与 before 相同说明本批已还原，可幂等重试） */
+function courseBeforeMatches(doc, before) {
+  if (!doc || !before) return false;
+  return String(doc.endTime || '') === String(before.endTime || '')
+    && String(doc.location || '') === String(before.location || '')
+    && String(doc.teacher || '') === String(before.teacher || '')
+    && Number(doc.startWeek || 1) === Number(before.startWeek || 1)
+    && Number(doc.endWeek || 18) === Number(before.endWeek || 18)
+    && String(doc.note || '') === String(before.note || '')
+    && String(doc.source || 'manual') === String(before.source || 'manual');
+}
+function deadlineBeforeMatches(doc, before) {
+  if (!doc || !before) return false;
+  return String(doc.kind || 'homework') === String(before.kind || 'homework')
+    && String(doc.course || '') === String(before.course || '')
+    && String(doc.note || '') === String(before.note || '')
+    && String(doc.source || 'manual') === String(before.source || 'manual');
+}
 
 module.exports = {
-  StudyCourse, StudyDeadline, StudyPlan, StudySession, StudyMistake, StudyImportBatch,
+  StudyCourse, StudyDeadline, StudyPlan, StudySession, StudyMistake, StudyImportBatch, StudyCalendarTombstone,
   DAY_LABELS, KIND_LABELS, MAX_COURSES, MAX_DEADLINES, MAX_MISTAKES: 200,
+  IMPORT_SOURCES, TERM_SOURCES, TOMBSTONE_DAYS,
   bjDateKey, bjDayOfWeek, parseTime, addMinutes, parseDayOfWeek, parseDueAt,
   weekInfo, courseInWeek, parseCoursesText, parseDeadlinesText, fmtDue, runDailyStudyNotice,
   bjWeekRange, isValidDateKey, focusSummary,
-  IMPORT_SOURCES, bjDateTimeKey, courseDedupeKey, deadlineDedupeKey,
-  normalizeCourseItem, normalizeDeadlineItem, parseImportText, buildIcs
+  bjDateTimeKey, toHalfWidth, normText, detectTermIdFromText, maxWeekInText, resolveImportTerm,
+  courseDedupeKey, deadlineBaseKey, deadlineDedupeKey, matchDeadline,
+  normalizeCourseItem, normalizeDeadlineItem, parseImportText,
+  courseBeforeMatches, deadlineBeforeMatches,
+  buildCalendarFeed, buildIcs
 };

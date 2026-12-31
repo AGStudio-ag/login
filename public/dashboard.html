@@ -4422,6 +4422,13 @@ async function deleteStudyCourse(id) {
    数据导入中心（阶段一：粘贴/CSV → 预览 → 确认 → 撤销）+ ICS 导出
    ============================================================ */
 let studyImportPreview = null;
+let studyImportIdemKey = '';
+let studyImportSubmitting = false;
+
+function newImportIdemKey() {
+  try { if (window.crypto && typeof crypto.randomUUID === 'function') return crypto.randomUUID(); } catch (e) { }
+  return 'imp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+}
 
 async function handleImportFile(input) {
   const f = input && input.files && input.files[0];
@@ -4431,7 +4438,7 @@ async function handleImportFile(input) {
     const buf = await f.arrayBuffer();
     let text = new TextDecoder('utf-8').decode(buf);
     if ((text.match(/\uFFFD/g) || []).length > 3) {
-      try { text = new TextDecoder('gbk').decode(buf); } catch (e) {}
+      try { text = new TextDecoder('gbk').decode(buf); } catch (e) { }
     }
     const ta = document.getElementById('impText');
     if (ta) ta.value = text.replace(/^\uFEFF/, '').trim();
@@ -4441,15 +4448,18 @@ async function handleImportFile(input) {
   input.value = '';
 }
 
-async function previewStudyImport() {
+async function previewStudyImport(termId) {
   const text = (document.getElementById('impText')?.value || '').trim();
   const status = document.getElementById('impStatus');
   if (!text) { showToast('请先粘贴内容或上传 CSV 文件', 'error'); return; }
   const source = document.getElementById('impSource')?.value || 'paste';
   if (status) status.textContent = '解析中…';
   try {
-    const d = await api('/study/import/preview', { method: 'POST', body: { text, source } });
+    const body = { text, source };
+    if (typeof termId === 'string' && termId) body.termId = termId;
+    const d = await api('/study/import/preview', { method: 'POST', body });
     studyImportPreview = d;
+    studyImportIdemKey = '';
     renderImportPreview(d);
     if (status) {
       status.textContent = `识别到 ${d.counts.courses} 门课程、${d.counts.deadlines} 条待办` + (d.errors && d.errors.length ? `，${d.errors.length} 行未识别` : '');
@@ -4464,50 +4474,99 @@ function renderImportPreview(d) {
   const box = document.getElementById('impPreview');
   if (!box) return;
   box.classList.remove('hidden');
+  const term = d.term || {};
+  const cands = Array.isArray(term.candidates) && term.candidates.length ? term.candidates : (term.termId ? [{ id: term.termId, name: term.name || term.termId }] : []);
+  const srcText = ({ inferred: '系统推断', user_confirmed: '你选择的学期', imported: '来源标注', legacy: '历史数据' })[term.source] || term.source || '';
+  const confText = (term.confidence != null && term.confidence !== '') ? ` · 置信度 ${Math.round(Number(term.confidence) * 100)}%` : '';
+  const termHtml = `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;font-size:12px;">
+      <span>学期：</span>
+      <select id="impTerm" onchange="if(this.value && this.value!==(studyImportPreview&&studyImportPreview.term&&studyImportPreview.term.termId)) previewStudyImport(this.value)" style="font-size:12px;padding:4px 8px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);color:var(--text-primary);">
+        ${cands.map(x => `<option value="${escapeHTML(x.id)}" ${x.id === term.termId ? 'selected' : ''}>${escapeHTML(x.name || x.id)}</option>`).join('')}
+      </select>
+      <span style="color:var(--text-tertiary);">${escapeHTML(srcText)}${escapeHTML(confText)}</span>
+      ${term.requiresConfirm ? `<button type="button" class="btn btn-outline btn-sm" onclick="previewStudyImport('${escapeHTML(term.termId)}')">确认属于该学期</button>` : ''}
+    </div>
+    ${term.requiresConfirm ? '<div style="font-size:12px;color:var(--amber,#d97706);margin-bottom:8px;">系统无法确定这批数据属于哪个学期（周次可能超出当前学期），请选择正确学期或点「确认属于该学期」后再导入。</div>' : ''}`;
+
+  const matchTag = (x) => {
+    if (x.matchType === 'course_backfill') return '<span style="color:var(--amber,#d97706);">[将补填课程]</span> ';
+    if (x.ambiguous) return '<span style="color:var(--amber,#d97706);">[可能重复·按新记录导入]</span> ';
+    if (x.duplicate) return '<span style="color:var(--amber,#d97706);">[已存在]</span> ';
+    return '';
+  };
   const items = [];
   for (const c of d.courses || []) {
-    items.push({ label: `课程 · ${c.name} · 周${c.dayOfWeek} ${c.startTime}-${c.endTime}${c.location ? ' · ' + c.location : ''}`, dup: c.duplicate });
+    items.push({ label: `课程 · ${c.name} · 周${c.dayOfWeek} ${c.startTime}-${c.endTime}${c.location ? ' · ' + c.location : ''}`, dup: c.duplicate, tag: matchTag(c) });
   }
   for (const k of d.deadlines || []) {
     const kt = k.kind === 'exam' ? '考试' : (k.kind === 'other' ? '待办' : '作业');
     const due = new Date(k.dueAt).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
-    items.push({ label: `${kt} · ${k.title} · ${due}${k.course ? ' · ' + k.course : ''}`, dup: k.duplicate });
+    items.push({ label: `${kt} · ${k.title} · ${due}${k.course ? ' · ' + k.course : ''}`, dup: k.duplicate, tag: matchTag(k) });
   }
   const dupCount = items.filter(x => x.dup).length;
+  const ambCount = (d.deadlines || []).filter(x => x.ambiguous).length;
   const errs = d.errors || [];
+  const invalids = d.invalid || [];
   const total = (d.courses || []).length + (d.deadlines || []).length;
-  box.innerHTML = `<div style="font-size:13px;font-weight:600;margin-bottom:6px;">导入预览：${(d.courses || []).length} 门课程 + ${(d.deadlines || []).length} 条待办${dupCount ? ` <span style="color:var(--amber,#d97706);">（${dupCount} 条已存在）</span>` : ''}</div>
+  const canCommit = !term.requiresConfirm;
+  box.innerHTML = `${termHtml}
+    <div style="font-size:13px;font-weight:600;margin-bottom:6px;">导入预览：${(d.courses || []).length} 门课程 + ${(d.deadlines || []).length} 条待办${dupCount ? ` <span style="color:var(--amber,#d97706);">（${dupCount} 条已存在）</span>` : ''}${ambCount ? ` <span style="color:var(--amber,#d97706);">（${ambCount} 条可能重复）</span>` : ''}</div>
     <div style="max-height:200px;overflow:auto;font-size:12.5px;line-height:1.7;margin-bottom:10px;">
-      ${items.length ? items.map(x => `<div>${x.dup ? '<span style="color:var(--amber,#d97706);">[重复]</span> ' : ''}${escapeHTML(x.label)}</div>`).join('') : '<div style="color:var(--text-tertiary);">没有识别到可导入的数据</div>'}
+      ${items.length ? items.map(x => `<div>${x.tag}${escapeHTML(x.label)}</div>`).join('') : '<div style="color:var(--text-tertiary);">没有识别到可导入的数据</div>'}
     </div>
     ${errs.length ? `<details style="font-size:12px;color:var(--text-tertiary);margin-bottom:10px;"><summary style="cursor:pointer;">${errs.length} 行未识别（点开查看）</summary>${errs.slice(0, 20).map(e => `<div>第 ${Number(e.line) || 0} 行：${escapeHTML(e.text || '')} —— ${escapeHTML(e.reason || '')}</div>`).join('')}</details>` : ''}
-    ${total ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+    ${invalids.length ? `<details style="font-size:12px;color:var(--text-tertiary);margin-bottom:10px;"><summary style="cursor:pointer;">${invalids.length} 项字段缺失已忽略</summary>${invalids.slice(0, 20).map(e => `<div>第 ${Number(e.index) + 1} 项：${escapeHTML(e.reason || '')}</div>`).join('')}</details>` : ''}
+    ${total && canCommit ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
       ${dupCount ? `<select id="impDupMode" style="font-size:12px;padding:4px 8px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);color:var(--text-primary);"><option value="skip">重复项：跳过</option><option value="update">重复项：更新已有</option></select>` : ''}
-      <button class="btn btn-primary btn-sm" onclick="commitStudyImport()">确认导入</button>
+      <button class="btn btn-primary btn-sm" id="impCommitBtn" onclick="commitStudyImport()">确认导入</button>
       <button class="btn btn-outline btn-sm" onclick="document.getElementById('impPreview').classList.add('hidden')">取消</button>
     </div>` : ''}`;
 }
 
 async function commitStudyImport() {
   const d = studyImportPreview;
-  if (!d) return;
+  if (!d || studyImportSubmitting) return;
+  const term = d.term || {};
+  if (term.requiresConfirm) { showToast('请先确认这批数据属于哪个学期', 'error'); return; }
+  if (!studyImportIdemKey) studyImportIdemKey = newImportIdemKey();
   const dupMode = document.getElementById('impDupMode')?.value || 'skip';
+  studyImportSubmitting = true;
+  const btn = document.getElementById('impCommitBtn');
+  if (btn) { btn.disabled = true; btn.textContent = '导入中…'; }
   try {
+    const text = document.getElementById('impText')?.value || '';
     const r = await api('/study/import/commit', {
       method: 'POST',
-      body: { source: d.source || 'paste', duplicateMode: dupMode, courses: d.courses || [], deadlines: d.deadlines || [] }
+      body: {
+        source: d.source || 'paste', duplicateMode: dupMode,
+        termId: term.termId || '', termConfirmed: true,
+        text: text.slice(0, 200000),
+        idempotencyKey: studyImportIdemKey,
+        courses: d.courses || [], deadlines: d.deadlines || []
+      }
     });
     if (r && r.success) {
       const c = r.counts || {};
-      showToast(`导入完成：课程 +${c.createdCourses || 0}、待办 +${c.createdDeadlines || 0}`, 'success');
+      let msg = `导入完成：课程 +${c.createdCourses || 0}、待办 +${c.createdDeadlines || 0}`;
+      if ((c.updatedCourses || 0) + (c.updatedDeadlines || 0)) msg += `、更新 ${(c.updatedCourses || 0) + (c.updatedDeadlines || 0)}`;
+      if (c.skipped) msg += `、跳过 ${c.skipped}`;
+      showToast(msg, 'success');
       const pv = document.getElementById('impPreview'); if (pv) pv.classList.add('hidden');
       const ta = document.getElementById('impText'); if (ta) ta.value = '';
       const st = document.getElementById('impStatus'); if (st) st.textContent = '';
       studyImportPreview = null;
+      studyImportIdemKey = '';
       loadStudy();
       loadImportBatches();
     } else showToast((r && r.message) || '导入失败', 'error');
-  } catch (e) { showToast((e && e.message) || '导入失败', 'error'); }
+  } catch (e) {
+    // 失败时保留 studyImportIdemKey，重试复用同一个 key，服务端保证不会产生两个批次
+    showToast((e && e.message) || '导入失败', 'error');
+  } finally {
+    studyImportSubmitting = false;
+    const b2 = document.getElementById('impCommitBtn');
+    if (b2) { b2.disabled = false; b2.textContent = '确认导入'; }
+  }
 }
 
 async function loadImportBatches() {
@@ -4521,8 +4580,10 @@ async function loadImportBatches() {
       const c = b.counts || {};
       const stamp = new Date(b.createdAt).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
       const upd = (c.updatedCourses || 0) + (c.updatedDeadlines || 0);
+      const conflicts = (b.undoReport && b.undoReport.conflicts) ? b.undoReport.conflicts.length : 0;
+      const statusText = b.undone ? ` · 已撤销${conflicts ? `（保留 ${conflicts} 项）` : ''}` : (b.undoStatus === 'failed' ? ' · 导入异常' : '');
       return `<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:3px 0;">
-        <span>${escapeHTML(stamp)} · 课程 ${Number(c.createdCourses) || 0} / 待办 ${Number(c.createdDeadlines) || 0}${upd ? ' / 更新 ' + upd : ''}${b.undone ? ' · 已撤销' : ''}</span>
+        <span>${escapeHTML(stamp)} · 课程 ${Number(c.createdCourses) || 0} / 待办 ${Number(c.createdDeadlines) || 0}${upd ? ' / 更新 ' + upd : ''}${statusText}</span>
         ${b.undone ? '' : `<button class="btn btn-outline btn-sm" onclick="undoStudyImport('${escapeHTML(b._id)}')">撤销</button>`}
       </div>`;
     }).join('');
@@ -4530,11 +4591,17 @@ async function loadImportBatches() {
 }
 
 async function undoStudyImport(batchId) {
-  if (!confirm('撤销这次导入？本次新增的课程/待办会被删除，被更新的内容会恢复原样。')) return;
+  if (!confirm('撤销这次导入？本批新增且之后未被修改的课程/待办会被删除，被更新且未被后续修改的内容会恢复原样；你后来手动改过或被后续批次更新过的会保留当前值。')) return;
   try {
     const r = await api('/study/import/batches/' + batchId + '/undo', { method: 'POST', body: {} });
     if (r && r.success) {
-      showToast('已撤销本次导入', 'success');
+      const rep = r.report || {};
+      const conflicts = (rep.conflicts || []).length;
+      const gone = (rep.alreadyGone || []).length;
+      let msg = '已撤销本次导入';
+      if (conflicts) msg += `；${conflicts} 项因后来被修改/被后续批次更新而保留当前值`;
+      if (gone) msg += `；${gone} 项此前已删除`;
+      showToast(msg, 'success');
       loadStudy();
       loadImportBatches();
     } else showToast((r && r.message) || '撤销失败', 'error');
