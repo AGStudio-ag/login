@@ -1430,6 +1430,17 @@
             <div class="form-group"><label>通知样式</label><select id="noticeStyle"><option value="info">📘 信息</option><option value="success">✅ 成功</option><option value="warning">⚠️ 警告</option><option value="error">❌ 错误</option></select></div>
             <button class="btn btn-primary" onclick="saveNoticeConfig()"><i class="fas fa-save"></i> 保存通知设置</button>
           </div>
+          <div class="content-card span-2">
+            <div class="card-header"><h3><i class="fas fa-flask"></i> 测试账号（会员等级预览）</h3></div>
+            <p class="hint-text" style="margin-bottom:14px;">专用测试号仅供预览各会员等级仪表盘：<b>不参与自动签到、假期提醒、到期提醒、群发邮件与统计</b>，不会影响真实用户。创建后直接用学号 + 密码在登录页登录即可，可随时切换等级或重置新手引导。</p>
+            <div class="chip-row" style="margin-bottom:12px;">
+              <select id="testAccountTier" style="max-width:200px;"></select>
+              <button class="btn btn-primary" onclick="createTestAccount()"><i class="fas fa-plus"></i> 创建测试账号</button>
+              <button class="btn btn-outline" onclick="loadTestAccounts()"><i class="fas fa-sync-alt"></i> 刷新</button>
+            </div>
+            <div id="testAccountResult" style="font-size:13px;color:var(--muted);margin-bottom:10px;"></div>
+            <div id="testAccountsBox">加载中...</div>
+          </div>
           <div class="content-card">
             <div class="card-header"><h3><i class="fas fa-database"></i> 数据维护</h3></div>
             <p class="hint-text" style="margin-bottom:14px;">常规维护与高危操作请谨慎执行，重置前请确认已备份数据。</p>
@@ -4064,6 +4075,7 @@
           loadAlertChannels();
         }
         loadAutoSignDeadline();
+        loadTestAccounts();
       } catch (e) {}
     }
 
@@ -4131,6 +4143,100 @@
         const el = document.getElementById('deadlineResult');
         if (el) el.textContent = '网络错误';
       } finally { if (btn) btn.disabled = false; }
+    }
+
+    let __testTierLabels = {};
+    function testEsc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    async function loadTestAccounts() {
+      try {
+        const res = await fetch(`${API_BASE}/admin/test-accounts`, { headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}` } });
+        const d = await res.json();
+        if (!d.success) return;
+        __testTierLabels = d.tierLabels || {};
+        const sel = document.getElementById('testAccountTier');
+        if (sel && !sel.options.length) {
+          sel.innerHTML = (d.tiers || []).map(t => `<option value="${testEsc(t)}" ${t === 'YEARLY' ? 'selected' : ''}>${testEsc(__testTierLabels[t] || t)}</option>`).join('');
+        }
+        const accounts = d.accounts || [];
+        const box = document.getElementById('testAccountsBox');
+        if (!box) return;
+        if (!accounts.length) {
+          box.innerHTML = '<p class="hint-text" style="margin:0;">还没有测试账号：选一个等级点「创建测试账号」。</p>';
+          return;
+        }
+        box.innerHTML = `<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:13px;">
+          <tr style="text-align:left;color:var(--muted);font-size:12px;"><th style="padding:6px;">学号</th><th style="padding:6px;">密码</th><th style="padding:6px;">当前等级</th><th style="padding:6px;">到期</th><th style="padding:6px;">操作</th></tr>
+          ${accounts.map(a => `<tr>
+            <td style="padding:6px;border-bottom:1px solid var(--border);"><b>${testEsc(a.studentId)}</b></td>
+            <td style="padding:6px;border-bottom:1px solid var(--border);">${testEsc(a.password)}</td>
+            <td style="padding:6px;border-bottom:1px solid var(--border);">${testEsc(__testTierLabels[a.vipTier] || a.vipTier)}</td>
+            <td style="padding:6px;border-bottom:1px solid var(--border);">${a.vipExpireAt && Number(new Date(a.vipExpireAt)) > 0 ? new Date(a.vipExpireAt).toLocaleDateString('zh-CN') : '-'}</td>
+            <td style="padding:6px;border-bottom:1px solid var(--border);">
+              <select onchange="changeTestAccountTier('${testEsc(a.id)}', this.value)" style="font-size:12px;margin-right:4px;">
+                ${(d.tiers || []).map(t => `<option value="${testEsc(t)}" ${t === a.vipTier ? 'selected' : ''}>${testEsc(__testTierLabels[t] || t)}</option>`).join('')}
+              </select>
+              <button class="btn btn-outline btn-sm" onclick="resetTestOnboarding('${testEsc(a.id)}')">重置引导</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteTestAccount('${testEsc(a.id)}')">删除</button>
+            </td></tr>`).join('')}
+        </table></div>`;
+      } catch (e) {
+        const box = document.getElementById('testAccountsBox');
+        if (box) box.textContent = '测试账号列表加载失败，请刷新重试';
+      }
+    }
+
+    async function createTestAccount() {
+      const tier = document.getElementById('testAccountTier')?.value || 'YEARLY';
+      try {
+        const res = await fetch(`${API_BASE}/admin/test-accounts`, {
+          method: 'POST', headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tier })
+        });
+        const d = await res.json();
+        const out = document.getElementById('testAccountResult');
+        if (d.success && d.account) {
+          if (out) out.innerHTML = `已创建测试账号：学号 <b>${testEsc(d.account.studentId)}</b>　密码 <b>${testEsc(d.account.password)}</b>　（等级：${testEsc(__testTierLabels[d.account.vipTier] || d.account.vipTier)}）→ <a href="https://login.agai.online/" target="_blank" rel="noopener">打开登录页</a>`;
+          loadTestAccounts();
+        } else if (out) out.textContent = d.message || '创建失败';
+      } catch (e) { showToast('网络错误', 'error'); }
+    }
+
+    async function changeTestAccountTier(id, tier) {
+      try {
+        const res = await fetch(`${API_BASE}/admin/test-accounts/${id}/tier`, {
+          method: 'POST', headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tier })
+        });
+        const d = await res.json();
+        if (d.success) { showToast('测试账号等级已切换', 'success'); loadTestAccounts(); }
+        else showToast(d.message || '切换失败', 'error');
+      } catch (e) { showToast('网络错误', 'error'); }
+    }
+
+    async function resetTestOnboarding(id) {
+      try {
+        const res = await fetch(`${API_BASE}/admin/test-accounts/${id}/reset-onboarding`, {
+          method: 'POST', headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}`, 'Content-Type': 'application/json' }
+        });
+        const d = await res.json();
+        if (d.success) { showToast('已重置新手引导（登录后重新弹出）', 'success'); loadTestAccounts(); }
+        else showToast(d.message || '重置失败', 'error');
+      } catch (e) { showToast('网络错误', 'error'); }
+    }
+
+    async function deleteTestAccount(id) {
+      if (!confirm('确认删除这个测试账号？仅删除测试号，不影响真实用户。')) return;
+      try {
+        const res = await fetch(`${API_BASE}/admin/test-accounts/${id}`, {
+          method: 'DELETE', headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}` }
+        });
+        const d = await res.json();
+        if (d.success) { showToast('测试账号已删除', 'success'); loadTestAccounts(); }
+        else showToast(d.message || '删除失败', 'error');
+      } catch (e) { showToast('网络错误', 'error'); }
     }
 
     async function saveNoticeConfig() {

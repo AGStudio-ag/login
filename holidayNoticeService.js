@@ -81,6 +81,7 @@ async function runHolidayNotice({
     isGuest: { $ne: true },
     source: { $ne: 'market' },
     studentId: { $not: /^guest_/ },
+    isTestAccount: { $ne: true },
     role: 'user'
   }).select('studentId email emailVerified wxpusherUid notifyChannels notifyLevel notifyUpdatedAt notices').lean();
 

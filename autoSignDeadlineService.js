@@ -335,7 +335,7 @@ async function runDeadlineNotice({
   const state = await getState(SystemConfig);
   const wxCfg = getWxpusherConfig ? await getWxpusherConfig() : {};
   const users = await User.find({
-    isGuest: { $ne: true }, source: { $ne: 'market' }, studentId: { $not: /^guest_/ }, role: 'user'
+    isGuest: { $ne: true }, source: { $ne: 'market' }, studentId: { $not: /^guest_/ }, isTestAccount: { $ne: true }, role: 'user'
   }).select('studentId email emailVerified wxpusherUid notifyChannels notifyLevel notifyUpdatedAt notices isVip vipExpireAt vipTier autoSignCustomDeadline autoSignTermDeadlines')
     .lean();
 

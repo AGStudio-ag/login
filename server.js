@@ -237,6 +237,8 @@ const userSchema = new mongoose.Schema({
     alipay: { type: String, default: '' }
   },
   isGuest: { type: Boolean, default: false },
+  // 管理员创建的专用测试账号：不走学校验证登录；自动排除在自动签到、提醒、通知与统计之外
+  isTestAccount: { type: Boolean, default: false },
   source: { type: String, enum: ['attendance', 'market'], default: 'attendance' }
 });
 
@@ -1152,6 +1154,7 @@ async function reconcileAllSignAccess() {
     for (const sub of subs) {
       const user = sub.userId;
       if (!user || seen.has(String(user._id))) continue;
+      if (user.isTestAccount) continue;
       seen.add(String(user._id));
       summary.checked++;
       const r = await reconcileUserSignAccess(user, adminCfg);
@@ -1534,6 +1537,7 @@ async function checkRenewalReminders() {
     const users = await User.find({
       isVip: true,
       isGuest: { $ne: true },
+      isTestAccount: { $ne: true },
       email: { $nin: [null, ''] },
       vipExpireAt: { $gte: start, $lt: end },
       lastRenewalReminderDays: { $ne: days }
@@ -1566,7 +1570,7 @@ async function sendSponsorEmailToAllVips(notice) {
     console.log('📧 Resend 未配置，跳过邮件群发');
     return;
   }
-  const users = await User.find({ email: { $ne: '' }, isVip: true, isGuest: { $ne: true } })
+  const users = await User.find({ email: { $ne: '' }, isVip: true, isGuest: { $ne: true }, isTestAccount: { $ne: true } })
     .select('email studentId name emailVerified vipTier isVip inviteCode');
   if (users.length === 0) {
     console.log('📧 没有符合条件的VIP用户');
@@ -2034,10 +2038,13 @@ async function runAutoSignBatch({ targetTime, planTime, adminCfg = null }) {
     const userMap = new Map();
     let skippedNonVip = 0;
     let skippedDeadline = 0;
+    let skippedTest = 0;
     const cfg = adminCfg || await autoSignDeadlineService.getAdminConfig(SystemConfig, membership);
     for (const sub of todaySubscriptions) {
       const user = sub.userId;
       if (user && user.isActive !== false) {
+        // 测试账号不参与自动签到，避免产生真实签到调用与统计
+        if (user.isTestAccount) { skippedTest++; continue; }
         // 自动签到仅对有效付费会员开放；手动签到不受此限制
         if (!hasAutoSignAccess(user)) {
           skippedNonVip++;
@@ -2060,6 +2067,9 @@ async function runAutoSignBatch({ targetTime, planTime, adminCfg = null }) {
     }
     if (skippedDeadline > 0) {
       console.log(`⏭️ 跳过 ${skippedDeadline} 个已到自动签到截止日的用户`);
+    }
+    if (skippedTest > 0) {
+      console.log(`⏭️ 跳过 ${skippedTest} 个测试账号`);
     }
     userArray = Array.from(userMap.entries());
     console.log(`📊 今天需要签到: ${userArray.length} 个用户`);
@@ -2502,8 +2512,19 @@ app.post('/api/login', async (req, res) => {
         });
       }
       
-      // 只验证密码是否正确（不跑完整签到流程）
-       verifyResult = await verifyPassword(studentId, attendancePassword);
+      // 测试账号（管理员创建的 isTestAccount）：走本地密码比对，不走学校验证；其他账号一律走学校验证
+      const testAccount = String(studentId).startsWith('test_')
+        ? await User.findOne({ studentId, isTestAccount: true }).select('studentId name attendancePassword').lean()
+        : null;
+      if (testAccount) {
+        if (String(attendancePassword) !== String(testAccount.attendancePassword || '')) {
+          return res.status(401).json({ success: false, message: '测试账号密码错误' });
+        }
+        verifyResult = { success: true, username: testAccount.name || testAccount.studentId };
+      } else {
+        // 只验证密码是否正确（不跑完整签到流程）
+        verifyResult = await verifyPassword(studentId, attendancePassword);
+      }
       
       console.log('密码验证结果:', JSON.stringify(verifyResult));
       
@@ -3485,7 +3506,7 @@ app.get('/api/feedback/:id', authMiddleware, async (req, res) => {
 // 系统统计
 app.get('/api/admin/stats', adminMiddleware, async (req, res) => {
   try {
-    const attendanceUserQuery = { isGuest: { $ne: true }, source: { $ne: 'market' }, studentId: { $not: /^guest_/ } };
+    const attendanceUserQuery = { isGuest: { $ne: true }, source: { $ne: 'market' }, studentId: { $not: /^guest_/ }, isTestAccount: { $ne: true } };
     const marketUserQuery = {
       $or: [
         { source: 'market' },
@@ -3494,7 +3515,7 @@ app.get('/api/admin/stats', adminMiddleware, async (req, res) => {
       ]
     };
     const totalUsers = await User.countDocuments(attendanceUserQuery);
-    const vipUsers = await User.countDocuments({ isVip: true, isGuest: { $ne: true }, source: { $ne: 'market' } });
+    const vipUsers = await User.countDocuments({ isVip: true, isGuest: { $ne: true }, source: { $ne: 'market' }, isTestAccount: { $ne: true } });
     const marketUsers = await User.countDocuments(marketUserQuery);
     const todayUsers = await User.countDocuments({
       ...attendanceUserQuery,
@@ -4129,7 +4150,7 @@ app.put('/api/admin/config/:key', adminMiddleware, async (req, res) => {
 // 用户列表
 app.get('/api/admin/users', adminMiddleware, async (req, res) => {
   try {
-    const { page = 1, limit = 20, search = '', showGuests = 'false', showMarket = 'false', scope = '', wx = '', tier = '' } = req.query;
+    const { page = 1, limit = 20, search = '', showGuests = 'false', showMarket = 'false', showTest = 'false', scope = '', wx = '', tier = '' } = req.query;
 
     const baseConditions = [];
     if (scope === 'attendance') {
@@ -4150,6 +4171,8 @@ app.get('/api/admin/users', adminMiddleware, async (req, res) => {
       if (showGuests !== 'true') baseConditions.push({ isGuest: { $ne: true } });
       if (showMarket !== 'true') baseConditions.push({ source: { $ne: 'market' } });
     }
+    // 测试账号默认不出现在用户列表（由「测试账号」面板单独管理）
+    if (showTest !== 'true') baseConditions.push({ isTestAccount: { $ne: true } });
     const conditions = [...baseConditions];
     // 微信通知绑定筛选（运营用来捞「交了钱但没绑微信」的人）
     if (wx === 'unbound') conditions.push({ $or: [{ wxpusherUid: '' }, { wxpusherUid: { $exists: false } }, { wxpusherUid: null }] });
@@ -4358,6 +4381,116 @@ app.delete('/api/admin/users/:id', adminMiddleware, async (req, res) => {
     console.error('删除用户错误:', error);
     res.status(500).json({ success: false, message: error.message });
   }
+});
+
+// ============ 测试账号（管理员专用：预览各会员等级仪表盘，零副作用） ============
+function computeTestTierExpiry(tier) {
+  const now = new Date();
+  const day = 24 * 3600 * 1000;
+  if (tier === 'MONTHLY') return { isVip: true, vipTier: 'MONTHLY', vipExpireAt: new Date(now.getTime() + 30 * day) };
+  if (tier === 'TERM') {
+    const sem = membership.semesterForDate(now);
+    return { isVip: true, vipTier: 'TERM', vipExpireAt: sem ? new Date(sem.end + 'T23:59:59+08:00') : new Date(now.getTime() + 120 * day) };
+  }
+  if (tier === 'YEARLY' || tier === 'YEARLY_PRO') return { isVip: true, vipTier: tier, vipExpireAt: new Date(now.getTime() + 365 * day) };
+  if (tier === 'FRESHMAN') return { isVip: true, vipTier: tier, vipExpireAt: new Date(now.getTime() + 4 * 365 * day) };
+  if (tier === 'SOPHOMORE') return { isVip: true, vipTier: tier, vipExpireAt: new Date(now.getTime() + 3 * 365 * day) };
+  if (tier === 'JUNIOR') return { isVip: true, vipTier: tier, vipExpireAt: new Date(now.getTime() + 2 * 365 * day) };
+  if (tier === 'VIP') return { isVip: true, vipTier: 'VIP', vipExpireAt: new Date(now.getTime() + 365 * day) };
+  if (tier === 'SVIP' || tier === 'LEGACY') return { isVip: true, vipTier: tier, vipExpireAt: new Date(now.getTime() + 5 * 365 * day) };
+  return { isVip: false, vipTier: 'FREE', vipExpireAt: new Date(0) };
+}
+
+const TEST_TIER_CHOICES = ['FREE', 'MONTHLY', 'TERM', 'YEARLY', 'YEARLY_PRO', 'FRESHMAN', 'SOPHOMORE', 'JUNIOR'];
+
+function serializeTestAccount(u) {
+  return {
+    id: String(u._id), studentId: u.studentId, name: u.name || '', password: u.attendancePassword || '',
+    isVip: !!u.isVip, vipTier: u.vipTier || 'FREE', vipExpireAt: u.vipExpireAt || null,
+    onboardingDone: !!u.onboardingDone, createdAt: u.createdAt || null
+  };
+}
+
+app.get('/api/admin/test-accounts', adminMiddleware, async (req, res) => {
+  try {
+    const list = await User.find({ isTestAccount: true }).sort({ createdAt: -1 }).lean();
+    res.json({ success: true, accounts: list.map(serializeTestAccount), tiers: TEST_TIER_CHOICES, tierLabels: membership.TIER_LABELS });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+app.post('/api/admin/test-accounts', adminMiddleware, async (req, res) => {
+  try {
+    const wanted = String(req.body?.tier || 'YEARLY').toUpperCase();
+    const tier = TEST_TIER_CHOICES.includes(wanted) ? wanted : 'YEARLY';
+    let studentId = '';
+    for (let i = 0; i < 10; i++) {
+      const suffix = String(Math.floor(1000 + Math.random() * 9000));
+      const candidate = `test_${tier.toLowerCase()}_${suffix}`;
+      const exists = await User.findOne({ studentId: candidate }).select('_id').lean();
+      if (!exists) { studentId = candidate; break; }
+    }
+    if (!studentId) return res.status(500).json({ success: false, message: '生成测试账号失败，请重试' });
+    const password = studentId.slice(-4) + 'test';
+    const exp = computeTestTierExpiry(tier);
+    const user = new User({
+      studentId,
+      name: `测试-${membership.TIER_LABELS[tier] || tier}`,
+      attendancePassword: password,
+      isTestAccount: true,
+      isActive: true,
+      role: 'user',
+      isVip: exp.isVip,
+      vipTier: exp.vipTier,
+      vipExpireAt: exp.vipExpireAt,
+      vipStartAt: exp.isVip ? new Date() : null,
+      notifyChannels: [],
+      onboardingDone: false
+    });
+    await user.save();
+    res.json({ success: true, account: serializeTestAccount(user) });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+app.post('/api/admin/test-accounts/:id/tier', adminMiddleware, async (req, res) => {
+  try {
+    const wanted = String(req.body?.tier || '').toUpperCase();
+    if (!TEST_TIER_CHOICES.includes(wanted)) return res.status(400).json({ success: false, message: '不支持的会员等级' });
+    const user = await User.findOne({ _id: req.params.id, isTestAccount: true });
+    if (!user) return res.status(404).json({ success: false, message: '测试账号不存在' });
+    const exp = computeTestTierExpiry(wanted);
+    user.isVip = exp.isVip;
+    user.vipTier = exp.vipTier;
+    user.vipExpireAt = exp.vipExpireAt;
+    user.vipStartAt = exp.isVip ? new Date() : null;
+    user.name = `测试-${membership.TIER_LABELS[wanted] || wanted}`;
+    user.autoSignTermDeadlines = {};
+    await user.save();
+    await reconcileUserSignAccess(user);
+    res.json({ success: true, account: serializeTestAccount(user) });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+app.post('/api/admin/test-accounts/:id/reset-onboarding', adminMiddleware, async (req, res) => {
+  try {
+    const user = await User.findOne({ _id: req.params.id, isTestAccount: true });
+    if (!user) return res.status(404).json({ success: false, message: '测试账号不存在' });
+    user.onboardingDone = false;
+    user.onboardingDoneAt = null;
+    user.notices = [];
+    await user.save();
+    res.json({ success: true, account: serializeTestAccount(user) });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+app.delete('/api/admin/test-accounts/:id', adminMiddleware, async (req, res) => {
+  try {
+    const user = await User.findOne({ _id: req.params.id, isTestAccount: true });
+    if (!user) return res.status(404).json({ success: false, message: '测试账号不存在' });
+    await Subscription.deleteMany({ userId: user._id });
+    await SignLog.deleteMany({ userId: user._id });
+    await User.deleteOne({ _id: user._id });
+    res.json({ success: true, message: '测试账号已删除' });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
 });
 
 // 管理员代签到
