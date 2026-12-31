@@ -20,6 +20,7 @@ const auditService = require('./auditService');
 const holidayNoticeService = require('./holidayNoticeService');
 const autoSignDeadlineService = require('./autoSignDeadlineService');
 const studyService = require('./studyService');
+const xlsxImportService = require('./xlsxImportService');
 const { StudyCourse, StudyDeadline, StudyPlan, StudySession, StudyMistake, StudyImportBatch, StudyCalendarTombstone } = studyService;
 const fs = require('fs');
 const http = require('http');
@@ -3623,16 +3624,42 @@ app.post('/api/study/import/preview', authMiddleware, async (req, res) => {
     const b = req.body || {};
     const source = studyService.IMPORT_SOURCES.includes(b.source) ? b.source : 'paste';
     const text = typeof b.text === 'string' ? b.text : '';
-    if (text.length > 200000) return res.status(400).json({ success: false, message: '粘贴内容过长（最多 20 万字符），请分批导入' });
-    if (text && text.split(/\r?\n/).length > 2000) return res.status(400).json({ success: false, message: '行数过多（最多 2000 行），请分批导入' });
+    let parsed = { courses: [], deadlines: [], errors: [] };
+    let xlsxMeta = null;
+    let termHintText = text;
+    const file = (b.file && typeof b.file === 'object') ? b.file : null;
+    if (file && typeof file.dataBase64 === 'string' && file.dataBase64) {
+      const fileName = String(file.name || '').slice(0, 120);
+      const b64 = file.dataBase64.trim();
+      if (b64.length > Math.ceil(xlsxImportService.MAX_XLSX_BYTES * 4 / 3) + 256) {
+        return res.status(400).json({ success: false, message: '文件请不要超过 2MB' });
+      }
+      let buf;
+      try { buf = Buffer.from(b64, 'base64'); } catch (e) { return res.status(400).json({ success: false, message: '文件内容无效' }); }
+      let xr;
+      try {
+        xr = xlsxImportService.parseXlsxBuffer(buf, { sheetName: typeof b.sheetName === 'string' ? b.sheetName : '', fileName });
+      } catch (e) {
+        return res.status(400).json({ success: false, message: e.message || 'Excel 解析失败' });
+      }
+      parsed = { courses: xr.courses || [], deadlines: xr.deadlines || [], errors: xr.errors || [] };
+      xlsxMeta = {
+        fileName: xr.fileName, sheetName: xr.sheetName, sheetType: xr.sheetType,
+        headerRow: xr.headerRow, headerMap: xr.headerMap || {}, sheets: xr.sheets || [], warnings: xr.warnings || []
+      };
+      const maxWeek = (xr.courses || []).reduce((m, c) => Math.max(m, Number(c.endWeek) || 0), 0);
+      termHintText = `${xr.fileName || fileName} ${xr.sheetName || ''}${maxWeek ? ' 1-' + maxWeek + '周' : ''}`;
+    } else {
+      if (text.length > 200000) return res.status(400).json({ success: false, message: '粘贴内容过长（最多 20 万字符），请分批导入' });
+      if (text && text.split(/\r?\n/).length > 2000) return res.status(400).json({ success: false, message: '行数过多（最多 2000 行），请分批导入' });
+      if (text.trim()) parsed = studyService.parseImportText(text);
+    }
     if ((Array.isArray(b.courses) && b.courses.length > 500) || (Array.isArray(b.deadlines) && b.deadlines.length > 500)) {
       return res.status(400).json({ success: false, message: '单次数据过多，请分批导入' });
     }
     const term = studyService.resolveImportTerm({
-      membership, now: new Date(), text, requestedTermId: b.termId, termConfirmed: false
+      membership, now: new Date(), text: termHintText, requestedTermId: b.termId, termConfirmed: false
     });
-    let parsed = { courses: [], deadlines: [], errors: [] };
-    if (text.trim()) parsed = studyService.parseImportText(text);
     const rawCourses = [...parsed.courses, ...(Array.isArray(b.courses) ? b.courses : [])];
     const rawDeadlines = [...parsed.deadlines, ...(Array.isArray(b.deadlines) ? b.deadlines : [])];
 
@@ -3677,6 +3704,7 @@ app.post('/api/study/import/preview', authMiddleware, async (req, res) => {
     });
     res.json({
       success: true, source, term, courses, deadlines, errors: parsed.errors || [], invalid,
+      xlsx: xlsxMeta, warnings: xlsxMeta ? xlsxMeta.warnings : [],
       counts: {
         courses: courses.length, deadlines: deadlines.length,
         duplicates: courses.filter(x => x.duplicate).length + deadlines.filter(x => x.duplicate).length,
@@ -3714,8 +3742,9 @@ app.post('/api/study/import/commit', authMiddleware, async (req, res) => {
       if (existed) return studyImportExistingResponse(res, existed);
     }
     const text = typeof b.text === 'string' ? b.text : '';
+    const termHintText = `${text} ${typeof b.fileName === 'string' ? b.fileName : ''} ${typeof b.sheetName === 'string' ? b.sheetName : ''}`.slice(0, 20000);
     const term = studyService.resolveImportTerm({
-      membership, now: new Date(), text, requestedTermId: b.termId, termConfirmed: b.termConfirmed === true || !!b.termId
+      membership, now: new Date(), text: termHintText, requestedTermId: b.termId, termConfirmed: b.termConfirmed === true || !!b.termId
     });
     if (!term.termId) return res.status(400).json({ success: false, message: '无法确定这批数据属于哪个学期，请选择学期后再导入' });
     if (term.requiresConfirm) {

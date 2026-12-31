@@ -2618,10 +2618,10 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
             <h2 class="card-heading" style="margin:0;"><svg class="ico" style="color:var(--blue);"><use href="#i-inbox"/></svg> 数据导入中心</h2>
             <button class="btn btn-outline btn-sm" onclick="exportStudyIcs()">导出 .ics 日历</button>
           </div>
-          <p style="font-size:12px;color:var(--text-tertiary);margin:0 0 10px;line-height:1.7;">从学习通 / 教务 / Excel / CSV 复制或上传课程、作业、考试数据：<b>先识别预览，确认后才写入</b>；重复数据不会重复导入，每批可一键撤销。<br>课程：<code>课程名, 周一, 08:00, 09:40, 地点</code>（也支持空格分隔）；作业/考试：<code>YYYY-MM-DD HH:mm 标题 #课程 @exam</code>。</p>
-          <textarea id="impText" rows="4" placeholder="粘贴课程、作业或考试文本（每行一条，可混合）：&#10;高等数学, 周一, 08:00, 09:40, 教A101&#10;2027-01-05 23:59 高数作业第三章 #高等数学&#10;2027-01-08 14:00 期末考试 @exam"></textarea>
+          <p style="font-size:12px;color:var(--text-tertiary);margin:0 0 10px;line-height:1.7;">从学习通 / 教务 / Excel / CSV 复制或上传课程、作业、考试数据：<b>先识别预览，确认后才写入</b>；重复数据不会重复导入，每批可一键撤销。<br>支持 <b>.xlsx</b>（自动识别课程表/作业考试表头、网格式课表）与 CSV/TXT；课程：<code>课程名, 周一, 08:00, 09:40, 地点</code>；作业/考试：<code>YYYY-MM-DD HH:mm 标题 #课程 @exam</code>。</p>
+          <textarea id="impText" rows="4" oninput="studyImportXlsxFile=null" placeholder="粘贴课程、作业或考试文本（每行一条，可混合），或直接在下方上传 .xlsx / CSV 文件：&#10;高等数学, 周一, 08:00, 09:40, 教A101&#10;2027-01-05 23:59 高数作业第三章 #高等数学&#10;2027-01-08 14:00 期末考试 @exam"></textarea>
           <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center;">
-            <input type="file" id="impFile" accept=".csv,.txt,text/csv,text/plain" onchange="handleImportFile(this)" style="font-size:12px;max-width:200px;">
+            <input type="file" id="impFile" accept=".xlsx,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain" onchange="handleImportFile(this)" style="font-size:12px;max-width:220px;">
             <select id="impSource" style="font-size:12px;padding:5px 8px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);color:var(--text-primary);">
               <option value="paste">来源：手动粘贴</option>
               <option value="chaoxing">来源：学习通</option>
@@ -4422,6 +4422,7 @@ async function deleteStudyCourse(id) {
    数据导入中心（阶段一：粘贴/CSV → 预览 → 确认 → 撤销）+ ICS 导出
    ============================================================ */
 let studyImportPreview = null;
+let studyImportXlsxFile = null;
 let studyImportIdemKey = '';
 let studyImportSubmitting = false;
 
@@ -4434,6 +4435,28 @@ async function handleImportFile(input) {
   const f = input && input.files && input.files[0];
   if (!f) return;
   if (f.size > 2 * 1024 * 1024) { showToast('文件请不要超过 2MB', 'error'); input.value = ''; return; }
+  const name = String(f.name || '');
+  const status = document.getElementById('impStatus');
+  if (/\.xlsx$/i.test(name)) {
+    try {
+      const buf = await f.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      studyImportXlsxFile = { name, dataBase64: btoa(bin) };
+      const ta = document.getElementById('impText');
+      if (ta) ta.value = '';
+      if (status) status.textContent = `已读取 ${name}（${(f.size / 1024).toFixed(0)} KB），点「解析预览」继续`;
+    } catch (e) { studyImportXlsxFile = null; showToast('文件读取失败', 'error'); }
+    input.value = '';
+    return;
+  }
+  if (/\.(xls|xlsm)$/i.test(name)) {
+    showToast('目前仅支持 .xlsx，请在 Excel 里另存为 .xlsx 后再上传', 'error');
+    input.value = '';
+    return;
+  }
+  studyImportXlsxFile = null;
   try {
     const buf = await f.arrayBuffer();
     let text = new TextDecoder('utf-8').decode(buf);
@@ -4442,27 +4465,35 @@ async function handleImportFile(input) {
     }
     const ta = document.getElementById('impText');
     if (ta) ta.value = text.replace(/^\uFEFF/, '').trim();
-    const status = document.getElementById('impStatus');
-    if (status) status.textContent = `已读取 ${f.name}（${ta ? ta.value.length : 0} 字），点「解析预览」继续`;
+    if (status) status.textContent = `已读取 ${name}（${ta ? ta.value.length : 0} 字），点「解析预览」继续`;
   } catch (e) { showToast('文件读取失败', 'error'); }
   input.value = '';
 }
 
-async function previewStudyImport(termId) {
+async function previewStudyImport(termId, sheetName) {
   const text = (document.getElementById('impText')?.value || '').trim();
   const status = document.getElementById('impStatus');
-  if (!text) { showToast('请先粘贴内容或上传 CSV 文件', 'error'); return; }
-  const source = document.getElementById('impSource')?.value || 'paste';
+  const xm = studyImportXlsxFile;
+  if (!text && !xm) { showToast('请先粘贴内容或上传 CSV / Excel 文件', 'error'); return; }
+  let source = document.getElementById('impSource')?.value || 'paste';
+  if (xm && source === 'paste') source = 'excel';
   if (status) status.textContent = '解析中…';
   try {
-    const body = { text, source };
+    const body = { source };
+    if (xm) {
+      body.file = { name: xm.name, dataBase64: xm.dataBase64 };
+      if (typeof sheetName === 'string' && sheetName) body.sheetName = sheetName;
+    } else {
+      body.text = text;
+    }
     if (typeof termId === 'string' && termId) body.termId = termId;
     const d = await api('/study/import/preview', { method: 'POST', body });
     studyImportPreview = d;
     studyImportIdemKey = '';
     renderImportPreview(d);
     if (status) {
-      status.textContent = `识别到 ${d.counts.courses} 门课程、${d.counts.deadlines} 条待办` + (d.errors && d.errors.length ? `，${d.errors.length} 行未识别` : '');
+      const sheetNote = d.xlsx && d.xlsx.sheetName ? `工作表「${d.xlsx.sheetName}」：` : '';
+      status.textContent = `${sheetNote}识别到 ${d.counts.courses} 门课程、${d.counts.deadlines} 条待办` + (d.errors && d.errors.length ? `，${d.errors.length} 行未识别` : '');
     }
   } catch (e) {
     if (status) status.textContent = '';
@@ -4478,6 +4509,17 @@ function renderImportPreview(d) {
   const cands = Array.isArray(term.candidates) && term.candidates.length ? term.candidates : (term.termId ? [{ id: term.termId, name: term.name || term.termId }] : []);
   const srcText = ({ inferred: '系统推断', user_confirmed: '你选择的学期', imported: '来源标注', legacy: '历史数据' })[term.source] || term.source || '';
   const confText = (term.confidence != null && term.confidence !== '') ? ` · 置信度 ${Math.round(Number(term.confidence) * 100)}%` : '';
+  const xm = d.xlsx;
+  const sheetTypeText = ({ course: '课程表', deadline: '作业/考试表', 'course-grid': '网格式课表' })[xm && xm.sheetType] || '未识别';
+  const fieldLabel = { name: '课程名称', dayOfWeek: '星期', startTime: '开始时间', endTime: '结束时间', time: '时间/节次', location: '地点', teacher: '教师', weeks: '周次', startWeek: '起始周', endWeek: '结束周', title: '标题', dueAt: '截止时间', kind: '类型', course: '课程', note: '备注' };
+  const hmText = xm && xm.headerMap ? Object.keys(xm.headerMap).map(k => fieldLabel[k] || k).join('、') : '';
+  const xlsxHtml = xm ? `<div style="font-size:12px;color:var(--text-tertiary);margin-bottom:8px;line-height:1.7;">
+      Excel：<b style="color:var(--text-secondary);">${escapeHTML(xm.fileName || '')}</b>
+      · 工作表 <select id="impSheet" onchange="previewStudyImport(null, this.value)" style="font-size:12px;padding:3px 6px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);color:var(--text-primary);">${(xm.sheets || []).map(s => `<option value="${escapeHTML(s.name)}" ${s.name === xm.sheetName ? 'selected' : ''}>${escapeHTML(s.name)}${s.type === 'unknown' ? '（未识别）' : ''}</option>`).join('')}</select>
+      · 识别为 <b style="color:var(--text-secondary);">${escapeHTML(sheetTypeText)}</b>
+      ${xm.headerRow ? `（表头第 ${Number(xm.headerRow) || 1} 行${hmText ? '：' + escapeHTML(hmText) : ''}）` : ''}
+      ${(xm.warnings || []).length ? `<div style="color:var(--amber,#d97706);margin-top:4px;">${(xm.warnings || []).map(w => escapeHTML(w)).join('；')}</div>` : ''}
+    </div>` : '';
   const termHtml = `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;font-size:12px;">
       <span>学期：</span>
       <select id="impTerm" onchange="if(this.value && this.value!==(studyImportPreview&&studyImportPreview.term&&studyImportPreview.term.termId)) previewStudyImport(this.value)" style="font-size:12px;padding:4px 8px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);color:var(--text-primary);">
@@ -4496,7 +4538,7 @@ function renderImportPreview(d) {
   };
   const items = [];
   for (const c of d.courses || []) {
-    items.push({ label: `课程 · ${c.name} · 周${c.dayOfWeek} ${c.startTime}-${c.endTime}${c.location ? ' · ' + c.location : ''}`, dup: c.duplicate, tag: matchTag(c) });
+    items.push({ label: `课程 · ${c.name} · 周${c.dayOfWeek} ${c.startTime}-${c.endTime} · ${Number(c.startWeek) || 1}-${Number(c.endWeek) || 18}周${c.location ? ' · ' + c.location : ''}`, dup: c.duplicate, tag: matchTag(c) });
   }
   for (const k of d.deadlines || []) {
     const kt = k.kind === 'exam' ? '考试' : (k.kind === 'other' ? '待办' : '作业');
@@ -4509,7 +4551,7 @@ function renderImportPreview(d) {
   const invalids = d.invalid || [];
   const total = (d.courses || []).length + (d.deadlines || []).length;
   const canCommit = !term.requiresConfirm;
-  box.innerHTML = `${termHtml}
+  box.innerHTML = `${xlsxHtml}${termHtml}
     <div style="font-size:13px;font-weight:600;margin-bottom:6px;">导入预览：${(d.courses || []).length} 门课程 + ${(d.deadlines || []).length} 条待办${dupCount ? ` <span style="color:var(--amber,#d97706);">（${dupCount} 条已存在）</span>` : ''}${ambCount ? ` <span style="color:var(--amber,#d97706);">（${ambCount} 条可能重复）</span>` : ''}</div>
     <div style="max-height:200px;overflow:auto;font-size:12.5px;line-height:1.7;margin-bottom:10px;">
       ${items.length ? items.map(x => `<div>${x.tag}${escapeHTML(x.label)}</div>`).join('') : '<div style="color:var(--text-tertiary);">没有识别到可导入的数据</div>'}
@@ -4541,6 +4583,8 @@ async function commitStudyImport() {
         source: d.source || 'paste', duplicateMode: dupMode,
         termId: term.termId || '', termConfirmed: true,
         text: text.slice(0, 200000),
+        fileName: (d.xlsx && d.xlsx.fileName) || '',
+        sheetName: (d.xlsx && d.xlsx.sheetName) || '',
         idempotencyKey: studyImportIdemKey,
         courses: d.courses || [], deadlines: d.deadlines || []
       }
@@ -4556,6 +4600,7 @@ async function commitStudyImport() {
       const ta = document.getElementById('impText'); if (ta) ta.value = '';
       const st = document.getElementById('impStatus'); if (st) st.textContent = '';
       studyImportPreview = null;
+      studyImportXlsxFile = null;
       studyImportIdemKey = '';
       loadStudy();
       loadImportBatches();
