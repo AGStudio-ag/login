@@ -2792,6 +2792,15 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
             <span>我确认 AG Campus 仅以只读方式同步我的学习通临期任务，不代签到、不代提交作业，也不保存我的学习通密码。</span>
           </label>
           <div id="cxStatus" style="font-size:12px;color:var(--text-tertiary);margin-top:7px;"></div>
+          <details class="guide-detail" style="margin-top:8px;"><summary>登录失败 / 提示手机号或密码不正确怎么办？</summary>
+            <ol>
+              <li><b>手机号</b>：填学习通 App「我的 → 设置 / 账号管理」里绑定的手机号，不是学号。</li>
+              <li><b>密码</b>：填学习通的登录密码，<b>不是</b>学号、校园统一身份认证密码或智慧校园 / 教务系统密码；忘记可在学习通 App 里重置后再试。</li>
+              <li><b>验证码 / 滑块 / 登录频繁</b>：服务端无法代过验证，请稍后再试，或直接用下方手动导入，不影响使用。</li>
+              <li><b>范围说明</b>：同步的是学习通「学习规划」临期任务（官方约 4 小时刷新），不含上课时间地点，也不含全部历史作业；课表请从教务系统导出或截图识别。</li>
+            </ol>
+            <p class="guide-note">不想填密码完全没问题：下方上传 .xlsx / CSV、复制粘贴或课表截图识别都能达到同样效果。</p>
+          </details>
         </div>
 
         <div class="card" style="margin-bottom:14px;">
@@ -4920,9 +4929,9 @@ async function fetchChaoxingSync() {
   } catch (e) {
     const msg = (e && e.message) || '学习通同步失败';
     const code = (e && e.code) || '';
-    if (status) status.textContent = code === 'INVALID_CREDENTIALS'
-      ? msg + '；核对后重试，或改用下方手动粘贴 / 上传 Excel。'
-      : msg + '；可改用下方手动导入。';
+    if (status) status.innerHTML = escapeHTML(msg) + (code === 'INVALID_CREDENTIALS'
+      ? '；请确认是学习通绑定手机号 + 学习通登录密码（不是学号 / 统一身份认证密码），'
+      : '；') + '可<button type="button" class="sb-linkbtn" onclick="goStudyImport()">改用手动导入</button>，或展开上方「登录失败怎么办」查看排查步骤。';
     showToast(msg, 'error');
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = '登录并拉取预览'; }
