@@ -3875,6 +3875,7 @@ function cxErrorResponse(res, e) {
 app.get('/api/study/chaoxing/session', authMiddleware, async (req, res) => {
   try {
     const doc = await StudyChaoxingSession.findOne({ userId: req.user._id, expiresAt: { $gt: new Date() } }).lean();
+    StudyChaoxingSession.deleteMany({ userId: req.user._id, expiresAt: { $lte: new Date() } }).catch(() => {});
     res.json({ success: true, ...cxSessionStatus(doc) });
   } catch (e) { res.status(500).json({ success: false, message: e.message }); }
 });

@@ -189,10 +189,13 @@ function parseRecommendedPortal(payload) {
     if (!t || typeof t !== 'object') continue;
     const title = String(t.name || '').trim().slice(0, 100);
     const course = String(t.courseName || '').trim().slice(0, 60);
-    const ms = Number(t.endTime);
+    let ms = Number(t.endTime);
     if (!title || !Number.isFinite(ms) || ms <= 0) continue;
+    // 兼容秒级 / 毫秒级时间戳；过滤异常年份，避免产生 1970 年逾期任务
+    if (ms < 1e12) ms *= 1000;
     const due = new Date(ms);
-    if (!Number.isFinite(due.getTime())) continue;
+    const y = due.getUTCFullYear();
+    if (!Number.isFinite(due.getTime()) || y < 2000 || y > 2100) continue;
     const kind = /考试|测验|期末|期中|exam|quiz/i.test(title) ? 'exam' : 'homework';
     const deepLink = absoluteCxUrl(t.url);
     const ids = parseTaskIdsFromUrl(t.url);
@@ -274,7 +277,9 @@ function parseAllWork(html, course) {
     const dueRaw = timeMatches.length ? timeMatches[timeMatches.length - 1] : '';
     let dueAt = '';
     if (dueRaw) {
-      const d = new Date(dueRaw.replace(' ', 'T') + ':00+08:00');
+      // 学习通可能返回 HH:MM 或 HH:MM:SS，只在缺秒时补 :00
+      const hasSec = /:\d{2}:\d{2}$/.test(dueRaw);
+      const d = new Date(dueRaw.replace(' ', 'T') + (hasSec ? '' : ':00') + '+08:00');
       if (Number.isFinite(d.getTime())) dueAt = d.toISOString();
     }
     const kind = /考试|测验|期末|期中|exam|quiz/i.test(title) ? 'exam' : 'homework';
@@ -390,7 +395,7 @@ async function fetchPortal(cookie, { fullScan = true, maxCourses = 10 } = {}) {
   warnings.push('学习通不含上课时间地点，课表仍需从教务系统导出或截图识别；考试与需验证码任务请在「去学习通完成」中打开官方页面操作。');
   return {
     courses, tasks, deadlines, warnings,
-    stats: { courses: courses.length, scannedCourses: scanned || 0, tasks: tasks.length, pending: tasks.filter(t => t.status === '待做').length },
+    stats: { courses: courses.length, scannedCourses: scanned || 0, tasks: tasks.length, pending: tasks.filter(t => /待做|待提交|未完成|未提交|进行中/.test(String(t.status || ''))).length },
     cacheGenerateTime: plan.cacheGenerateTime
   };
 }

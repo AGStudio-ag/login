@@ -4930,7 +4930,7 @@ function cxFmtDue(iso) {
 }
 function safeCxLink(u) {
   const s = String(u || '');
-  return /^https:\/\/([a-z0-9-]+\.)*chaoxing\.com(\/|$|\?)/i.test(s) ? s : '';
+  return /^https?:\/\/([a-z0-9-]+\.)*chaoxing\.com(\/|$|\?)/i.test(s) ? s : '';
 }
 function applyChaoxingSession(r) {
   const bound = !!(r && r.bound);
@@ -4983,7 +4983,7 @@ async function refreshChaoxingPortal() {
     renderChaoxingPortal(r);
     if (status) status.textContent = '门户已刷新。';
   } catch (e) {
-    if (e && e.code === 'SESSION_EXPIRED') applyChaoxingSession(null);
+    if (e && (e.code === 'SESSION_EXPIRED' || e.code === 'NO_SESSION')) applyChaoxingSession(null);
     if (status) status.textContent = (e && e.message) || '刷新失败';
     showToast((e && e.message) || '刷新失败', 'error');
   }
