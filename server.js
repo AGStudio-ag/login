@@ -3251,6 +3251,191 @@ app.get('/api/study/overview', authMiddleware, async (req, res) => {
   } catch (e) { res.status(500).json({ success: false, message: e.message }); }
 });
 
+// ============ 首页学习工作台聚合接口（Step 3）：单次请求聚合今日课程 / 截止事项 / 计划 / 自习 ============
+function bjClockMinutes(date = new Date()) {
+  const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .formatToParts(date).reduce((a, x) => { a[x.type] = x.value; return a; }, {});
+  return Number(p.hour) * 60 + Number(p.minute);
+}
+function timeToMinutes(t) {
+  const m = String(t || '').match(/^(\d{1,2}):(\d{2})$/);
+  return m ? Number(m[1]) * 60 + Number(m[2]) : 0;
+}
+function studyCourseDto(c) {
+  return {
+    _id: c._id, name: c.name || '', dayOfWeek: Number(c.dayOfWeek) || 0,
+    startTime: c.startTime || '', endTime: c.endTime || '',
+    location: c.location || '', teacher: c.teacher || '',
+    startWeek: Number(c.startWeek) || 1, endWeek: Number(c.endWeek) || 18
+  };
+}
+function studyDeadlineDto(d, nowMs) {
+  const t = new Date(d.dueAt).getTime();
+  return {
+    _id: d._id, title: d.title || '', kind: d.kind || 'homework', dueAt: d.dueAt,
+    course: d.course || '', overdue: Number.isFinite(t) && t < nowMs
+  };
+}
+
+app.get('/api/study/home', authMiddleware, async (req, res) => {
+  try {
+    const now = new Date();
+    const nowMs = now.getTime();
+    const wi = studyService.weekInfo(membership, now);
+    const day = studyService.bjDayOfWeek(now);
+    const todayKey = studyService.bjDateKey(now);
+    const termId = wi.semester ? wi.semester.id : '';
+    const courseFilter = { userId: req.user._id };
+    if (termId) courseFilter.$or = [{ termId }, { termId: '' }, { termId: null }, { termId: { $exists: false } }];
+    // 并行 4 个按 userId 索引的查询：不新建数据表、不重复存储
+    const [courses, pendingDeadlines, plans, focus] = await Promise.all([
+      StudyCourse.find(courseFilter).sort({ dayOfWeek: 1, startTime: 1 })
+        .select('name dayOfWeek startTime endTime location teacher startWeek endWeek termId').lean(),
+      StudyDeadline.find({ userId: req.user._id, done: false }).sort({ dueAt: 1 }).limit(studyService.MAX_DEADLINES)
+        .select('title kind dueAt course').lean(),
+      StudyPlan.find({ userId: req.user._id, date: todayKey }).sort({ startTime: 1, createdAt: 1 })
+        .select('title startTime endTime done date').lean(),
+      studyService.focusSummary(req.user._id, now)
+    ]);
+
+    const inTerm = !!(wi.inSemester && wi.week > 0);
+    const todayCourses = inTerm
+      ? courses.filter(c => Number(c.dayOfWeek) === day && studyService.courseInWeek(c, wi.week))
+      : [];
+    const nowMin = bjClockMinutes(now);
+    let currentCourse = null;
+    let nextCourse = null;
+    for (const c of todayCourses) {
+      const sMin = timeToMinutes(c.startTime);
+      const eMin = timeToMinutes(c.endTime) || (sMin + 100);
+      if (sMin <= nowMin && nowMin < eMin) { currentCourse = studyCourseDto(c); break; }
+    }
+    for (const c of todayCourses) {
+      if (timeToMinutes(c.startTime) > nowMin) {
+        nextCourse = { ...studyCourseDto(c), dateKey: todayKey, daysFromToday: 0 };
+        break;
+      }
+    }
+    if (!nextCourse) {
+      for (let d = 1; d <= 7 && !nextCourse; d++) {
+        const dt = new Date(nowMs + d * 86400000);
+        const w = studyService.weekInfo(membership, dt);
+        if (!(w.inSemester && w.week > 0)) continue;
+        const dw = studyService.bjDayOfWeek(dt);
+        const hit = courses.find(c => Number(c.dayOfWeek) === dw && studyService.courseInWeek(c, w.week));
+        if (hit) nextCourse = { ...studyCourseDto(hit), dateKey: studyService.bjDateKey(dt), daysFromToday: d };
+      }
+    }
+
+    const overdue = [];
+    const upcoming = [];
+    for (const d of pendingDeadlines) {
+      const t = new Date(d.dueAt).getTime();
+      if (!Number.isFinite(t)) continue;
+      if (t < nowMs) overdue.push(studyDeadlineDto(d, nowMs));
+      else upcoming.push(studyDeadlineDto(d, nowMs));
+    }
+    const plansDone = plans.filter(p => p.done).length;
+
+    res.json({
+      success: true,
+      now: now.toISOString(),
+      dateKey: todayKey,
+      dayOfWeek: day,
+      week: wi,
+      counts: {
+        todayCourses: todayCourses.length,
+        pending: overdue.length + upcoming.length,
+        overdue: overdue.length,
+        upcoming: upcoming.length,
+        plansToday: plans.length,
+        plansDone,
+        todayMinutes: Number(focus.todayMinutes) || 0
+      },
+      currentCourse,
+      nextCourse,
+      today: { courses: todayCourses.map(studyCourseDto) },
+      deadlines: {
+        overdue: overdue.slice().reverse().slice(0, 3),
+        upcoming: upcoming.slice(0, 5),
+        pendingTotal: overdue.length + upcoming.length,
+        overdueTotal: overdue.length
+      },
+      plans: {
+        today: plans.map(p => ({ _id: p._id, title: p.title || '', startTime: p.startTime || '', endTime: p.endTime || '', done: !!p.done })),
+        total: plans.length,
+        done: plansDone
+      },
+      focus: { todayMinutes: Number(focus.todayMinutes) || 0, todayCount: Number(focus.todayCount) || 0, weekMinutes: Number(focus.weekMinutes) || 0 },
+      nextDeadline: upcoming[0] || null
+    });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+// ============ AI 学习助手（Step 3 首页入口）：以用户自己的课表/待办为上下文，只讲思路不代写 ============
+const studyAiHits = new Map();
+app.post('/api/study/ai/ask', authMiddleware, async (req, res) => {
+  try {
+    const key = String(req.user._id);
+    const nowMs = Date.now();
+    if (studyAiHits.size > 5000) studyAiHits.clear();
+    const hits = (studyAiHits.get(key) || []).filter(t => nowMs - t < 60000);
+    if (hits.length >= 5) return res.status(429).json({ success: false, message: '提问太频繁了，请 1 分钟后再试' });
+    hits.push(nowMs); studyAiHits.set(key, hits);
+
+    const question = String(req.body?.question || '').trim().slice(0, 300);
+    if (!question) return res.status(400).json({ success: false, message: '请输入问题' });
+
+    const now = new Date();
+    const wi = studyService.weekInfo(membership, now);
+    const termId = wi.semester ? wi.semester.id : '';
+    const courseFilter = { userId: req.user._id };
+    if (termId) courseFilter.$or = [{ termId }, { termId: '' }, { termId: null }, { termId: { $exists: false } }];
+    const [courses, deadlines] = await Promise.all([
+      StudyCourse.find(courseFilter).sort({ dayOfWeek: 1, startTime: 1 }).limit(40)
+        .select('name dayOfWeek startTime endTime location teacher startWeek endWeek').lean(),
+      StudyDeadline.find({ userId: req.user._id, done: false }).sort({ dueAt: 1 }).limit(20)
+        .select('title kind dueAt course').lean()
+    ]);
+    const dayNames = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+    const kindText = { homework: '作业', exam: '考试', other: '待办' };
+    const fmtDue = (d) => new Intl.DateTimeFormat('zh-CN', {
+      timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false
+    }).format(new Date(d));
+    const nowText = studyService.bjDateTimeKey(now);
+    const weekText = wi.inSemester && wi.week ? `第 ${wi.week} 周` : '假期中';
+    const courseLines = courses.map(c => `- ${c.name}（${dayNames[c.dayOfWeek] || ''} ${c.startTime || ''}-${c.endTime || ''}，第 ${Number(c.startWeek) || 1}-${Number(c.endWeek) || 18} 周${c.location ? '，' + c.location : ''}${c.teacher ? '，' + c.teacher : ''}）`);
+    const dlLines = deadlines.map(d => `- ${d.title}（${kindText[d.kind] || '待办'}，截止 ${fmtDue(d.dueAt)}${d.course ? '，' + d.course : ''}）`);
+    const context = `当前时间：${nowText}（Asia/Shanghai，${dayNames[studyService.bjDayOfWeek(now)]}）\n`
+      + `当前学期：${wi.semester ? wi.semester.name + ' · ' + weekText : '未匹配到学期'}\n`
+      + `我的课程（共 ${courses.length} 门）：\n${courseLines.join('\n') || '（暂无课程）'}\n`
+      + `未完成待办（按截止时间，共 ${deadlines.length} 条）：\n${dlLines.join('\n') || '（暂无待办）'}`;
+    const sys = '你是 AG Campus 的学习助手，帮助大学生安排学习、理解课程知识点和准备作业考试。'
+      + '只依据提供的【我的学习数据】回答与课程、待办、时间安排、学习方法相关的问题：\n'
+      + '1) 用简洁中文纯文本回答，控制在 350 字以内，可分点：不要使用任何 Markdown 标记（不要 **、#、反引号、表格），分点用「1. 2. 3.」或「- 」。\n'
+      + '2) 不要代写作业或直接给出可照抄的完整答案；可以讲思路、知识要点、检查清单和学习建议。\n'
+      + '3) 数据里没有的信息不要编造，可以建议用户到「学习中心」补充课表或待办。';
+    const t0 = Date.now();
+    const answer = await aiService.chat([
+      { role: 'system', content: sys },
+      { role: 'user', content: `【我的学习数据】\n${context}\n\n【我的问题】\n${question}` }
+    ], { timeout: 45000 });
+    auditService.logAi({
+      scene: 'study', source: 'ai', question, answer,
+      actor: req.user.studentId || '', actorRole: 'user', ip: clientIp(req),
+      model: 'pool-groq', durationMs: Date.now() - t0, status: 'ok', meta: 'study-home'
+    });
+    res.json({ success: true, answer });
+  } catch (e) {
+    auditService.logAi({
+      scene: 'study', source: 'ai', question: String(req.body?.question || '').slice(0, 300),
+      answer: e.message || '学习助手暂时不可用', actor: req.user?.studentId || '', actorRole: 'user',
+      ip: clientIp(req), status: 'error', meta: 'study-home'
+    });
+    res.status(502).json({ success: false, message: 'AI 暂时不可用：' + (e.message || '未知错误') });
+  }
+});
+
 // 手动创建时归属当前学期（推断来源，未经过用户确认）；删除/撤销用事务保证墓碑与业务数据一致
 function currentTermStamp() {
   const wi = studyService.weekInfo(membership, new Date());

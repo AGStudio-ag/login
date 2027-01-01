@@ -365,6 +365,67 @@ body.dark .hero{ background: #111; border-color: #333; }
 }
 .card--slim{ padding: 16px 18px; }
 
+/* ===== 首页学习工作台（Step 3：今日概览 / 今日课程 / 作业考试 / AI 学习入口） ===== */
+.study-bench{ display:flex; flex-direction:column; gap:10px; }
+.study-bench__head{ display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.study-bench__title{ display:flex; align-items:center; gap:8px; font-size:15px; font-weight:700; color:var(--text-primary); flex-wrap:wrap; }
+.study-bench__title .ico{ font-size:17px; }
+.study-bench__date{ font-size:12px; font-weight:500; color:var(--text-tertiary); }
+.study-bench__overview{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+.sb-stat{ display:flex; flex-direction:column; gap:4px; min-width:0; padding:11px 13px; border:1px solid var(--border); border-radius:var(--radius-md); background:var(--surface); }
+.sb-stat__num{ font-family:var(--mono); font-size:20px; font-weight:600; line-height:1.15; color:var(--text-primary); font-variant-numeric:tabular-nums; }
+.sb-stat__num.is-accent{ color:var(--blue); }
+.sb-stat__num.is-danger{ color:var(--red,#dc2626); }
+.sb-stat__label{ font-size:11.5px; color:var(--text-tertiary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.study-bench__summary{ margin:0; font-size:12.5px; line-height:1.7; color:var(--text-secondary); background:var(--bg); border:1px dashed var(--border); border-radius:var(--radius-sm); padding:8px 11px; }
+.study-bench__grid{ display:grid; grid-template-columns:minmax(0,1fr); gap:10px; align-items:start; }
+@media(min-width:900px){ .study-bench__grid{ grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); } }
+@media(max-width:520px){ .study-bench__overview{ grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.sb-card-head{ display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
+.sb-card-meta{ font-size:11.5px; color:var(--text-tertiary); }
+.sb-course{ display:flex; gap:10px; align-items:flex-start; padding:9px 0; border-top:1px solid var(--border); }
+.sb-course:first-child{ border-top:0; padding-top:2px; }
+.sb-course.is-now{ background:rgba(37,99,235,.06); margin:0 -8px; padding:9px 8px; border-radius:var(--radius-sm); border-top-color:transparent; }
+.sb-course__time{ font-family:var(--mono); font-size:12px; font-weight:600; color:var(--text-primary); flex:0 0 auto; min-width:88px; line-height:1.5; font-variant-numeric:tabular-nums; }
+.sb-course__sep{ color:var(--text-tertiary); margin:0 2px; font-weight:400; }
+.sb-course__body{ flex:1; min-width:0; font-size:13px; line-height:1.55; }
+.sb-course__body b{ font-weight:600; }
+.sb-course__meta{ display:block; font-size:11.5px; color:var(--text-tertiary); margin-top:1px; }
+.sb-pill{ display:inline-block; margin-left:6px; padding:1px 7px; border-radius:999px; font-size:10.5px; font-weight:600; vertical-align:1px; }
+.sb-pill--now{ background:rgba(37,99,235,.12); color:var(--blue); }
+.sb-pill--next{ background:rgba(16,185,129,.12); color:var(--green,#059669); }
+.sb-next-class{ margin-top:8px; padding-top:8px; border-top:1px dashed var(--border); font-size:12px; color:var(--text-secondary); }
+.sb-dl{ display:flex; gap:9px; align-items:flex-start; padding:8px 0; border-top:1px solid var(--border); }
+.sb-dl:first-child{ border-top:0; }
+.sb-dl-group{ font-size:11.5px; font-weight:600; color:var(--text-tertiary); margin:8px 0 2px; }
+.sb-dl-group:first-child{ margin-top:2px; }
+.sb-dl-group--overdue{ color:var(--red,#dc2626); }
+.sb-dl-group + .sb-dl{ border-top:0; }
+.sb-dl__check{ width:17px; height:17px; margin-top:2px; flex:0 0 auto; accent-color:var(--blue); }
+.sb-dl__body{ flex:1; min-width:0; }
+.sb-dl__title{ font-size:13px; font-weight:600; line-height:1.45; word-break:break-word; }
+.sb-dl__meta{ font-size:11.5px; color:var(--text-tertiary); margin-top:2px; line-height:1.5; }
+.sb-dl__meta.is-soon{ color:var(--amber,#d97706); font-weight:600; }
+.sb-dl__meta.is-overdue{ color:var(--red,#dc2626); font-weight:600; }
+.sb-dl-more{ margin-top:8px; font-size:12px; color:var(--text-tertiary); }
+.sb-linkbtn{ border:0; background:none; padding:0; color:var(--blue); font-size:12px; cursor:pointer; text-decoration:underline; }
+.sb-ai__chips{ display:flex; gap:8px; flex-wrap:wrap; margin-bottom:9px; }
+.sb-chip{ padding:6px 11px; border:1px solid var(--border); border-radius:999px; background:var(--surface); color:var(--text-secondary); font-size:12px; cursor:pointer; transition:border-color .15s,color .15s; }
+.sb-chip:hover{ border-color:var(--blue); color:var(--blue); }
+.sb-ai__row{ display:flex; gap:8px; align-items:center; }
+.sb-ai__row input{ flex:1; min-width:0; height:40px; padding:0 12px; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--surface); color:var(--text-primary); font-size:13px; }
+.sb-ai__row input:focus{ outline:none; border-color:var(--blue); box-shadow:0 0 0 3px rgba(37,99,235,.10); }
+.sb-ai__row .btn{ flex:0 0 auto; min-height:40px; }
+.sb-ai__answer{ margin-top:10px; padding:10px 12px; border-radius:var(--radius-sm); background:var(--bg); border:1px solid var(--border); font-size:13px; line-height:1.7; color:var(--text-primary); }
+.sb-ai__q{ font-size:12px; color:var(--text-tertiary); margin-bottom:6px; }
+.sb-ai__a{ word-break:break-word; }
+.sb-ai__tip{ font-size:11px; color:var(--text-tertiary); margin-top:8px; }
+.sb-ai__err{ color:var(--red,#dc2626); font-size:12.5px; }
+@media(max-width:520px){
+  .sb-ai__row input{ height:44px; }
+  .sb-ai__row .btn{ min-height:44px; }
+}
+
 /* hero 内的今日节奏 */
 .hero-timeline{ display: flex; align-items: center; gap: 8px; margin-top: 14px; flex-wrap: wrap; font-size: 11.5px; color: rgba(255,255,255,.62); letter-spacing: .01em; }
 .hero-timeline__item{ display: flex; align-items: center; gap: 6px; }
@@ -1988,6 +2049,52 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
           <svg class="hero-mark" aria-hidden="true"><use href="#i-ag"/></svg>
         </div>
 
+        <!-- ================= 首页学习工作台（Step 3） ================= -->
+        <section class="study-bench" id="studyBench" aria-label="学习工作台">
+          <div class="study-bench__head">
+            <div class="study-bench__title">
+              <svg class="ico" style="color:var(--blue);"><use href="#i-list"/></svg>
+              <span>学习工作台</span>
+              <span class="study-bench__date" id="sbDate"></span>
+            </div>
+            <button class="btn btn-outline btn-sm" type="button" onclick="goPage('study')">进入学习中心 <svg class="ico"><use href="#i-chevron-right"/></svg></button>
+          </div>
+          <div class="study-bench__overview" id="sbOverview"><div class="sb-stat" style="grid-column:1/-1;"><span class="sb-stat__label">正在读取今日学习安排…</span></div></div>
+          <p class="study-bench__summary hidden" id="sbSummary"></p>
+          <div class="study-bench__grid">
+            <div class="card card--slim" id="sbCoursesCard">
+              <div class="sb-card-head">
+                <h2 class="card-heading" style="margin:0;"><svg class="ico" style="color:var(--blue);"><use href="#i-calendar"/></svg> 今日课程</h2>
+                <span class="sb-card-meta" id="sbCoursesMeta"></span>
+              </div>
+              <div id="sbCourses"><p class="loading" style="margin:0;">加载中…</p></div>
+            </div>
+            <div class="card card--slim" id="sbDeadlinesCard">
+              <div class="sb-card-head">
+                <h2 class="card-heading" style="margin:0;"><svg class="ico" style="color:var(--amber,#d97706);"><use href="#i-clock"/></svg> 作业与考试</h2>
+                <span class="sb-card-meta" id="sbDeadlinesMeta"></span>
+              </div>
+              <div id="sbDeadlines"><p class="loading" style="margin:0;">加载中…</p></div>
+            </div>
+          </div>
+          <div class="card card--slim" id="sbAiCard">
+            <div class="sb-card-head">
+              <h2 class="card-heading" style="margin:0;"><svg class="ico" style="color:var(--purple,#7c3aed);"><use href="#i-robot"/></svg> AI 学习助手</h2>
+              <span class="sb-card-meta">结合你的课表与待办回答，帮你决定下一步学什么</span>
+            </div>
+            <div class="sb-ai__chips">
+              <button type="button" class="sb-chip" onclick="askStudyAi('今天和最近该先做什么？')">今天该先做什么</button>
+              <button type="button" class="sb-chip" onclick="askStudyAi('帮我规划今天剩下的时间怎么学。')">规划今天</button>
+              <button type="button" class="sb-chip" onclick="askStudyAi('最近有哪些作业和考试要准备？')">最近要准备什么</button>
+            </div>
+            <div class="sb-ai__row">
+              <input id="sbAiInput" type="text" maxlength="300" placeholder="问问今天的安排，或某门课的知识点怎么理解…" onkeydown="if(event.key==='Enter'){event.preventDefault();askStudyAi();}">
+              <button class="btn btn-primary btn-sm" id="sbAiBtn" type="button" onclick="askStudyAi()">问 AI</button>
+            </div>
+            <div id="sbAiAnswer" class="sb-ai__answer hidden"></div>
+          </div>
+        </section>
+
         <!-- 增长 / 社群入口：紧贴首屏，外显不折叠 -->
         <div class="home-band">
           <div class="invite-hero">
@@ -3238,7 +3345,7 @@ function logout() {
    Navigation
    ============================================================ */
 const PAGE_LOADERS = {
-  dashboard: () => { loadStats(); loadActiveSubs(); loadNotice(); loadVipNotice(); api('/feedback/my').then(d => window.fbRefreshDots((d && d.feedbacks) || [])).catch(() => {}); },
+  dashboard: () => { loadStats(); loadActiveSubs(); loadNotice(); loadVipNotice(); loadStudyHome(); api('/feedback/my').then(d => window.fbRefreshDots((d && d.feedbacks) || [])).catch(() => {}); },
   subscriptions: loadAutoSignSetting,
   study: loadStudy,
   email: loadEmailStatus,
@@ -4202,6 +4309,187 @@ async function clearAutoSignDeadline(semesterId) {
     showToast(d.message || '已清除自设截止日', 'success');
     loadAutoSignSetting(); loadActiveSubs();
   } catch (e) { showToast((e && e.message) || '网络错误', 'error'); }
+}
+
+/* ============================================================
+   首页学习工作台（Step 3：聚合展示今日课程 / 作业考试 / AI 学习入口）
+   只读 /api/study/home 聚合结果，不新增平行数据
+   ============================================================ */
+let studyHomeLoading = false;
+let studyHomeData = null;
+const SB_DAY_NAMES = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+function sbKindLabel(k) { return k === 'exam' ? '考试' : (k === 'other' ? '待办' : '作业'); }
+function sbFmtDue(iso) {
+  const d = iso ? new Date(iso) : null;
+  if (!d || !Number.isFinite(d.getTime())) return '';
+  return new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
+}
+function sbFormatAi(text) {
+  return escapeHTML(String(text || ''))
+    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+    .replace(/^#{1,6}\s*/gm, '')
+    .replace(/`([^`\n]+)`/g, '$1')
+    .replace(/\r?\n/g, '<br>');
+}
+function sbCourseWhen(nc) {
+  if (!nc) return '';
+  const dayText = nc.daysFromToday === 0 ? '今天' : (nc.daysFromToday === 1 ? '明天' : SB_DAY_NAMES[nc.dayOfWeek]);
+  return `${dayText} ${nc.startTime} ${nc.name}${nc.location ? ' · ' + nc.location : ''}`;
+}
+
+async function loadStudyHome() {
+  const ov = document.getElementById('sbOverview');
+  if (!ov || studyHomeLoading) return;
+  studyHomeLoading = true;
+  try {
+    const d = await api('/study/home');
+    if (!d || !d.success) throw new Error((d && d.message) || '读取失败');
+    studyHomeData = d;
+    renderStudyHome(d);
+  } catch (e) {
+    const msg = (e && e.message) || '加载失败';
+    ov.innerHTML = `<div class="sb-stat" style="grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;"><span class="sb-stat__label">学习工作台加载失败：${escapeHTML(msg)}</span><button class="btn btn-outline btn-sm" type="button" onclick="loadStudyHome()">重试</button></div>`;
+    const sum = document.getElementById('sbSummary'); if (sum) { sum.textContent = ''; sum.classList.add('hidden'); }
+    const cb = document.getElementById('sbCourses'); if (cb) cb.innerHTML = '';
+    const db = document.getElementById('sbDeadlines'); if (db) db.innerHTML = '';
+  } finally { studyHomeLoading = false; }
+}
+
+function renderStudyHome(d) {
+  const wk = d.week || {};
+  const sem = wk.semester || null;
+  const c = d.counts || {};
+  const dateEl = document.getElementById('sbDate');
+  if (dateEl) {
+    const weekText = wk.inSemester && wk.week ? `第 ${wk.week} 周` : (sem ? '假期中' : '未匹配学期');
+    dateEl.textContent = `${d.dateKey} ${SB_DAY_NAMES[d.dayOfWeek] || ''} · ${weekText}${sem && sem.name ? ' · ' + sem.name : ''}`;
+  }
+
+  const ov = document.getElementById('sbOverview');
+  if (ov) {
+    const stats = [
+      { num: c.todayCourses || 0, label: '今日课程', cls: 'is-accent' },
+      { num: c.pending || 0, label: c.overdue ? `待完成（逾期 ${c.overdue}）` : '待完成', cls: c.overdue ? 'is-danger' : '' },
+      { num: c.plansToday || 0, label: `今日计划（已完成 ${c.plansDone || 0}）`, cls: '' },
+      { num: c.todayMinutes || 0, label: '今日自习（分钟）', cls: '' }
+    ];
+    ov.innerHTML = stats.map(x => `<div class="sb-stat"><span class="sb-stat__num ${x.cls}">${Number(x.num) || 0}</span><span class="sb-stat__label">${escapeHTML(x.label)}</span></div>`).join('');
+  }
+
+  const sum = document.getElementById('sbSummary');
+  if (sum) {
+    const parts = [];
+    if (d.currentCourse) parts.push(`正在上「${d.currentCourse.name}」${d.currentCourse.location ? '（' + d.currentCourse.location + '）' : ''}`);
+    else if (d.nextCourse) parts.push(`下一节：${sbCourseWhen(d.nextCourse)}`);
+    else if (wk.inSemester) parts.push('今天没有课了');
+    if (c.overdue) parts.push(`${c.overdue} 项作业/考试已逾期`);
+    else if (d.nextDeadline) parts.push(`最近截止：${d.nextDeadline.title}（${sbFmtDue(d.nextDeadline.dueAt)}）`);
+    else if (c.pending) parts.push(`${c.pending} 项待办未完成`);
+    else parts.push('没有待办，可以安排自习或休息');
+    sum.textContent = parts.join(' · ');
+    sum.classList.toggle('hidden', !parts.length);
+  }
+
+  const cm = document.getElementById('sbCoursesMeta');
+  if (cm) cm.textContent = c.todayCourses ? `共 ${c.todayCourses} 节` : '';
+  const cb = document.getElementById('sbCourses');
+  if (cb) {
+    const list = (d.today && d.today.courses) || [];
+    const curId = d.currentCourse ? String(d.currentCourse._id) : '';
+    const nextId = d.nextCourse && d.nextCourse.daysFromToday === 0 ? String(d.nextCourse._id) : '';
+    let html = list.map(x => {
+      const isNow = String(x._id) === curId;
+      const isNext = !isNow && String(x._id) === nextId;
+      const tag = isNow ? '<span class="sb-pill sb-pill--now">正在上课</span>' : (isNext ? '<span class="sb-pill sb-pill--next">下一节</span>' : '');
+      const meta = [x.location, x.teacher].filter(Boolean).map(escapeHTML).join(' · ');
+      return `<div class="sb-course${isNow ? ' is-now' : ''}">
+        <span class="sb-course__time">${escapeHTML(x.startTime)}<span class="sb-course__sep">–</span>${escapeHTML(x.endTime || '')}</span>
+        <span class="sb-course__body"><b>${escapeHTML(x.name)}</b>${tag}${meta ? `<span class="sb-course__meta">${meta}</span>` : ''}</span>
+      </div>`;
+    }).join('');
+    if (d.nextCourse && d.nextCourse.daysFromToday > 0) {
+      html += `<div class="sb-next-class">下一节课：${escapeHTML(sbCourseWhen(d.nextCourse))}</div>`;
+    }
+    if (!html) {
+      html = '<p class="empty" style="margin:4px 0 0;font-size:13px;">' + (wk.inSemester ? '今天没有课，可以安排自习或处理待办。' : '当前不在学期内，假期愉快。') + '</p>';
+    }
+    cb.innerHTML = html;
+  }
+
+  const dl = d.deadlines || {};
+  const overdue = dl.overdue || [];
+  const upcoming = dl.upcoming || [];
+  const dm = document.getElementById('sbDeadlinesMeta');
+  if (dm) dm.textContent = (dl.pendingTotal || 0) ? `待完成 ${dl.pendingTotal} 项${c.overdue ? ` · 逾期 ${c.overdue}` : ''}` : '';
+  const db = document.getElementById('sbDeadlines');
+  if (db) {
+    const row = (x, isOverdue) => {
+      const dueDate = x.dueAt ? new Date(x.dueAt) : null;
+      const diff = dueDate && Number.isFinite(dueDate.getTime()) ? dueDate.getTime() - Date.now() : 0;
+      const soon = !isOverdue && diff >= 0 && diff <= 24 * 3600 * 1000;
+      const kindCls = x.kind === 'exam' ? 'badge-danger' : (x.kind === 'other' ? 'badge-neutral' : 'badge-warning');
+      const metaCls = isOverdue ? 'is-overdue' : (soon ? 'is-soon' : '');
+      return `<div class="sb-dl">
+        <input type="checkbox" class="sb-dl__check" aria-label="标记完成" onchange="completeHomeDeadline('${escapeHTML(x._id)}', this)">
+        <div class="sb-dl__body">
+          <div class="sb-dl__title">${escapeHTML(x.title)} <span class="badge ${kindCls}" style="font-size:10px;">${escapeHTML(sbKindLabel(x.kind))}</span></div>
+          <div class="sb-dl__meta ${metaCls}">${escapeHTML(sbFmtDue(x.dueAt))}${isOverdue ? ' · 已逾期' : (soon ? ' · 24 小时内' : '')}${x.course ? ' · ' + escapeHTML(x.course) : ''}</div>
+        </div>
+      </div>`;
+    };
+    let html = '';
+    if (overdue.length) html += `<div class="sb-dl-group sb-dl-group--overdue">已逾期（${dl.overdueTotal || overdue.length}）</div>` + overdue.map(x => row(x, true)).join('');
+    if (upcoming.length) html += (overdue.length ? '<div class="sb-dl-group">即将截止</div>' : '') + upcoming.map(x => row(x, false)).join('');
+    const shown = overdue.length + upcoming.length;
+    if (!shown) {
+      html = '<p class="empty" style="margin:4px 0 0;font-size:13px;">暂无未完成的作业或考试。可以在学习中心导入作业/考试表。</p>';
+    } else if ((dl.pendingTotal || 0) > shown) {
+      html += `<div class="sb-dl-more">还有 ${(dl.pendingTotal || 0) - shown} 项，<button type="button" class="sb-linkbtn" onclick="goPage('study')">去学习中心查看全部</button></div>`;
+    }
+    db.innerHTML = html;
+  }
+}
+
+async function completeHomeDeadline(id, el) {
+  if (!id) return;
+  if (el) el.disabled = true;
+  try {
+    await api('/study/deadlines/' + id, { method: 'PUT', body: { done: true } });
+    showToast('已完成，继续加油', 'success');
+    loadStudyHome();
+    if (studyLoaded) loadStudy();
+  } catch (e) {
+    if (el) el.checked = false;
+    showToast((e && e.message) || '操作失败', 'error');
+  } finally {
+    if (el && el.isConnected) el.disabled = false;
+  }
+}
+
+let studyAiBusy = false;
+async function askStudyAi(preset) {
+  const input = document.getElementById('sbAiInput');
+  const box = document.getElementById('sbAiAnswer');
+  const btn = document.getElementById('sbAiBtn');
+  if (!box || studyAiBusy) return;
+  const q = (typeof preset === 'string' && preset ? preset : ((input && input.value) || '')).trim();
+  if (!q) { showToast('请输入想问的问题', 'error'); return; }
+  studyAiBusy = true;
+  if (btn) { btn.disabled = true; btn.textContent = '思考中…'; }
+  box.classList.remove('hidden');
+  box.innerHTML = '<p class="loading" style="margin:0;">AI 正在结合你的课表和待办思考…</p>';
+  try {
+    const r = await api('/study/ai/ask', { method: 'POST', body: { question: q.slice(0, 300) } });
+    if (!r || !r.success) throw new Error((r && r.message) || 'AI 暂时不可用');
+    const answer = String(r.answer || '').trim();
+    box.innerHTML = `<div class="sb-ai__q">问：${escapeHTML(q)}</div><div class="sb-ai__a">${sbFormatAi(answer)}</div><div class="sb-ai__tip">AI 回答仅供参考，请以课程要求为准。</div>`;
+    if (input) input.value = '';
+  } catch (e) {
+    box.innerHTML = `<div class="sb-ai__q">问：${escapeHTML(q)}</div><div class="sb-ai__err">${escapeHTML((e && e.message) || 'AI 暂时不可用，请稍后再试')}</div>`;
+  } finally {
+    studyAiBusy = false;
+    if (btn) { btn.disabled = false; btn.textContent = '问 AI'; }
+  }
 }
 
 /* ============================================================

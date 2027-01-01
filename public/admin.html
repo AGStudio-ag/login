@@ -1216,6 +1216,7 @@
               <option value="auto-tag">留言自动打标</option>
               <option value="polish">管理员文案润色</option>
               <option value="test">管理员连通测试</option>
+              <option value="study">学习助手（首页 AI 学习入口）</option>
             </select>
             <select id="aiSource" onchange="loadAiLogs(1)">
               <option value="all">全部来源</option>
@@ -2125,7 +2126,7 @@
     const AI_SCENE_LABELS = {
       assistant: '考勤 AG 助手', faq: '考勤预设秒回', kaoyan: '考研「研」助教',
       'kaoyan-faq': '考研预设秒回', draft: '留言回复草稿', 'auto-tag': '留言自动打标',
-      polish: '文案润色', test: '连通测试'
+      polish: '文案润色', test: '连通测试', study: '学习助手'
     };
     let auditPage = 1, auditTotalPages = 1;
     let aiLogPage = 1, aiLogTotalPages = 1;

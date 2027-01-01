@@ -189,7 +189,7 @@ function logAudit(o = {}) {
 
 function logAi(o = {}) {
   if (!AiLog) return;
-  const scene = ['assistant', 'faq', 'kaoyan', 'kaoyan-faq', 'draft', 'polish', 'auto-tag', 'test']
+  const scene = ['assistant', 'faq', 'kaoyan', 'kaoyan-faq', 'draft', 'polish', 'auto-tag', 'test', 'study']
     .includes(o.scene) ? o.scene : 'assistant';
   AiLog.create({
     ts: o.ts || new Date(),
