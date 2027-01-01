@@ -4364,6 +4364,33 @@ app.get('/api/study/calendar/subscription', authMiddleware, async (req, res) => 
   } catch (e) { res.status(500).json({ success: false, message: e.message }); }
 });
 
+// 订阅刷新诊断：用当前有效链接生成一次真实 feed，返回事件数与客户端拉取新鲜度
+app.get('/api/study/calendar/subscription/check', authMiddleware, async (req, res) => {
+  try {
+    const doc = await StudyCalendarToken.findOne({ userId: req.user._id, revokedAt: null }).sort({ createdAt: -1 }).lean();
+    if (!doc) return res.json({ success: true, enabled: false, hint: '尚未生成订阅链接，请先点「生成订阅链接」。' });
+    const [courses, deadlines, tombstones] = await Promise.all([
+      StudyCourse.find({ userId: req.user._id }).lean(),
+      StudyDeadline.find({ userId: req.user._id, done: false }).lean(),
+      StudyCalendarTombstone.find({ userId: req.user._id }).lean()
+    ]);
+    const ics = studyService.buildCalendarFeed({ courses, deadlines, tombstones, membership, now: new Date(), mode: 'subscription' });
+    const hours = doc.lastUsedAt ? Math.round((Date.now() - new Date(doc.lastUsedAt).getTime()) / 3600000 * 10) / 10 : null;
+    let hint;
+    if (hours == null) hint = '链接有效，但日历客户端还没来拉取过。请确认已在日历 App 用完整链接添加订阅，并手动刷新一次。';
+    else if (hours >= 24) hint = `日历客户端已 ${hours} 小时未拉取，建议到日历 App 手动刷新订阅；若重置过链接，需删除旧订阅后再重新添加。`;
+    else hint = '订阅正常，日历客户端会按自身节奏刷新（通常 1~24 小时）。';
+    res.json({
+      success: true, enabled: true, tokenPrefix: doc.tokenPrefix || '',
+      lastUsedAt: doc.lastUsedAt || null, lastUsedHoursAgo: hours,
+      courses: courses.length, deadlines: deadlines.length,
+      vevents: (ics.match(/BEGIN:VEVENT/g) || []).length,
+      cancelled: (ics.match(/STATUS:CANCELLED/g) || []).length,
+      bytes: Buffer.byteLength(ics, 'utf8'), hint
+    });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
 app.post('/api/study/calendar/subscription', authMiddleware, async (req, res) => {
   try {
     if (studyCalendarRateLimited('cal-sub-manage', String(req.user._id), 10)) return res.status(429).json({ success: false, message: '操作太频繁了，请稍后再试' });
@@ -8818,6 +8845,20 @@ cron.schedule('40 9 * * *', () => {
   studyService.runDailyStudyNotice({ User, membership })
     .then(r => { if (r.sent) console.log('📚 学习提醒已发:', r.sent, '/', r.users); })
     .catch(err => console.error('学习提醒任务失败:', err.message));
+}, { timezone: "Asia/Shanghai" });
+// 学习中心：每 30 分钟检查 DDL 临期提醒（提前 24h / 2h 各一次，按待办 reminded 幂等；
+// 2h 档位额外按用户通知偏好走 WxPusher 微信推送）
+async function sendStudyDeadlineWechat({ user, summary, content }) {
+  const cfg = await getWxpusherConfig();
+  if (!cfg || !cfg.appToken || !user.wxpusherUid) return false;
+  const r = await wxpusher.sendToUid(cfg.appToken, user.wxpusherUid, summary, content);
+  if (!r.ok) console.error(`DDL 微信推送失败 ${user.studentId}: ${r.message}`);
+  return !!r.ok;
+}
+cron.schedule('*/30 * * * *', () => {
+  studyService.runDeadlineReminders({ User, sendWechat: sendStudyDeadlineWechat })
+    .then(r => { if (r.notices) console.log('⏰ DDL 临期提醒已发:', r.notices, '/', r.wechat, '微信'); })
+    .catch(err => console.error('DDL 临期提醒任务失败:', err.message));
 }, { timezone: "Asia/Shanghai" });
 // 超级管理终端：每天 08:00 自动巡检（服务/域名/磁盘/备份新鲜度），异常推送手机
 cron.schedule('0 8 * * *', () => { opsService.runDailyOpsCheck(mongoose, notifyAdmin).catch(err => console.error('运维巡检失败:', err.message)); }, { timezone: "Asia/Shanghai" });

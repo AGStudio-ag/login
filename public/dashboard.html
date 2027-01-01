@@ -2084,13 +2084,13 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
               <div class="guide-step"><b><span class="guide-step__num">2</span>订阅到手机日历</b>生成专属订阅链接，在 iPhone / Google / Outlook 日历「通过网址添加」，改课自动同步。<div class="guide-step__actions"><button class="btn btn-outline btn-sm" type="button" onclick="goStudyCalendar()">生成订阅链接</button></div></div>
               <div class="guide-step"><b><span class="guide-step__num">3</span>看首页、问 AI</b>导入后首页自动显示今天的课和最近待办，可以直接问 AI「今天该先做什么」。<div class="guide-step__actions"><button class="btn btn-outline btn-sm" type="button" onclick="askStudyAi('今天和最近该先做什么？')">试问 AI</button></div></div>
             </div>
-            <details class="guide-detail"><summary>怎么拿到课表 / 作业数据？要填教务或学习通账号密码吗？</summary>
+            <details class="guide-detail"><summary>怎么拿到安工大课表 / 作业数据？要填教务或学习通账号密码吗？</summary>
               <ol>
-                <li><b>课表（推荐 .xlsx 或复制粘贴）</b>：登录学校教务系统或「掌上安工大」→ 打开「我的课表」→ 导出 Excel（.xlsx），或在课表页按 <code>Ctrl+A</code> 全选复制表格，粘贴到「学习中心 → 数据导入中心」。</li>
-                <li><b>作业 / 考试</b>：从学习通「任务 / 作业 / 考试」或课程通知里复制截止信息，每行一条：<code>2027-01-05 23:59 高数作业第三章 #高等数学</code>、<code>2027-01-08 14:00 期末考试 @exam</code>。</li>
-                <li><b>导入流程</b>：选来源 → 点「解析预览」→ 核对学期和条目 → 点「确认导入」；每批导入都支持一键撤销。</li>
+                <li><b>课表（三条路，任选一条）</b>：① <b>电脑端</b>：登录 <code>smart.ahut.edu.cn</code> 智慧校园 →「本科生教务系统」→「教学服务 → 我的课表 / 学期理论课表」，有「导出 Excel」就下载 <code>.xlsx</code> 上传，没有就在课表页按 <code>Ctrl+A</code> 全选复制表格，粘贴到「学习中心 → 数据导入中心」；② <b>手机端</b>：「掌上安工大」App →「服务 → 教学服务 → 学生课表」，截图后点下方「课表截图识别」（图片只在本地浏览器识别，不上传）；③ <b>手动粘贴</b>：每行一条 <code>课程名, 周一, 08:00, 09:40, 地点</code>。</li>
+                <li><b>作业 / 考试</b>：学习中心顶部「学习通同步（只读）」填学习通绑定手机号 + 密码，可一键拉取临期任务；也可按 <code>2027-01-05 23:59 高数作业第三章 #高等数学</code>、<code>2027-01-08 14:00 期末考试 @exam</code> 格式粘贴。</li>
+                <li><b>导入流程</b>：选来源 → 点「解析预览」→ 核对学期与条目（预览会标出「将新增 / 已存在 / 将更新」）→ 点「确认导入」；每批导入都支持一键撤销。</li>
               </ol>
-              <p class="guide-note"><b>不需要提供教务 / 学习通的账号和密码。</b>AG Campus 只接收你自己复制或上传的数据，不代登录第三方平台，避免学校账号泄露，也不受验证码 / 校园网限制影响。</p>
+              <p class="guide-note"><b>教务账号密码永远不需要提供。</b>学习通同步是可选功能，密码只在本次请求内使用、不落库；不想填密码就完全用上面的上传 / 复制 / 截图方式，同样能用。</p>
             </details>
           </div>
           <div class="study-bench__overview" id="sbOverview"><div class="sb-stat" style="grid-column:1/-1;"><span class="sb-stat__label">正在读取今日学习安排…</span></div></div>
@@ -2756,13 +2756,13 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
             <div class="guide-step"><b><span class="guide-step__num">2</span>订阅到手机日历</b>生成专属订阅链接并复制到 iPhone / Google / Outlook 日历，之后改课、加作业会自动同步。<div class="guide-step__actions"><button class="btn btn-outline btn-sm" type="button" onclick="goStudyCalendar()">管理订阅</button></div></div>
             <div class="guide-step"><b><span class="guide-step__num">3</span>回首页看安排、问 AI</b>首页「学习工作台」自动汇总今天上什么课、最近交什么作业，还能结合你的数据问 AI。<div class="guide-step__actions"><button class="btn btn-outline btn-sm" type="button" onclick="goPage('dashboard')">回首页</button></div></div>
           </div>
-          <details class="guide-detail" id="studyHowTo"><summary>怎么拿到课表 / 作业数据？要填教务或学习通账号密码吗？</summary>
+          <details class="guide-detail" id="studyHowTo"><summary>怎么拿到安工大课表 / 作业数据？要填教务或学习通账号密码吗？</summary>
             <ol>
-              <li><b>课表（推荐 .xlsx 或复制粘贴）</b>：登录学校教务系统或「掌上安工大」→ 打开「我的课表」→ 导出 Excel（.xlsx），或在课表页按 <code>Ctrl+A</code> 全选复制表格，粘贴到下方「数据导入中心」文本框；也可以选 <code>.xlsx</code> / <code>.csv</code> 文件直接上传。</li>
-              <li><b>作业 / 考试</b>：从学习通「任务 / 作业 / 考试」或课程通知里复制截止信息，每行一条：<code>2027-01-05 23:59 高数作业第三章 #高等数学</code>、<code>2027-01-08 14:00 期末考试 @exam</code>。</li>
-              <li><b>导入流程</b>：选来源 → 点「解析预览」→ 核对学期和条目（学期不确定时会让你确认）→ 点「确认导入」；每批导入都支持一键撤销，写错了可以撤回重来。</li>
+              <li><b>课表（三条路，任选一条）</b>：① <b>电脑端</b>：登录 <code>smart.ahut.edu.cn</code> 智慧校园 →「本科生教务系统」→「教学服务 → 我的课表 / 学期理论课表」，有「导出 Excel」就下载 <code>.xlsx</code> 上传，没有就在课表页按 <code>Ctrl+A</code> 全选复制表格，粘贴到下方「数据导入中心」；② <b>手机端</b>：「掌上安工大」App →「服务 → 教学服务 → 学生课表」，截图后点上方「课表」卡片里的「截图识别」（图片只在本地浏览器识别，不上传）；③ <b>手动粘贴</b>：每行一条 <code>课程名, 周一, 08:00, 09:40, 地点</code>。</li>
+              <li><b>作业 / 考试</b>：用下方「学习通同步（只读）」填学习通绑定手机号 + 密码一键拉临期任务；也可按 <code>2027-01-05 23:59 高数作业第三章 #高等数学</code>、<code>2027-01-08 14:00 期末考试 @exam</code> 格式粘贴。</li>
+              <li><b>导入流程</b>：选来源 → 点「解析预览」→ 核对学期与条目（预览会标出「将新增 / 已存在 / 将更新」，学期不确定时会让你确认）→ 点「确认导入」；每批导入都支持一键撤销，写错了可以撤回重来。</li>
             </ol>
-            <p class="guide-note"><b>不需要提供教务 / 学习通的账号和密码。</b>AG Campus 只接收你自己复制或上传的数据，不代登录第三方平台，避免学校账号泄露，也不受验证码 / 校园网限制影响。</p>
+            <p class="guide-note"><b>教务账号密码永远不需要提供。</b>学习通同步是可选功能，密码只在本次请求内使用、不落库；不想填密码就完全用上面的上传 / 复制 / 截图方式，同样能用。</p>
           </details>
         </div>
 
@@ -2799,7 +2799,7 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
             <h2 class="card-heading" style="margin:0;"><svg class="ico" style="color:var(--blue);"><use href="#i-inbox"/></svg> 数据导入中心</h2>
             <button class="btn btn-outline btn-sm" onclick="exportStudyIcs()">导出 .ics 日历</button>
           </div>
-          <p style="font-size:12px;color:var(--text-tertiary);margin:0 0 10px;line-height:1.7;"><b>操作顺序：① 粘贴文本或上传文件 → ② 选来源、点「解析预览」→ ③ 核对学期与条目、点「确认导入」</b>；重复数据不会重复写入，每批可一键撤销。<br>支持 <b>.xlsx</b>（自动识别课程表/作业考试表头、网格式课表）与 CSV/TXT；课程：<code>课程名, 周一, 08:00, 09:40, 地点</code>；作业/考试：<code>YYYY-MM-DD HH:mm 标题 #课程 @exam</code>。不知道怎么拿课表数据？<button type="button" class="sb-linkbtn" onclick="toggleStudyGuide()">查看使用指南</button>。</p>
+          <p style="font-size:12px;color:var(--text-tertiary);margin:0 0 10px;line-height:1.7;"><b>操作顺序：① 粘贴文本或上传文件 → ② 选来源、点「解析预览」→ ③ 核对学期与条目、点「确认导入」</b>；重复数据不会重复写入，每批可一键撤销。<br>支持 <b>.xlsx</b>（自动识别课程表/作业考试表头、网格式课表）与 CSV/TXT；课程：<code>课程名, 周一, 08:00, 09:40, 地点</code>；作业/考试：<code>YYYY-MM-DD HH:mm 标题 #课程 @exam</code>。不知道怎么拿课表数据？<button type="button" class="sb-linkbtn" onclick="toggleStudyGuide()">查看使用指南</button>；手机拍/截了课表图？<button type="button" class="sb-linkbtn" onclick="goStudyOcr()">课表截图识别</button>（本地识别，图片不上传）。</p>
           <textarea id="impText" rows="4" oninput="studyImportXlsxFile=null;studyImportChaoxingData=null" placeholder="粘贴课程、作业或考试文本（每行一条，可混合），或直接在下方上传 .xlsx / CSV 文件：&#10;高等数学, 周一, 08:00, 09:40, 教A101&#10;2027-01-05 23:59 高数作业第三章 #高等数学&#10;2027-01-08 14:00 期末考试 @exam"></textarea>
           <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center;">
             <input type="file" id="impFile" accept=".xlsx,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain" onchange="handleImportFile(this)" style="font-size:12px;max-width:220px;">
@@ -4434,6 +4434,13 @@ function goStudyImport() {
   goPage('study');
   setTimeout(() => { const el = document.getElementById('impText'); if (el) el.focus(); }, 150);
 }
+function goStudyOcr() {
+  goPage('study');
+  setTimeout(() => {
+    const el = document.getElementById('studyCourseOcr');
+    if (el) { el.classList.remove('hidden'); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  }, 150);
+}
 function goStudyCalendar() {
   goPage('study');
   setTimeout(() => {
@@ -5007,11 +5014,15 @@ function renderImportPreview(d) {
     </div>
     ${term.requiresConfirm ? '<div style="font-size:12px;color:var(--amber,#d97706);margin-bottom:8px;">系统无法确定这批数据属于哪个学期（周次可能超出当前学期），请选择正确学期或点「确认属于该学期」后再导入。</div>' : ''}`;
 
+  const dupMode = document.getElementById('impDupMode')?.value || 'skip';
+  const badge = (text, bg, fg) => `<span style="display:inline-block;font-size:11px;line-height:1.4;padding:1px 6px;border-radius:999px;margin-right:6px;background:${bg};color:${fg};">${text}</span>`;
   const matchTag = (x) => {
-    if (x.matchType === 'course_backfill') return '<span style="color:var(--amber,#d97706);">[将补填课程]</span> ';
-    if (x.ambiguous) return '<span style="color:var(--amber,#d97706);">[可能重复·按新记录导入]</span> ';
-    if (x.duplicate) return '<span style="color:var(--amber,#d97706);">[已存在]</span> ';
-    return '';
+    if (x.ambiguous) return badge('可能重复·按新记录导入', 'rgba(217,119,6,.12)', 'var(--amber,#d97706)');
+    if (x.course_backfill) return badge('将补填课程', 'rgba(37,99,235,.12)', 'var(--blue)');
+    if (x.duplicate) return dupMode === 'update'
+      ? badge('将更新', 'rgba(22,163,74,.12)', 'var(--green)')
+      : badge('已存在·将跳过', 'rgba(100,116,139,.12)', 'var(--text-tertiary)');
+    return badge('将新增', 'rgba(22,163,74,.12)', 'var(--green)');
   };
   const items = [];
   for (const c of d.courses || []) {
@@ -5028,15 +5039,21 @@ function renderImportPreview(d) {
   const invalids = d.invalid || [];
   const total = (d.courses || []).length + (d.deadlines || []).length;
   const canCommit = !term.requiresConfirm;
+  const newCount = items.filter(x => !x.dup).length;
+  const dupSummary = `<span style="color:var(--green);">将新增 ${newCount}</span>` + (dupCount
+    ? (dupMode === 'update'
+      ? ` · <span style="color:var(--green);">将更新 ${dupCount}</span>`
+      : ` · <span style="color:var(--text-tertiary);">已存在 ${dupCount}（将跳过）</span>`)
+    : '');
   box.innerHTML = `${xlsxHtml}${termHtml}
-    <div style="font-size:13px;font-weight:600;margin-bottom:6px;">导入预览：${(d.courses || []).length} 门课程 + ${(d.deadlines || []).length} 条待办${dupCount ? ` <span style="color:var(--amber,#d97706);">（${dupCount} 条已存在）</span>` : ''}${ambCount ? ` <span style="color:var(--amber,#d97706);">（${ambCount} 条可能重复）</span>` : ''}</div>
+    <div style="font-size:13px;font-weight:600;margin-bottom:6px;">导入预览：${(d.courses || []).length} 门课程 + ${(d.deadlines || []).length} 条待办 · ${dupSummary}${ambCount ? ` · <span style="color:var(--amber,#d97706);">${ambCount} 条可能重复</span>` : ''}</div>
     <div style="max-height:200px;overflow:auto;font-size:12.5px;line-height:1.7;margin-bottom:10px;">
       ${items.length ? items.map(x => `<div>${x.tag}${escapeHTML(x.label)}</div>`).join('') : '<div style="color:var(--text-tertiary);">没有识别到可导入的数据</div>'}
     </div>
     ${errs.length ? `<details style="font-size:12px;color:var(--text-tertiary);margin-bottom:10px;"><summary style="cursor:pointer;">${errs.length} 行未识别（点开查看）</summary>${errs.slice(0, 20).map(e => `<div>第 ${Number(e.line) || 0} 行：${escapeHTML(e.text || '')} —— ${escapeHTML(e.reason || '')}</div>`).join('')}</details>` : ''}
     ${invalids.length ? `<details style="font-size:12px;color:var(--text-tertiary);margin-bottom:10px;"><summary style="cursor:pointer;">${invalids.length} 项字段缺失已忽略</summary>${invalids.slice(0, 20).map(e => `<div>第 ${Number(e.index) + 1} 项：${escapeHTML(e.reason || '')}</div>`).join('')}</details>` : ''}
     ${total && canCommit ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-      ${dupCount ? `<select id="impDupMode" style="font-size:12px;padding:4px 8px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);color:var(--text-primary);"><option value="skip">重复项：跳过</option><option value="update">重复项：更新已有</option></select>` : ''}
+      ${dupCount ? `<select id="impDupMode" onchange="renderImportPreview(studyImportPreview)" style="font-size:12px;padding:4px 8px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);color:var(--text-primary);"><option value="skip" ${dupMode === 'skip' ? 'selected' : ''}>重复项：跳过</option><option value="update" ${dupMode === 'update' ? 'selected' : ''}>重复项：更新已有</option></select>` : ''}
       <button class="btn btn-primary btn-sm" id="impCommitBtn" onclick="commitStudyImport()">确认导入</button>
       <button class="btn btn-outline btn-sm" onclick="document.getElementById('impPreview').classList.add('hidden')">取消</button>
     </div>` : ''}`;
@@ -5079,7 +5096,7 @@ async function commitStudyImport() {
       const pv = document.getElementById('impPreview'); if (pv) pv.classList.add('hidden');
       const ta = document.getElementById('impText'); if (ta) ta.value = '';
       const st = document.getElementById('impStatus');
-      if (st) st.textContent = '导入完成。下一步：在下方「日历订阅」点「管理订阅」生成链接，手机日历会自动同步。';
+      if (st) st.textContent = '导入完成。如需撤回，点下方「撤销本批」；下一步在「日历订阅」点「管理订阅」生成链接，手机日历会自动同步。';
       studyImportPreview = null;
       studyImportXlsxFile = null;
       studyImportChaoxingData = null;
@@ -5106,15 +5123,15 @@ async function loadImportBatches() {
     const d = await api('/study/import/batches');
     const list = (d && d.batches) || [];
     if (!list.length) { box.innerHTML = ''; return; }
-    box.innerHTML = '<div style="margin-bottom:4px;">最近导入：</div>' + list.map(b => {
+    box.innerHTML = '<div style="margin-bottom:4px;">最近导入（写错了可撤销）：</div>' + list.map((b, idx) => {
       const c = b.counts || {};
       const stamp = new Date(b.createdAt).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
       const upd = (c.updatedCourses || 0) + (c.updatedDeadlines || 0);
       const conflicts = (b.undoReport && b.undoReport.conflicts) ? b.undoReport.conflicts.length : 0;
       const statusText = b.undone ? ` · 已撤销${conflicts ? `（保留 ${conflicts} 项）` : ''}` : (b.undoStatus === 'failed' ? ' · 导入异常' : '');
-      return `<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:3px 0;">
+      return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:5px 0;${idx === 0 && !b.undone ? 'border-bottom:1px dashed var(--border);' : ''}">
         <span>${escapeHTML(stamp)} · 课程 ${Number(c.createdCourses) || 0} / 待办 ${Number(c.createdDeadlines) || 0}${upd ? ' / 更新 ' + upd : ''}${statusText}</span>
-        ${b.undone ? '' : `<button class="btn btn-outline btn-sm" onclick="undoStudyImport('${escapeHTML(b._id)}')">撤销</button>`}
+        ${b.undone ? '' : `<button class="btn ${idx === 0 ? 'btn-primary' : 'btn-outline'} btn-sm" onclick="undoStudyImport('${escapeHTML(b._id)}')">${idx === 0 ? '撤销本批' : '撤销'}</button>`}
       </div>`;
     }).join('');
   } catch (e) { box.innerHTML = ''; }
@@ -5201,8 +5218,26 @@ function renderCalendarSubscription(d) {
     ${d.enabled && !d.httpsUrl ? '<div style="font-size:12px;color:var(--text-tertiary);margin-top:4px;">完整订阅链接只在生成/重置时显示一次；忘记的话点「重置订阅链接」会生成新链接（旧链接立即失效）。</div>' : ''}
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
       <button class="btn btn-primary btn-sm" onclick="createCalendarSubscription()">${d.enabled ? '重置订阅链接' : '生成订阅链接'}</button>
+      ${d.enabled ? '<button class="btn btn-outline btn-sm" onclick="checkCalendarSubscription()">刷新诊断</button>' : ''}
       ${d.enabled ? '<button class="btn btn-outline btn-sm" onclick="revokeCalendarSubscription()">关闭订阅</button>' : ''}
+    </div>
+    <div id="calSubDiag" style="margin-top:10px;"></div>`;
+}
+async function checkCalendarSubscription() {
+  const box = document.getElementById('calSubDiag');
+  if (!box) return;
+  box.innerHTML = '<span style="color:var(--text-tertiary);font-size:12px;">正在诊断订阅…</span>';
+  try {
+    const d = await api('/study/calendar/subscription/check');
+    const last = d.lastUsedAt ? calSubTimeText(d.lastUsedAt) : '尚未拉取';
+    box.innerHTML = `<div style="border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px;background:var(--surface);font-size:12px;line-height:1.8;color:var(--text-secondary);">
+      <b>订阅诊断</b>：链接 ${d.enabled ? '有效' : '未开启'}（前缀 ${escapeHTML(d.tokenPrefix || '')}…）· 当前日历含 ${Number(d.vevents) || 0} 个事件（课程 ${Number(d.courses) || 0} / 未完成待办 ${Number(d.deadlines) || 0}，已取消 ${Number(d.cancelled) || 0}）· 客户端最近拉取：${escapeHTML(last)}
+      <div style="color:var(--amber,#d97706);margin-top:4px;">${escapeHTML(d.hint || '')}</div>
+      <div style="color:var(--text-tertiary);margin-top:4px;">手动刷新：iPhone「设置 → 日历 → 账户 → 刷新」；Google 日历「设置 → 刷新」；Outlook 右键订阅日历 →「刷新文件夹」。若仍不更新，点「重置订阅链接」后需在日历 App 删除旧订阅再重新添加。</div>
     </div>`;
+  } catch (e) {
+    box.innerHTML = '<span style="color:var(--red,#dc2626);font-size:12px;">诊断失败：' + escapeHTML((e && e.message) || '') + '</span>';
+  }
 }
 async function createCalendarSubscription() {
   if (calSubState && calSubState.enabled && !confirm('重置后旧订阅链接会立即失效，需要在日历 App 里重新添加。继续？')) return;

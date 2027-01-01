@@ -1,5 +1,6 @@
-// 学习中心（一期）：课表 + 作业/考试 DDL + 每日站内提醒（只保存用户自己录入的数据，不对接/模拟学习通）
+// 学习中心：课表 + 作业/考试 DDL + 站内提醒 + 日历订阅（学习通只读同步由 chaoxingService.js 提供）
 const mongoose = require('mongoose');
+const notifyPrefs = require('./notificationPrefs');
 
 const DAY_LABELS = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 const KIND_LABELS = { homework: '作业', exam: '考试', other: '其他' };
@@ -49,6 +50,7 @@ const studyDeadlineSchema = new mongoose.Schema({
   termConfidence: { type: Number, min: 0, max: 1, default: 0 },
   rev: { type: Number, default: 0 },
   lastUpdateBatchId: { type: mongoose.Schema.Types.ObjectId, default: null },
+  reminded: { type: [String], default: [] }, // 临期提醒幂等档位：d1（提前 24h）/ h2（提前 2h）
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now }
 });
@@ -423,6 +425,72 @@ async function runDailyStudyNotice({ User, membership, now = new Date(), dryRun 
     sent++;
   }
   return { tag, users: users.length, sent, dryRun };
+}
+
+/**
+ * DDL 临期提醒：提前 24 小时（d1）与 2 小时（h2）各一次，只写站内通知；
+ * h2 档位若用户在通知偏好中启用了微信且已绑定 WxPusher，额外通过 sendWechat 回调推一条。
+ * 幂等档位存 StudyDeadline.reminded（先原子占位再发，并发下最多一次）；删除/撤销待办自然清理。
+ */
+async function runDeadlineReminders({ User, now = new Date(), dryRun = false, sendWechat = null } = {}) {
+  const t1 = new Date(now.getTime() + 24 * 3600 * 1000);
+  const t2 = new Date(now.getTime() + 2 * 3600 * 1000);
+  const items = await StudyDeadline.find({
+    done: false, dueAt: { $gt: now, $lte: t1 }
+  }).sort({ dueAt: 1 }).limit(500).lean();
+  if (!items.length) return { users: 0, notices: 0, wechat: 0, dryRun };
+  const ids = Array.from(new Set(items.map(x => String(x.userId))));
+  const users = await User.find({
+    _id: { $in: ids }, role: 'user', isGuest: { $ne: true }, isTestAccount: { $ne: true }, isActive: { $ne: false }
+  }).select('studentId notices wxpusherUid notifyChannels email emailVerified').lean();
+  const userMap = new Map(users.map(u => [String(u._id), u]));
+  const groups = new Map();
+  for (const d of items) {
+    const u = userMap.get(String(d.userId));
+    if (!u) continue;
+    const tier = d.dueAt <= t2 ? 'h2' : 'd1';
+    if ((d.reminded || []).includes(tier)) continue;
+    if (!groups.has(String(u._id))) groups.set(String(u._id), { user: u, d1: [], h2: [] });
+    groups.get(String(u._id))[tier].push(d);
+  }
+  let notices = 0, wechat = 0;
+  const dayKey = bjDateKey(now);
+  for (const [uid, g] of groups) {
+    const u = g.user;
+    for (const tier of ['d1', 'h2']) {
+      const list = g[tier];
+      if (!list.length) continue;
+      if (!dryRun) {
+        const r = await StudyDeadline.updateMany(
+          { _id: { $in: list.map(d => d._id) }, reminded: { $ne: tier } },
+          { $addToSet: { reminded: tier } }
+        );
+        if (!r.modifiedCount) continue;
+      }
+      const prefix = tier === 'h2' ? '2 小时内截止' : '24 小时内截止';
+      const summary = tier === 'h2' ? '🚨 学习任务即将截止' : '⏰ 学习任务 24 小时内截止';
+      const lines = list.slice(0, 5).map(d => `${d.title}（${fmtDue(d.dueAt, now)}）`);
+      const content = `${prefix}：${lines.join('、')}${list.length > 5 ? ` 等 ${list.length} 项` : ''}。`;
+      if (!dryRun) {
+        await User.updateOne({ _id: u._id }, {
+          $push: { notices: { $each: [{
+            title: summary, content,
+            level: tier === 'h2' ? 'warning' : 'info',
+            tag: `study-dl-${tier}-${dayKey}-${uid.slice(-6)}`,
+            createdAt: new Date()
+          }], $slice: -10 } }
+        });
+      }
+      notices++;
+      if (tier === 'h2' && sendWechat && notifyPrefs.resolveNotifySettings(u).channels.includes('wechat')) {
+        try {
+          const ok = await sendWechat({ user: u, summary, content });
+          if (ok) wechat++;
+        } catch (e) { console.error('DDL 微信提醒失败:', e.message); }
+      }
+    }
+  }
+  return { users: groups.size, notices, wechat, dryRun };
 }
 
 /** 本周周一~周日的日期 key（北京时间） */
@@ -843,7 +911,7 @@ module.exports = {
   DAY_LABELS, KIND_LABELS, MAX_COURSES, MAX_DEADLINES, MAX_MISTAKES: 200,
   IMPORT_SOURCES, TERM_SOURCES, TOMBSTONE_DAYS,
   bjDateKey, bjDayOfWeek, parseTime, addMinutes, parseDayOfWeek, parseDueAt,
-  weekInfo, courseInWeek, parseCoursesText, parseDeadlinesText, fmtDue, runDailyStudyNotice,
+  weekInfo, courseInWeek, parseCoursesText, parseDeadlinesText, fmtDue, runDailyStudyNotice, runDeadlineReminders,
   bjWeekRange, isValidDateKey, focusSummary,
   bjDateTimeKey, toHalfWidth, normText, detectTermIdFromText, maxWeekInText, resolveImportTerm,
   courseDedupeKey, deadlineBaseKey, deadlineDedupeKey, matchDeadline,
