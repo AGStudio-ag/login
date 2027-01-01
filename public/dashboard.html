@@ -2087,10 +2087,10 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
             <details class="guide-detail"><summary>怎么拿到安工大课表 / 作业数据？要填教务或学习通账号密码吗？</summary>
               <ol>
                 <li><b>课表（三条路，任选一条）</b>：① <b>电脑端</b>：登录 <code>smart.ahut.edu.cn</code> 智慧校园 →「本科生教务系统」→「教学服务 → 我的课表 / 学期理论课表」，有「导出 Excel」就下载 <code>.xlsx</code> 上传，没有就在课表页按 <code>Ctrl+A</code> 全选复制表格，粘贴到「学习中心 → 数据导入中心」；② <b>手机端</b>：「掌上安工大」App →「服务 → 教学服务 → 学生课表」，截图后点下方「课表截图识别」（图片只在本地浏览器识别，不上传）；③ <b>手动粘贴</b>：每行一条 <code>课程名, 周一, 08:00, 09:40, 地点</code>。</li>
-                <li><b>作业 / 考试</b>：学习中心顶部「学习通同步（只读）」填学习通绑定手机号 + 密码，可一键拉取临期任务；也可按 <code>2027-01-05 23:59 高数作业第三章 #高等数学</code>、<code>2027-01-08 14:00 期末考试 @exam</code> 格式粘贴。</li>
+                <li><b>作业 / 考试</b>：学习中心顶部「学习通门户（只读）」填学习通绑定手机号 + 密码，可查看课程、作业与考试并一键直达官方页面完成；也可按 <code>2027-01-05 23:59 高数作业第三章 #高等数学</code>、<code>2027-01-08 14:00 期末考试 @exam</code> 格式粘贴。</li>
                 <li><b>导入流程</b>：选来源 → 点「解析预览」→ 核对学期与条目（预览会标出「将新增 / 已存在 / 将更新」）→ 点「确认导入」；每批导入都支持一键撤销。</li>
               </ol>
-              <p class="guide-note"><b>教务账号密码永远不需要提供。</b>学习通同步是可选功能，密码只在本次请求内使用、不落库；不想填密码就完全用上面的上传 / 复制 / 截图方式，同样能用。</p>
+              <p class="guide-note"><b>教务账号密码永远不需要提供。</b>学习通门户是可选功能，密码只在本次登录请求内使用、不存明文，会话加密保存且可随时解绑；不想填密码就完全用上面的上传 / 复制 / 截图方式，同样能用。</p>
             </details>
           </div>
           <div class="study-bench__overview" id="sbOverview"><div class="sb-stat" style="grid-column:1/-1;"><span class="sb-stat__label">正在读取今日学习安排…</span></div></div>
@@ -2752,17 +2752,17 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
             <button class="btn btn-ghost btn-sm" type="button" onclick="dismissStudyGuide('study')">不再提示</button>
           </div>
           <div class="guide-steps">
-            <div class="guide-step"><b><span class="guide-step__num">1</span>导入课程与作业</b>可在「学习通同步」填手机号密码一键拉取临期任务（不保存密码），或在「数据导入中心」粘贴 / 上传 .xlsx、CSV 课表；先预览再确认。<div class="guide-step__actions"><button class="btn btn-primary btn-sm" type="button" onclick="goStudyImport()">去导入</button></div></div>
+            <div class="guide-step"><b><span class="guide-step__num">1</span>导入课程与作业</b>可在「学习通门户」登录查看课程与作业并一键直达官方页面完成（不存明文密码），或在「数据导入中心」粘贴 / 上传 .xlsx、CSV 课表；先预览再确认。<div class="guide-step__actions"><button class="btn btn-primary btn-sm" type="button" onclick="goStudyImport()">去导入</button></div></div>
             <div class="guide-step"><b><span class="guide-step__num">2</span>订阅到手机日历</b>生成专属订阅链接并复制到 iPhone / Google / Outlook 日历，之后改课、加作业会自动同步。<div class="guide-step__actions"><button class="btn btn-outline btn-sm" type="button" onclick="goStudyCalendar()">管理订阅</button></div></div>
             <div class="guide-step"><b><span class="guide-step__num">3</span>回首页看安排、问 AI</b>首页「学习工作台」自动汇总今天上什么课、最近交什么作业，还能结合你的数据问 AI。<div class="guide-step__actions"><button class="btn btn-outline btn-sm" type="button" onclick="goPage('dashboard')">回首页</button></div></div>
           </div>
           <details class="guide-detail" id="studyHowTo"><summary>怎么拿到安工大课表 / 作业数据？要填教务或学习通账号密码吗？</summary>
             <ol>
               <li><b>课表（三条路，任选一条）</b>：① <b>电脑端</b>：登录 <code>smart.ahut.edu.cn</code> 智慧校园 →「本科生教务系统」→「教学服务 → 我的课表 / 学期理论课表」，有「导出 Excel」就下载 <code>.xlsx</code> 上传，没有就在课表页按 <code>Ctrl+A</code> 全选复制表格，粘贴到下方「数据导入中心」；② <b>手机端</b>：「掌上安工大」App →「服务 → 教学服务 → 学生课表」，截图后点上方「课表」卡片里的「截图识别」（图片只在本地浏览器识别，不上传）；③ <b>手动粘贴</b>：每行一条 <code>课程名, 周一, 08:00, 09:40, 地点</code>。</li>
-              <li><b>作业 / 考试</b>：用下方「学习通同步（只读）」填学习通绑定手机号 + 密码一键拉临期任务；也可按 <code>2027-01-05 23:59 高数作业第三章 #高等数学</code>、<code>2027-01-08 14:00 期末考试 @exam</code> 格式粘贴。</li>
+              <li><b>作业 / 考试</b>：用下方「学习通门户（只读）」填学习通绑定手机号 + 密码查看课程、作业与考试，任务可一键直达官方页面完成；也可按 <code>2027-01-05 23:59 高数作业第三章 #高等数学</code>、<code>2027-01-08 14:00 期末考试 @exam</code> 格式粘贴。</li>
               <li><b>导入流程</b>：选来源 → 点「解析预览」→ 核对学期与条目（预览会标出「将新增 / 已存在 / 将更新」，学期不确定时会让你确认）→ 点「确认导入」；每批导入都支持一键撤销，写错了可以撤回重来。</li>
             </ol>
-            <p class="guide-note"><b>教务账号密码永远不需要提供。</b>学习通同步是可选功能，密码只在本次请求内使用、不落库；不想填密码就完全用上面的上传 / 复制 / 截图方式，同样能用。</p>
+            <p class="guide-note"><b>教务账号密码永远不需要提供。</b>学习通门户是可选功能，密码只在本次登录请求内使用、不存明文，会话加密保存且可随时解绑；不想填密码就完全用上面的上传 / 复制 / 截图方式，同样能用。</p>
           </details>
         </div>
 
@@ -2776,28 +2776,44 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
 
         <div class="card" style="margin-bottom:14px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-            <h2 class="card-heading" style="margin:0;"><svg class="ico" style="color:var(--blue);"><use href="#i-inbox"/></svg> 学习通同步（只读）</h2>
-            <span class="sb-card-meta">不保存账号密码 · 仅拉取临期作业与考试</span>
+            <h2 class="card-heading" style="margin:0;"><svg class="ico" style="color:var(--blue);"><use href="#i-inbox"/></svg> 学习通门户（只读）</h2>
+            <span class="sb-card-meta" id="cxBindMeta">不保存明文密码 · 只读课程与作业</span>
           </div>
           <p style="font-size:12px;color:var(--text-tertiary);margin:0 0 10px;line-height:1.7;">
-            输入学习通绑定的手机号和密码，登录后只读拉取「学习规划」中的临期任务，再在下方预览核对后确认写入；<b>不代签到、不代提交作业、不修改学习通任何数据，密码只在本次请求中使用、不落库保存。</b>学习通不含上课时间地点，课表仍需从教务系统导出或手动导入。
+            输入学习通绑定的手机号和密码，即可在此查看全部课程、作业与考试，每条任务可一键直达官方页面完成。<b>不代签到、不代提交作业、不修改学习通任何数据；密码只在本次登录请求中使用，会话加密保存、可随时解绑。</b>学习通不含上课时间地点，课表仍需从教务系统导出或截图识别。
           </p>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;">
-            <div class="field" style="margin-bottom:0;flex:1;min-width:150px;"><label>手机号</label><input id="cxPhone" type="tel" inputmode="numeric" maxlength="11" autocomplete="off" placeholder="学习通绑定手机号"></div>
-            <div class="field" style="margin-bottom:0;flex:1;min-width:150px;"><label>密码</label><input id="cxPwd" type="password" maxlength="64" autocomplete="off" placeholder="学习通登录密码"></div>
-            <button class="btn btn-primary btn-sm" type="button" id="cxFetchBtn" onclick="fetchChaoxingSync()">登录并拉取预览</button>
+          <div id="cxLoginForm">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;">
+              <div class="field" style="margin-bottom:0;flex:1;min-width:150px;"><label>手机号</label><input id="cxPhone" type="tel" inputmode="numeric" maxlength="11" autocomplete="off" placeholder="学习通绑定手机号"></div>
+              <div class="field" style="margin-bottom:0;flex:1;min-width:150px;"><label>密码</label><input id="cxPwd" type="password" maxlength="64" autocomplete="off" placeholder="学习通登录密码"></div>
+              <button class="btn btn-primary btn-sm" type="button" id="cxPortalBtn" onclick="loginChaoxingPortal()">登录并打开门户</button>
+            </div>
+            <label style="display:flex;gap:6px;align-items:flex-start;margin-top:9px;font-size:12px;color:var(--text-secondary);line-height:1.6;cursor:pointer;">
+              <input type="checkbox" id="cxConsent" style="margin-top:3px;">
+              <span>我确认 AG Campus 仅以只读方式查看我的学习通课程与任务，不代签到、不代提交作业，也不保存明文密码。</span>
+            </label>
           </div>
-          <label style="display:flex;gap:6px;align-items:flex-start;margin-top:9px;font-size:12px;color:var(--text-secondary);line-height:1.6;cursor:pointer;">
-            <input type="checkbox" id="cxConsent" style="margin-top:3px;">
-            <span>我确认 AG Campus 仅以只读方式同步我的学习通临期任务，不代签到、不代提交作业，也不保存我的学习通密码。</span>
-          </label>
+          <div id="cxBoundBar" class="hidden" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <span id="cxBoundInfo" style="font-size:12px;color:var(--text-secondary);flex:1;"></span>
+            <button class="btn btn-primary btn-sm" type="button" onclick="refreshChaoxingPortal()">刷新门户</button>
+            <button class="btn btn-outline btn-sm" type="button" onclick="unbindChaoxingSession()">解除绑定</button>
+          </div>
           <div id="cxStatus" style="font-size:12px;color:var(--text-tertiary);margin-top:7px;"></div>
+          <div id="cxPortalBox" class="hidden" style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px;">
+            <div id="cxPortalStats" style="font-size:12px;font-weight:600;margin-bottom:8px;"></div>
+            <div id="cxPortalCourses" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;"></div>
+            <div id="cxPortalTasks" style="font-size:12px;"></div>
+            <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <button class="btn btn-primary btn-sm" type="button" onclick="importChaoxingDeadlines()">把待办导入日程 / 日历</button>
+              <span style="font-size:11px;color:var(--text-tertiary);">导入仍走预览 → 确认 → 可撤销，重复项不会重复写入</span>
+            </div>
+          </div>
           <details class="guide-detail" style="margin-top:8px;"><summary>登录失败 / 提示手机号或密码不正确怎么办？</summary>
             <ol>
               <li><b>手机号</b>：填学习通 App「我的 → 设置 / 账号管理」里绑定的手机号，不是学号。</li>
               <li><b>密码</b>：填学习通的登录密码，<b>不是</b>学号、校园统一身份认证密码或智慧校园 / 教务系统密码；忘记可在学习通 App 里重置后再试。</li>
               <li><b>验证码 / 滑块 / 登录频繁</b>：服务端无法代过验证，请稍后再试，或直接用下方手动导入，不影响使用。</li>
-              <li><b>范围说明</b>：同步的是学习通「学习规划」临期任务（官方约 4 小时刷新），不含上课时间地点，也不含全部历史作业；课表请从教务系统导出或截图识别。</li>
+              <li><b>范围说明</b>：门户只读展示课程与作业/考试，逐课全量扫描最多 10 门；考试、附件与需验证码任务请在「去学习通完成」中打开官方页面操作；课表请从教务系统导出或截图识别。</li>
             </ol>
             <p class="guide-note">不想填密码完全没问题：下方上传 .xlsx / CSV、复制粘贴或课表截图识别都能达到同样效果。</p>
           </details>
@@ -3440,7 +3456,7 @@ function logout() {
 const PAGE_LOADERS = {
   dashboard: () => { loadStats(); loadActiveSubs(); loadNotice(); loadVipNotice(); loadStudyHome(); api('/feedback/my').then(d => window.fbRefreshDots((d && d.feedbacks) || [])).catch(() => {}); },
   subscriptions: loadAutoSignSetting,
-  study: loadStudy,
+  study: () => { loadStudy(); loadChaoxingSession(); },
   email: loadEmailStatus,
   profile: loadProfile,
   invite: loadInviteInfo,
@@ -4903,7 +4919,134 @@ async function handleImportFile(input) {
   input.value = '';
 }
 
-// 学习通只读同步（单次登录、密码不落库；结果复用现有导入预览/确认/撤销管道）
+// ===== 学习通只读门户（加密会话 + 全量课程/任务展示 + 官方深链） =====
+let chaoxingPortalData = null;
+
+function cxFmtDue(iso) {
+  if (!iso) return '未标注截止';
+  const d = new Date(iso);
+  if (!Number.isFinite(d.getTime())) return '未标注截止';
+  try { return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(d).replace('T', ' '); } catch (_) { return String(iso).slice(0, 16); }
+}
+function safeCxLink(u) {
+  const s = String(u || '');
+  return /^https:\/\/([a-z0-9-]+\.)*chaoxing\.com(\/|$|\?)/i.test(s) ? s : '';
+}
+function applyChaoxingSession(r) {
+  const bound = !!(r && r.bound);
+  const login = document.getElementById('cxLoginForm');
+  const bar = document.getElementById('cxBoundBar');
+  const meta = document.getElementById('cxBindMeta');
+  if (login) login.classList.toggle('hidden', bound);
+  if (bar) bar.classList.toggle('hidden', !bound);
+  if (meta) meta.textContent = bound ? '已加密绑定会话 · 只读' : '不保存明文密码 · 只读课程与作业';
+  const info = document.getElementById('cxBoundInfo');
+  if (info && bound) info.textContent = `已绑定 ${r.phoneMask || '学习通'} · 会话有效期至 ${String(r.expiresAt || '').slice(0, 10)}`;
+  if (!bound) {
+    const box = document.getElementById('cxPortalBox'); if (box) box.classList.add('hidden');
+    chaoxingPortalData = null;
+  }
+}
+async function loadChaoxingSession() {
+  try { applyChaoxingSession(await api('/study/chaoxing/session')); } catch (_) {}
+}
+async function loginChaoxingPortal() {
+  const phone = (document.getElementById('cxPhone')?.value || '').trim();
+  const password = document.getElementById('cxPwd')?.value || '';
+  const consent = !!(document.getElementById('cxConsent')?.checked);
+  const status = document.getElementById('cxStatus');
+  const btn = document.getElementById('cxPortalBtn');
+  if (!/^1[3-9]\d{9}$/.test(phone)) { showToast('请输入 11 位学习通绑定手机号', 'error'); return; }
+  if (!password) { showToast('请输入学习通密码', 'error'); return; }
+  if (!consent) { showToast('请先勾选只读同步授权', 'error'); return; }
+  if (btn) { btn.disabled = true; btn.textContent = '登录并扫描中…'; }
+  if (status) status.textContent = '正在登录学习通并扫描课程与作业（最多约 45 秒）…';
+  try {
+    const r = await api('/study/chaoxing/session', { method: 'POST', body: { phone, password, consent } });
+    const pwdEl = document.getElementById('cxPwd'); if (pwdEl) pwdEl.value = '';
+    applyChaoxingSession(r);
+    renderChaoxingPortal(r);
+    if (status) status.textContent = '门户已加载。';
+  } catch (e) {
+    if (status) status.innerHTML = escapeHTML((e && e.message) || '学习通门户加载失败') + '；可<button type="button" class="sb-linkbtn" onclick="goStudyImport()">改用手动导入</button>，或展开下方排障说明。';
+    showToast((e && e.message) || '学习通门户加载失败', 'error');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '登录并打开门户'; }
+  }
+}
+async function refreshChaoxingPortal() {
+  const status = document.getElementById('cxStatus');
+  if (status) status.textContent = '正在刷新学习通课程与作业（最多约 45 秒）…';
+  try {
+    const r = await api('/study/chaoxing/portal', { method: 'POST', body: { fullScan: true } });
+    applyChaoxingSession(r);
+    renderChaoxingPortal(r);
+    if (status) status.textContent = '门户已刷新。';
+  } catch (e) {
+    if (e && e.code === 'SESSION_EXPIRED') applyChaoxingSession(null);
+    if (status) status.textContent = (e && e.message) || '刷新失败';
+    showToast((e && e.message) || '刷新失败', 'error');
+  }
+}
+async function unbindChaoxingSession() {
+  try {
+    await api('/study/chaoxing/session', { method: 'DELETE' });
+    applyChaoxingSession(null);
+    const status = document.getElementById('cxStatus'); if (status) status.textContent = '已解除学习通绑定，本地会话已清除。';
+    showToast('已解除绑定', 'success');
+  } catch (e) { showToast((e && e.message) || '解除绑定失败', 'error'); }
+}
+function renderChaoxingPortal(r) {
+  chaoxingPortalData = r;
+  const box = document.getElementById('cxPortalBox'); if (!box) return;
+  box.classList.remove('hidden');
+  const st = r.stats || {};
+  const statsEl = document.getElementById('cxPortalStats');
+  if (statsEl) statsEl.textContent = `课程 ${st.courses || (r.courses || []).length} 门 · 任务 ${st.tasks || (r.tasks || []).length} 项 · 待做 ${st.pending || 0} 项 · 更新于 ${cxFmtDue(r.fetchedAt)}`;
+  const coursesEl = document.getElementById('cxPortalCourses');
+  if (coursesEl) coursesEl.innerHTML = (r.courses || []).slice(0, 30).map(c =>
+    `<span style="font-size:11px;padding:3px 8px;border-radius:999px;background:var(--bg-subtle,var(--surface-2));border:1px solid var(--border);color:var(--text-secondary);">${escapeHTML(c.name || '未命名课程')}${c.taskCount ? ' · ' + Number(c.taskCount) : ''}</span>`
+  ).join('') || '<span style="font-size:12px;color:var(--text-tertiary);">未解析到课程列表</span>';
+  const tasksEl = document.getElementById('cxPortalTasks');
+  if (!tasksEl) return;
+  const groups = new Map();
+  for (const t of (r.tasks || [])) {
+    const k = t.course || '未关联课程';
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(t);
+  }
+  let html = '';
+  let shown = 0;
+  for (const [course, items] of groups.entries()) {
+    html += `<div style="margin-bottom:9px;"><div style="font-weight:600;margin-bottom:4px;color:var(--text-primary);">${escapeHTML(course)} <span style="font-weight:400;color:var(--text-tertiary);">(${items.length})</span></div>`;
+    for (const t of items.slice(0, 15)) {
+      if (shown >= 60) break;
+      shown++;
+      const color = t.status === '已完成' ? 'var(--green)' : t.status === '待批阅' ? 'var(--blue)' : 'var(--amber,#d97706)';
+      const link = safeCxLink(t.deepLink);
+      html += `<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;padding:5px 0;border-bottom:1px dashed var(--border);">
+        <span>${escapeHTML(t.title || '')} <span style="color:${color};font-size:11px;">[${escapeHTML(t.status || '待做')}]</span> <span style="color:var(--text-tertiary);font-size:11px;">${escapeHTML(cxFmtDue(t.dueAt))}${t.kind === 'exam' ? ' · 考试' : ''}</span></span>
+        ${link ? `<a class="btn btn-outline btn-sm" style="text-decoration:none;" href="${escapeHTML(link)}" target="_blank" rel="noopener noreferrer">去学习通完成</a>` : ''}
+      </div>`;
+    }
+    html += '</div>';
+    if (shown >= 60) break;
+  }
+  const warns = (r.warnings || []).slice(0, 2).map(w => `<div style="font-size:11px;color:var(--text-tertiary);margin-top:4px;">· ${escapeHTML(w)}</div>`).join('');
+  tasksEl.innerHTML = (html || '<div style="color:var(--text-tertiary);">暂无任务</div>') + warns;
+}
+function importChaoxingDeadlines() {
+  const d = chaoxingPortalData;
+  if (!d || !(d.deadlines || []).length) { showToast('当前没有可导入的待办', 'error'); return; }
+  studyImportChaoxingData = { courses: [], deadlines: d.deadlines, warnings: d.warnings || [] };
+  studyImportXlsxFile = null;
+  const ta = document.getElementById('impText'); if (ta) ta.value = '';
+  const sel = document.getElementById('impSource'); if (sel) sel.value = 'chaoxing';
+  previewChaoxingSync();
+  const pv = document.getElementById('impPreview'); if (pv) pv.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+// 学习通只读同步（旧入口兼容：单次登录、密码不落库；结果复用现有导入预览/确认/撤销管道）
 async function fetchChaoxingSync() {
   const phone = (document.getElementById('cxPhone')?.value || '').trim();
   const password = document.getElementById('cxPwd')?.value || '';

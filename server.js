@@ -3809,7 +3809,136 @@ function deadlineBeforeSet(before) {
   };
 }
 
-// 学习通只读同步：单次登录拉取临期任务，不落库凭据；结果交由现有导入预览管道确认写入
+// ===== 学习通只读门户：加密会话（不存明文密码）+ 全量课程/作业/考试聚合 =====
+const studyChaoxingSessionSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, required: true, unique: true, index: true },
+  phoneMask: { type: String, default: '' },
+  cookieEnc: { type: String, required: true },
+  createdAt: { type: Date, default: Date.now },
+  expiresAt: { type: Date, required: true },
+  lastUsedAt: { type: Date, default: null }
+});
+const StudyChaoxingSession = mongoose.model('StudyChaoxingSession', studyChaoxingSessionSchema);
+const CX_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+function cxSessionKey(userId) {
+  return crypto.createHash('sha256').update(`${JWT_SECRET}|chaoxing-session|${String(userId)}`).digest();
+}
+function cxEncryptCookie(cookie, userId) {
+  const iv = crypto.randomBytes(12);
+  const c = crypto.createCipheriv('aes-256-gcm', cxSessionKey(userId), iv);
+  const enc = Buffer.concat([c.update(String(cookie || ''), 'utf8'), c.final()]);
+  return Buffer.concat([iv, c.getAuthTag(), enc]).toString('base64');
+}
+function cxDecryptCookie(blob, userId) {
+  try {
+    const buf = Buffer.from(String(blob || ''), 'base64');
+    if (buf.length < 29) return '';
+    const d = crypto.createDecipheriv('aes-256-gcm', cxSessionKey(userId), buf.subarray(0, 12));
+    d.setAuthTag(buf.subarray(12, 28));
+    return Buffer.concat([d.update(buf.subarray(28)), d.final()]).toString('utf8');
+  } catch (e) { return ''; }
+}
+function cxMaskPhone(p) { return String(p || '').replace(/^(\d{3})\d{4}(\d{4})$/, '$1****$2'); }
+function cxSessionStatus(doc) {
+  const d = doc && !doc.expiresAt ? null : doc;
+  return {
+    bound: !!d,
+    phoneMask: d ? d.phoneMask : '',
+    createdAt: d ? d.createdAt : null,
+    expiresAt: d ? d.expiresAt : null,
+    lastUsedAt: d ? d.lastUsedAt : null
+  };
+}
+function cxPortalResponse(r) {
+  return {
+    success: true,
+    source: 'chaoxing',
+    courses: r.courses || [],
+    tasks: r.tasks || [],
+    deadlines: r.deadlines || [],
+    warnings: r.warnings || [],
+    stats: r.stats || null,
+    cacheGenerateTime: r.cacheGenerateTime || null,
+    fetchedAt: r.fetchedAt || new Date().toISOString()
+  };
+}
+function cxErrorResponse(res, e) {
+  const status = Number(e && e.status) || 400;
+  return res.status(status === 401 ? 400 : status).json({
+    success: false,
+    code: (e && e.code) || 'CHAOXING_FAILED',
+    message: (e && e.message) || '学习通同步失败'
+  });
+}
+
+app.get('/api/study/chaoxing/session', authMiddleware, async (req, res) => {
+  try {
+    const doc = await StudyChaoxingSession.findOne({ userId: req.user._id, expiresAt: { $gt: new Date() } }).lean();
+    res.json({ success: true, ...cxSessionStatus(doc) });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+app.post('/api/study/chaoxing/session', authMiddleware, async (req, res) => {
+  try {
+    if (studyImportRateLimited(req.user._id, 'chaoxing-fetch', 5, 60000)) {
+      return res.status(429).json({ success: false, message: '学习通登录请求太频繁，请一分钟后再试' });
+    }
+    const b = req.body || {};
+    if (b.consent !== true) {
+      return res.status(400).json({ success: false, code: 'CONSENT_REQUIRED', message: '请先勾选「仅只读同步，不代签到或提交作业」' });
+    }
+    const r = await chaoxingService.syncPortal({ phone: b.phone, password: b.password, fullScan: true });
+    const now = new Date();
+    await StudyChaoxingSession.findOneAndUpdate(
+      { userId: req.user._id },
+      { $set: {
+        phoneMask: cxMaskPhone(String(b.phone || '').trim()),
+        cookieEnc: cxEncryptCookie(r.cookie, req.user._id),
+        createdAt: now, expiresAt: new Date(now.getTime() + CX_SESSION_TTL_MS), lastUsedAt: now
+      } },
+      { upsert: true, new: true }
+    );
+    res.json({ ...cxPortalResponse(r), ...cxSessionStatus({ phoneMask: cxMaskPhone(String(b.phone || '').trim()), createdAt: now, expiresAt: new Date(now.getTime() + CX_SESSION_TTL_MS), lastUsedAt: now }) });
+  } catch (e) { cxErrorResponse(res, e); }
+});
+
+app.delete('/api/study/chaoxing/session', authMiddleware, async (req, res) => {
+  try {
+    await StudyChaoxingSession.deleteOne({ userId: req.user._id });
+    res.json({ success: true, ...cxSessionStatus(null) });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+app.post('/api/study/chaoxing/portal', authMiddleware, async (req, res) => {
+  try {
+    if (studyImportRateLimited(req.user._id, 'chaoxing-portal', 10, 60000)) {
+      return res.status(429).json({ success: false, message: '刷新太频繁，请一分钟后再试' });
+    }
+    const doc = await StudyChaoxingSession.findOne({ userId: req.user._id, expiresAt: { $gt: new Date() } });
+    if (!doc) {
+      return res.status(400).json({ success: false, code: 'NO_SESSION', message: '尚未绑定学习通或会话已过期，请重新登录授权' });
+    }
+    const cookie = cxDecryptCookie(doc.cookieEnc, req.user._id);
+    if (!cookie) {
+      await StudyChaoxingSession.deleteOne({ _id: doc._id });
+      return res.status(400).json({ success: false, code: 'SESSION_EXPIRED', message: '学习通会话已失效，请重新登录授权' });
+    }
+    let r;
+    try {
+      r = await chaoxingService.syncPortal({ cookie, fullScan: req.body && req.body.fullScan !== false });
+    } catch (e) {
+      if (e && e.code === 'SESSION_EXPIRED') await StudyChaoxingSession.deleteOne({ _id: doc._id });
+      throw e;
+    }
+    doc.lastUsedAt = new Date();
+    doc.cookieEnc = cxEncryptCookie(r.cookie, req.user._id);
+    await doc.save();
+    res.json({ ...cxPortalResponse(r), ...cxSessionStatus(doc) });
+  } catch (e) { cxErrorResponse(res, e); }
+});
+
+// 学习通只读同步（旧入口兼容）：单次登录拉取临期任务，不落库凭据；结果交由现有导入预览管道确认写入
 app.post('/api/study/chaoxing/fetch', authMiddleware, async (req, res) => {
   try {
     if (studyImportRateLimited(req.user._id, 'chaoxing-fetch', 5, 60000)) {
