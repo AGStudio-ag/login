@@ -381,6 +381,21 @@ body.dark .hero{ background: #111; border-color: #333; }
 .study-bench__grid{ display:grid; grid-template-columns:minmax(0,1fr); gap:10px; align-items:start; }
 @media(min-width:900px){ .study-bench__grid{ grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); } }
 @media(max-width:520px){ .study-bench__overview{ grid-template-columns:repeat(2,minmax(0,1fr)); } }
+/* ===== 新手引导（首次使用 / 导入与订阅文字教程） ===== */
+.guide-card{ border:1px solid var(--border); border-radius:var(--radius-md); background:var(--bg); padding:11px 13px; }
+.guide-card__head{ display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.guide-card__title{ display:flex; align-items:center; gap:6px; font-size:13px; font-weight:700; color:var(--text-primary); }
+.guide-card__title .ico{ color:var(--blue); }
+.guide-steps{ display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:8px; margin-top:9px; }
+.guide-step{ border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--surface); padding:9px 10px; font-size:12px; line-height:1.65; color:var(--text-secondary); }
+.guide-step b{ display:block; color:var(--text-primary); font-size:12.5px; margin-bottom:3px; }
+.guide-step__num{ display:inline-flex; width:18px; height:18px; align-items:center; justify-content:center; border-radius:50%; background:var(--blue); color:#fff; font-size:11px; font-weight:700; margin-right:5px; vertical-align:1px; }
+.guide-step__actions{ display:flex; gap:6px; flex-wrap:wrap; margin-top:7px; }
+.guide-detail{ margin-top:9px; font-size:12px; line-height:1.85; color:var(--text-secondary); }
+.guide-detail summary{ cursor:pointer; color:var(--blue); font-weight:600; }
+.guide-detail ol, .guide-detail ul{ margin:6px 0 0; padding-left:20px; }
+.guide-detail code{ background:var(--surface); border:1px solid var(--border); border-radius:4px; padding:1px 4px; font-size:11.5px; }
+.guide-note{ margin:8px 0 0; padding:7px 10px; border-left:3px solid var(--blue); background:var(--surface); border-radius:0 var(--radius-sm) var(--radius-sm) 0; font-size:12px; color:var(--text-secondary); line-height:1.7; }
 .sb-card-head{ display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
 .sb-card-meta{ font-size:11.5px; color:var(--text-tertiary); }
 .sb-course{ display:flex; gap:10px; align-items:flex-start; padding:9px 0; border-top:1px solid var(--border); }
@@ -2059,6 +2074,25 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
             </div>
             <button class="btn btn-outline btn-sm" type="button" onclick="goPage('study')">进入学习中心 <svg class="ico"><use href="#i-chevron-right"/></svg></button>
           </div>
+          <div class="guide-card hidden" id="sbGuide">
+            <div class="guide-card__head">
+              <div class="guide-card__title"><svg class="ico"><use href="#i-inbox"/></svg> 第一次使用？3 步把课表搬进 AG Campus</div>
+              <button class="btn btn-ghost btn-sm" type="button" onclick="dismissStudyGuide('sb')">不再提示</button>
+            </div>
+            <div class="guide-steps">
+              <div class="guide-step"><b><span class="guide-step__num">1</span>导入课程与作业</b>从教务系统 / 学习通复制课表，或上传 .xlsx、CSV；先预览再确认，重复数据不会重复导入。<div class="guide-step__actions"><button class="btn btn-primary btn-sm" type="button" onclick="goStudyImport()">去导入</button></div></div>
+              <div class="guide-step"><b><span class="guide-step__num">2</span>订阅到手机日历</b>生成专属订阅链接，在 iPhone / Google / Outlook 日历「通过网址添加」，改课自动同步。<div class="guide-step__actions"><button class="btn btn-outline btn-sm" type="button" onclick="goStudyCalendar()">生成订阅链接</button></div></div>
+              <div class="guide-step"><b><span class="guide-step__num">3</span>看首页、问 AI</b>导入后首页自动显示今天的课和最近待办，可以直接问 AI「今天该先做什么」。<div class="guide-step__actions"><button class="btn btn-outline btn-sm" type="button" onclick="askStudyAi('今天和最近该先做什么？')">试问 AI</button></div></div>
+            </div>
+            <details class="guide-detail"><summary>怎么拿到课表 / 作业数据？要填教务或学习通账号密码吗？</summary>
+              <ol>
+                <li><b>课表（推荐 .xlsx 或复制粘贴）</b>：登录学校教务系统或「掌上安工大」→ 打开「我的课表」→ 导出 Excel（.xlsx），或在课表页按 <code>Ctrl+A</code> 全选复制表格，粘贴到「学习中心 → 数据导入中心」。</li>
+                <li><b>作业 / 考试</b>：从学习通「任务 / 作业 / 考试」或课程通知里复制截止信息，每行一条：<code>2027-01-05 23:59 高数作业第三章 #高等数学</code>、<code>2027-01-08 14:00 期末考试 @exam</code>。</li>
+                <li><b>导入流程</b>：选来源 → 点「解析预览」→ 核对学期和条目 → 点「确认导入」；每批导入都支持一键撤销。</li>
+              </ol>
+              <p class="guide-note"><b>不需要提供教务 / 学习通的账号和密码。</b>AG Campus 只接收你自己复制或上传的数据，不代登录第三方平台，避免学校账号泄露，也不受验证码 / 校园网限制影响。</p>
+            </details>
+          </div>
           <div class="study-bench__overview" id="sbOverview"><div class="sb-stat" style="grid-column:1/-1;"><span class="sb-stat__label">正在读取今日学习安排…</span></div></div>
           <p class="study-bench__summary hidden" id="sbSummary"></p>
           <div class="study-bench__grid">
@@ -2712,6 +2746,26 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
         <h1 class="page-title">学习中心</h1>
         <p class="page-sub">课表、作业与考试 DDL 放一页；数据只保存在你自己的账号里。每天 09:40 有课或有临近待办会发站内提醒。</p>
 
+        <div class="guide-card" id="studyGuide" style="margin-bottom:14px;">
+          <div class="guide-card__head">
+            <div class="guide-card__title"><svg class="ico"><use href="#i-inbox"/></svg> 3 步上手：从课表到手机日历</div>
+            <button class="btn btn-ghost btn-sm" type="button" onclick="dismissStudyGuide('study')">不再提示</button>
+          </div>
+          <div class="guide-steps">
+            <div class="guide-step"><b><span class="guide-step__num">1</span>导入课程与作业</b>在下方「数据导入中心」粘贴或上传 .xlsx / CSV，先预览再确认；重复数据不会重复导入。<div class="guide-step__actions"><button class="btn btn-primary btn-sm" type="button" onclick="goStudyImport()">去导入</button></div></div>
+            <div class="guide-step"><b><span class="guide-step__num">2</span>订阅到手机日历</b>生成专属订阅链接并复制到 iPhone / Google / Outlook 日历，之后改课、加作业会自动同步。<div class="guide-step__actions"><button class="btn btn-outline btn-sm" type="button" onclick="goStudyCalendar()">管理订阅</button></div></div>
+            <div class="guide-step"><b><span class="guide-step__num">3</span>回首页看安排、问 AI</b>首页「学习工作台」自动汇总今天上什么课、最近交什么作业，还能结合你的数据问 AI。<div class="guide-step__actions"><button class="btn btn-outline btn-sm" type="button" onclick="goPage('dashboard')">回首页</button></div></div>
+          </div>
+          <details class="guide-detail" id="studyHowTo"><summary>怎么拿到课表 / 作业数据？要填教务或学习通账号密码吗？</summary>
+            <ol>
+              <li><b>课表（推荐 .xlsx 或复制粘贴）</b>：登录学校教务系统或「掌上安工大」→ 打开「我的课表」→ 导出 Excel（.xlsx），或在课表页按 <code>Ctrl+A</code> 全选复制表格，粘贴到下方「数据导入中心」文本框；也可以选 <code>.xlsx</code> / <code>.csv</code> 文件直接上传。</li>
+              <li><b>作业 / 考试</b>：从学习通「任务 / 作业 / 考试」或课程通知里复制截止信息，每行一条：<code>2027-01-05 23:59 高数作业第三章 #高等数学</code>、<code>2027-01-08 14:00 期末考试 @exam</code>。</li>
+              <li><b>导入流程</b>：选来源 → 点「解析预览」→ 核对学期和条目（学期不确定时会让你确认）→ 点「确认导入」；每批导入都支持一键撤销，写错了可以撤回重来。</li>
+            </ol>
+            <p class="guide-note"><b>不需要提供教务 / 学习通的账号和密码。</b>AG Campus 只接收你自己复制或上传的数据，不代登录第三方平台，避免学校账号泄露，也不受验证码 / 校园网限制影响。</p>
+          </details>
+        </div>
+
         <div class="card" style="margin-bottom:14px;">
           <div id="studyWeekHead" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
             <p class="loading" style="margin:0;">加载中…</p>
@@ -2725,7 +2779,7 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
             <h2 class="card-heading" style="margin:0;"><svg class="ico" style="color:var(--blue);"><use href="#i-inbox"/></svg> 数据导入中心</h2>
             <button class="btn btn-outline btn-sm" onclick="exportStudyIcs()">导出 .ics 日历</button>
           </div>
-          <p style="font-size:12px;color:var(--text-tertiary);margin:0 0 10px;line-height:1.7;">从学习通 / 教务 / Excel / CSV 复制或上传课程、作业、考试数据：<b>先识别预览，确认后才写入</b>；重复数据不会重复导入，每批可一键撤销。<br>支持 <b>.xlsx</b>（自动识别课程表/作业考试表头、网格式课表）与 CSV/TXT；课程：<code>课程名, 周一, 08:00, 09:40, 地点</code>；作业/考试：<code>YYYY-MM-DD HH:mm 标题 #课程 @exam</code>。</p>
+          <p style="font-size:12px;color:var(--text-tertiary);margin:0 0 10px;line-height:1.7;"><b>操作顺序：① 粘贴文本或上传文件 → ② 选来源、点「解析预览」→ ③ 核对学期与条目、点「确认导入」</b>；重复数据不会重复写入，每批可一键撤销。<br>支持 <b>.xlsx</b>（自动识别课程表/作业考试表头、网格式课表）与 CSV/TXT；课程：<code>课程名, 周一, 08:00, 09:40, 地点</code>；作业/考试：<code>YYYY-MM-DD HH:mm 标题 #课程 @exam</code>。不知道怎么拿课表数据？<button type="button" class="sb-linkbtn" onclick="toggleStudyGuide()">查看使用指南</button>。</p>
           <textarea id="impText" rows="4" oninput="studyImportXlsxFile=null" placeholder="粘贴课程、作业或考试文本（每行一条，可混合），或直接在下方上传 .xlsx / CSV 文件：&#10;高等数学, 周一, 08:00, 09:40, 教A101&#10;2027-01-05 23:59 高数作业第三章 #高等数学&#10;2027-01-08 14:00 期末考试 @exam"></textarea>
           <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center;">
             <input type="file" id="impFile" accept=".xlsx,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain" onchange="handleImportFile(this)" style="font-size:12px;max-width:220px;">
@@ -2748,7 +2802,7 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
             <h2 class="card-heading" style="margin:0;"><svg class="ico" style="color:var(--blue);"><use href="#i-calendar"/></svg> 日历订阅</h2>
             <button class="btn btn-outline btn-sm" id="calSubOpenBtn" onclick="openCalendarSubscription()">管理订阅</button>
           </div>
-          <p style="font-size:12px;color:var(--text-tertiary);margin:0;line-height:1.7;">让手机日历（Apple 日历 / Google 日历 / Outlook）长期订阅你的课表与作业考试：修改后自动同步，删除的课程会以「已取消」通知日历移除。也可以点上方「导出 .ics 日历」一次性导入。</p>
+          <p style="font-size:12px;color:var(--text-tertiary);margin:0;line-height:1.7;"><b>订阅三步：① 点「管理订阅」→「生成订阅链接」并立即复制 → ② 在手机日历选「通过网址添加 / 订阅」粘贴 → ③ 等待日历刷新（通常 1~24 小时）。</b>之后在 AG Campus 改课、加作业会自动同步，删除的课程会以「已取消」通知日历移除；只需要一次性导入也可点上方「导出 .ics 日历」。</p>
           <div id="calSubBox" class="hidden" style="margin-top:12px;border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;background:var(--bg);"></div>
         </div>
 
@@ -4331,6 +4385,33 @@ function sbFormatAi(text) {
     .replace(/`([^`\n]+)`/g, '$1')
     .replace(/\r?\n/g, '<br>');
 }
+function studyGuideFlag(key) {
+  try { return localStorage.getItem('ag_study_guide_' + key) === '1'; } catch (e) { return false; }
+}
+function setStudyGuideFlag(key) {
+  try { localStorage.setItem('ag_study_guide_' + key, '1'); } catch (e) {}
+}
+function dismissStudyGuide(key) {
+  setStudyGuideFlag('dismissed_' + key);
+  const el = document.getElementById(key === 'sb' ? 'sbGuide' : 'studyGuide');
+  if (el) el.classList.add('hidden');
+}
+function toggleStudyGuide() {
+  const el = document.getElementById('studyGuide');
+  if (el) el.classList.toggle('hidden');
+}
+function goStudyImport() {
+  goPage('study');
+  setTimeout(() => { const el = document.getElementById('impText'); if (el) el.focus(); }, 150);
+}
+function goStudyCalendar() {
+  goPage('study');
+  setTimeout(() => {
+    const box = document.getElementById('calSubBox');
+    if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (typeof openCalendarSubscription === 'function') openCalendarSubscription();
+  }, 150);
+}
 function sbCourseWhen(nc) {
   if (!nc) return '';
   const dayText = nc.daysFromToday === 0 ? '今天' : (nc.daysFromToday === 1 ? '明天' : SB_DAY_NAMES[nc.dayOfWeek]);
@@ -4447,6 +4528,13 @@ function renderStudyHome(d) {
       html += `<div class="sb-dl-more">还有 ${(dl.pendingTotal || 0) - shown} 项，<button type="button" class="sb-linkbtn" onclick="goPage('study')">去学习中心查看全部</button></div>`;
     }
     db.innerHTML = html;
+  }
+
+  const sg = document.getElementById('sbGuide');
+  if (sg) {
+    const hasToday = (c.todayCourses || 0) > 0 || (c.pending || 0) > 0 || (c.plansToday || 0) > 0 || (c.todayMinutes || 0) > 0 || !!d.currentCourse || !!d.nextCourse;
+    const showGuide = !studyGuideFlag('dismissed_sb') && !studyGuideFlag('imported') && !hasToday;
+    sg.classList.toggle('hidden', !showGuide);
   }
 }
 
@@ -4893,9 +4981,13 @@ async function commitStudyImport() {
       if (c.skipped) msg += `、跳过 ${c.skipped}`;
       if (c.updateConflicts) msg += `；${c.updateConflicts} 条因并发修改未更新`;
       showToast(msg, 'success');
+      setStudyGuideFlag('imported');
+      const g1 = document.getElementById('sbGuide'); if (g1) g1.classList.add('hidden');
+      const g2 = document.getElementById('studyGuide'); if (g2) g2.classList.add('hidden');
       const pv = document.getElementById('impPreview'); if (pv) pv.classList.add('hidden');
       const ta = document.getElementById('impText'); if (ta) ta.value = '';
-      const st = document.getElementById('impStatus'); if (st) st.textContent = '';
+      const st = document.getElementById('impStatus');
+      if (st) st.textContent = '导入完成。下一步：在下方「日历订阅」点「管理订阅」生成链接，手机日历会自动同步。';
       studyImportPreview = null;
       studyImportXlsxFile = null;
       studyImportIdemKey = '';
