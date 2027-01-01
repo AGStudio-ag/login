@@ -21,6 +21,7 @@ const holidayNoticeService = require('./holidayNoticeService');
 const autoSignDeadlineService = require('./autoSignDeadlineService');
 const studyService = require('./studyService');
 const xlsxImportService = require('./xlsxImportService');
+const chaoxingService = require('./chaoxingService');
 const { StudyCourse, StudyDeadline, StudyPlan, StudySession, StudyMistake, StudyImportBatch, StudyCalendarTombstone, StudyCalendarToken } = studyService;
 const fs = require('fs');
 const http = require('http');
@@ -3807,6 +3808,27 @@ function deadlineBeforeSet(before) {
     source: studyService.IMPORT_SOURCES.includes(b.source) ? b.source : 'manual'
   };
 }
+
+// 学习通只读同步：单次登录拉取临期任务，不落库凭据；结果交由现有导入预览管道确认写入
+app.post('/api/study/chaoxing/fetch', authMiddleware, async (req, res) => {
+  try {
+    if (studyImportRateLimited(req.user._id, 'chaoxing-fetch', 5, 60000)) {
+      return res.status(429).json({ success: false, message: '学习通同步请求太频繁，请一分钟后再试' });
+    }
+    const b = req.body || {};
+    if (b.consent !== true) {
+      return res.status(400).json({ success: false, code: 'CONSENT_REQUIRED', message: '请先勾选「仅只读同步课程任务，不代签到或提交作业」' });
+    }
+    const r = await chaoxingService.syncReadOnly({ phone: b.phone, password: b.password });
+    res.json({ success: true, source: 'chaoxing', courses: r.courses || [], deadlines: r.deadlines || [], warnings: r.warnings || [], fetchedAt: r.fetchedAt });
+  } catch (e) {
+    res.status(Number(e && e.status) || 400).json({
+      success: false,
+      code: (e && e.code) || 'CHAOXING_FAILED',
+      message: (e && e.message) || '学习通同步失败'
+    });
+  }
+});
 
 app.post('/api/study/import/preview', authMiddleware, async (req, res) => {
   try {

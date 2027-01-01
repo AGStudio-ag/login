@@ -2752,7 +2752,7 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
             <button class="btn btn-ghost btn-sm" type="button" onclick="dismissStudyGuide('study')">不再提示</button>
           </div>
           <div class="guide-steps">
-            <div class="guide-step"><b><span class="guide-step__num">1</span>导入课程与作业</b>在下方「数据导入中心」粘贴或上传 .xlsx / CSV，先预览再确认；重复数据不会重复导入。<div class="guide-step__actions"><button class="btn btn-primary btn-sm" type="button" onclick="goStudyImport()">去导入</button></div></div>
+            <div class="guide-step"><b><span class="guide-step__num">1</span>导入课程与作业</b>可在「学习通同步」填手机号密码一键拉取临期任务（不保存密码），或在「数据导入中心」粘贴 / 上传 .xlsx、CSV 课表；先预览再确认。<div class="guide-step__actions"><button class="btn btn-primary btn-sm" type="button" onclick="goStudyImport()">去导入</button></div></div>
             <div class="guide-step"><b><span class="guide-step__num">2</span>订阅到手机日历</b>生成专属订阅链接并复制到 iPhone / Google / Outlook 日历，之后改课、加作业会自动同步。<div class="guide-step__actions"><button class="btn btn-outline btn-sm" type="button" onclick="goStudyCalendar()">管理订阅</button></div></div>
             <div class="guide-step"><b><span class="guide-step__num">3</span>回首页看安排、问 AI</b>首页「学习工作台」自动汇总今天上什么课、最近交什么作业，还能结合你的数据问 AI。<div class="guide-step__actions"><button class="btn btn-outline btn-sm" type="button" onclick="goPage('dashboard')">回首页</button></div></div>
           </div>
@@ -2775,12 +2775,32 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
         </div>
 
         <div class="card" style="margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+            <h2 class="card-heading" style="margin:0;"><svg class="ico" style="color:var(--blue);"><use href="#i-inbox"/></svg> 学习通同步（只读）</h2>
+            <span class="sb-card-meta">不保存账号密码 · 仅拉取临期作业与考试</span>
+          </div>
+          <p style="font-size:12px;color:var(--text-tertiary);margin:0 0 10px;line-height:1.7;">
+            输入学习通绑定的手机号和密码，登录后只读拉取「学习规划」中的临期任务，再在下方预览核对后确认写入；<b>不代签到、不代提交作业、不修改学习通任何数据，密码只在本次请求中使用、不落库保存。</b>学习通不含上课时间地点，课表仍需从教务系统导出或手动导入。
+          </p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;">
+            <div class="field" style="margin-bottom:0;flex:1;min-width:150px;"><label>手机号</label><input id="cxPhone" type="tel" inputmode="numeric" maxlength="11" autocomplete="off" placeholder="学习通绑定手机号"></div>
+            <div class="field" style="margin-bottom:0;flex:1;min-width:150px;"><label>密码</label><input id="cxPwd" type="password" maxlength="64" autocomplete="off" placeholder="学习通登录密码"></div>
+            <button class="btn btn-primary btn-sm" type="button" id="cxFetchBtn" onclick="fetchChaoxingSync()">登录并拉取预览</button>
+          </div>
+          <label style="display:flex;gap:6px;align-items:flex-start;margin-top:9px;font-size:12px;color:var(--text-secondary);line-height:1.6;cursor:pointer;">
+            <input type="checkbox" id="cxConsent" style="margin-top:3px;">
+            <span>我确认 AG Campus 仅以只读方式同步我的学习通临期任务，不代签到、不代提交作业，也不保存我的学习通密码。</span>
+          </label>
+          <div id="cxStatus" style="font-size:12px;color:var(--text-tertiary);margin-top:7px;"></div>
+        </div>
+
+        <div class="card" style="margin-bottom:14px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
             <h2 class="card-heading" style="margin:0;"><svg class="ico" style="color:var(--blue);"><use href="#i-inbox"/></svg> 数据导入中心</h2>
             <button class="btn btn-outline btn-sm" onclick="exportStudyIcs()">导出 .ics 日历</button>
           </div>
           <p style="font-size:12px;color:var(--text-tertiary);margin:0 0 10px;line-height:1.7;"><b>操作顺序：① 粘贴文本或上传文件 → ② 选来源、点「解析预览」→ ③ 核对学期与条目、点「确认导入」</b>；重复数据不会重复写入，每批可一键撤销。<br>支持 <b>.xlsx</b>（自动识别课程表/作业考试表头、网格式课表）与 CSV/TXT；课程：<code>课程名, 周一, 08:00, 09:40, 地点</code>；作业/考试：<code>YYYY-MM-DD HH:mm 标题 #课程 @exam</code>。不知道怎么拿课表数据？<button type="button" class="sb-linkbtn" onclick="toggleStudyGuide()">查看使用指南</button>。</p>
-          <textarea id="impText" rows="4" oninput="studyImportXlsxFile=null" placeholder="粘贴课程、作业或考试文本（每行一条，可混合），或直接在下方上传 .xlsx / CSV 文件：&#10;高等数学, 周一, 08:00, 09:40, 教A101&#10;2027-01-05 23:59 高数作业第三章 #高等数学&#10;2027-01-08 14:00 期末考试 @exam"></textarea>
+          <textarea id="impText" rows="4" oninput="studyImportXlsxFile=null;studyImportChaoxingData=null" placeholder="粘贴课程、作业或考试文本（每行一条，可混合），或直接在下方上传 .xlsx / CSV 文件：&#10;高等数学, 周一, 08:00, 09:40, 教A101&#10;2027-01-05 23:59 高数作业第三章 #高等数学&#10;2027-01-08 14:00 期末考试 @exam"></textarea>
           <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center;">
             <input type="file" id="impFile" accept=".xlsx,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain" onchange="handleImportFile(this)" style="font-size:12px;max-width:220px;">
             <select id="impSource" style="font-size:12px;padding:5px 8px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);color:var(--text-primary);">
@@ -4808,6 +4828,7 @@ async function deleteStudyCourse(id) {
    ============================================================ */
 let studyImportPreview = null;
 let studyImportXlsxFile = null;
+let studyImportChaoxingData = null;
 let studyImportIdemKey = '';
 let studyImportSubmitting = false;
 
@@ -4821,6 +4842,7 @@ async function handleImportFile(input) {
   if (!f) return;
   if (f.size > 2 * 1024 * 1024) { showToast('文件请不要超过 2MB', 'error'); input.value = ''; return; }
   const name = String(f.name || '');
+  studyImportChaoxingData = null;
   const status = document.getElementById('impStatus');
   if (/\.xlsx$/i.test(name)) {
     try {
@@ -4855,7 +4877,63 @@ async function handleImportFile(input) {
   input.value = '';
 }
 
+// 学习通只读同步（单次登录、密码不落库；结果复用现有导入预览/确认/撤销管道）
+async function fetchChaoxingSync() {
+  const phone = (document.getElementById('cxPhone')?.value || '').trim();
+  const password = document.getElementById('cxPwd')?.value || '';
+  const consent = !!(document.getElementById('cxConsent')?.checked);
+  const status = document.getElementById('cxStatus');
+  const btn = document.getElementById('cxFetchBtn');
+  if (!/^1[3-9]\d{9}$/.test(phone)) { showToast('请输入 11 位学习通绑定手机号', 'error'); return; }
+  if (!password) { showToast('请输入学习通密码', 'error'); return; }
+  if (!consent) { showToast('请先勾选只读同步授权', 'error'); return; }
+  if (btn) { btn.disabled = true; btn.textContent = '登录拉取中…'; }
+  if (status) status.textContent = '正在登录学习通并读取临期任务，请稍候（最多约 30 秒）…';
+  try {
+    const r = await api('/study/chaoxing/fetch', { method: 'POST', body: { phone, password, consent } });
+    const pwdEl = document.getElementById('cxPwd'); if (pwdEl) pwdEl.value = '';
+    studyImportChaoxingData = { courses: r.courses || [], deadlines: r.deadlines || [], warnings: r.warnings || [] };
+    studyImportXlsxFile = null;
+    const ta = document.getElementById('impText'); if (ta) ta.value = '';
+    const sel = document.getElementById('impSource'); if (sel) sel.value = 'chaoxing';
+    await previewChaoxingSync();
+    const pv = document.getElementById('impPreview');
+    if (pv) pv.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (status) status.textContent = `已拉取 ${studyImportChaoxingData.deadlines.length} 条学习通临期任务，请在下方预览核对后确认导入。`;
+  } catch (e) {
+    if (status) status.textContent = '';
+    showToast((e && e.message) || '学习通同步失败', 'error');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '登录并拉取预览'; }
+  }
+}
+
+async function previewChaoxingSync(termId) {
+  const d0 = studyImportChaoxingData;
+  if (!d0) return;
+  const status = document.getElementById('impStatus');
+  if (status) status.textContent = '解析中…';
+  try {
+    const body = { source: 'chaoxing', courses: d0.courses || [], deadlines: d0.deadlines || [] };
+    if (termId) body.termId = termId;
+    const d = await api('/study/import/preview', { method: 'POST', body });
+    studyImportPreview = d;
+    studyImportIdemKey = '';
+    renderImportPreview(d);
+    if (status) status.textContent = `学习通：识别到 ${d.counts.courses} 门课程、${d.counts.deadlines} 条待办` + (d.warnings && d.warnings.length ? `（${d.warnings[0]}）` : '');
+  } catch (e) {
+    if (status) status.textContent = '';
+    showToast((e && e.message) || '预览失败', 'error');
+  }
+}
+
+function previewStudyImportEx(termId, sheetName) {
+  if (studyImportChaoxingData) return previewChaoxingSync(termId);
+  return previewStudyImport(termId, sheetName);
+}
+
 async function previewStudyImport(termId, sheetName) {
+  studyImportChaoxingData = null;
   const text = (document.getElementById('impText')?.value || '').trim();
   const status = document.getElementById('impStatus');
   const xm = studyImportXlsxFile;
@@ -4900,14 +4978,14 @@ function renderImportPreview(d) {
   const hmText = xm && xm.headerMap ? Object.keys(xm.headerMap).map(k => fieldLabel[k] || k).join('、') : '';
   const xlsxHtml = xm ? `<div style="font-size:12px;color:var(--text-tertiary);margin-bottom:8px;line-height:1.7;">
       Excel：<b style="color:var(--text-secondary);">${escapeHTML(xm.fileName || '')}</b>
-      · 工作表 <select id="impSheet" onchange="previewStudyImport(null, this.value)" style="font-size:12px;padding:3px 6px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);color:var(--text-primary);">${(xm.sheets || []).map(s => `<option value="${escapeHTML(s.name)}" ${s.name === xm.sheetName ? 'selected' : ''}>${escapeHTML(s.name)}${s.type === 'unknown' ? '（未识别）' : ''}</option>`).join('')}</select>
+      · 工作表 <select id="impSheet" onchange="previewStudyImportEx(null, this.value)" style="font-size:12px;padding:3px 6px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);color:var(--text-primary);">${(xm.sheets || []).map(s => `<option value="${escapeHTML(s.name)}" ${s.name === xm.sheetName ? 'selected' : ''}>${escapeHTML(s.name)}${s.type === 'unknown' ? '（未识别）' : ''}</option>`).join('')}</select>
       · 识别为 <b style="color:var(--text-secondary);">${escapeHTML(sheetTypeText)}</b>
       ${xm.headerRow ? `（表头第 ${Number(xm.headerRow) || 1} 行${hmText ? '：' + escapeHTML(hmText) : ''}）` : ''}
       ${(xm.warnings || []).length ? `<div style="color:var(--amber,#d97706);margin-top:4px;">${(xm.warnings || []).map(w => escapeHTML(w)).join('；')}</div>` : ''}
     </div>` : '';
   const termHtml = `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;font-size:12px;">
       <span>学期：</span>
-      <select id="impTerm" onchange="if(this.value && this.value!==(studyImportPreview&&studyImportPreview.term&&studyImportPreview.term.termId)) previewStudyImport(this.value)" style="font-size:12px;padding:4px 8px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);color:var(--text-primary);">
+      <select id="impTerm" onchange="if(this.value && this.value!==(studyImportPreview&&studyImportPreview.term&&studyImportPreview.term.termId)) previewStudyImportEx(this.value)" style="font-size:12px;padding:4px 8px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);color:var(--text-primary);">
         ${cands.map(x => `<option value="${escapeHTML(x.id)}" ${x.id === term.termId ? 'selected' : ''}>${escapeHTML(x.name || x.id)}</option>`).join('')}
       </select>
       <span style="color:var(--text-tertiary);">${escapeHTML(srcText)}${escapeHTML(confText)}</span>
@@ -4990,6 +5068,7 @@ async function commitStudyImport() {
       if (st) st.textContent = '导入完成。下一步：在下方「日历订阅」点「管理订阅」生成链接，手机日历会自动同步。';
       studyImportPreview = null;
       studyImportXlsxFile = null;
+      studyImportChaoxingData = null;
       studyImportIdemKey = '';
       loadStudy();
       loadImportBatches();
