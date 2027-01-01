@@ -3372,11 +3372,21 @@ async function api(url, opts) {
         headers['Content-Type'] = 'application/json';
       }
       const res = await fetch(API_BASE + url, Object.assign({}, opts, { headers, body }));
-      if (res.status === 401) { logout(); throw new Error('登录已过期'); }
+      if (res.status === 401) {
+        let errBody = null;
+        try { errBody = await res.json(); } catch (_) {}
+        // 401 只代表 AG 自身登录态失效；带业务 code 的第三方错误不得把用户误踢回登录页
+        if (!errBody || !errBody.code) logout();
+        const authErr = new Error((errBody && errBody.message) || '登录已过期');
+        authErr.status = 401;
+        authErr.code = (errBody && errBody.code) || '';
+        throw authErr;
+      }
       if (!res.ok) {
         let errorMsg = 'HTTP ' + res.status;
-        try { const e = await res.json(); if (e && e.message) errorMsg = e.message; } catch (_) {}
-        const err = new Error(errorMsg); err.status = res.status; throw err;
+        let errCode = '';
+        try { const e = await res.json(); if (e && e.message) errorMsg = e.message; if (e && e.code) errCode = e.code; } catch (_) {}
+        const err = new Error(errorMsg); err.status = res.status; err.code = errCode; throw err;
       }
       const data = await res.json();
       // 3) 写操作成功后清缓存（含所有同用户 GET 缓存的该资源前缀）
@@ -4901,8 +4911,12 @@ async function fetchChaoxingSync() {
     if (pv) pv.scrollIntoView({ behavior: 'smooth', block: 'center' });
     if (status) status.textContent = `已拉取 ${studyImportChaoxingData.deadlines.length} 条学习通临期任务，请在下方预览核对后确认导入。`;
   } catch (e) {
-    if (status) status.textContent = '';
-    showToast((e && e.message) || '学习通同步失败', 'error');
+    const msg = (e && e.message) || '学习通同步失败';
+    const code = (e && e.code) || '';
+    if (status) status.textContent = code === 'INVALID_CREDENTIALS'
+      ? msg + '；核对后重试，或改用下方手动粘贴 / 上传 Excel。'
+      : msg + '；可改用下方手动导入。';
+    showToast(msg, 'error');
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = '登录并拉取预览'; }
   }

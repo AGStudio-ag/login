@@ -22,7 +22,9 @@ class ChaoxingError extends Error {
   constructor(code, message, status = 400) {
     super(message);
     this.code = code;
-    this.status = status;
+    // 401 只保留给 AG 自身鉴权失败；学习通等第三方业务失败一律降到 400，
+    // 否则前端统一 401 处理会把用户误踢回登录页
+    this.status = status === 401 ? 400 : status;
   }
 }
 
@@ -73,7 +75,7 @@ function classifyLoginError(msg) {
   const s = String(msg || '');
   if (/验证码|verify|vcode|图形/i.test(s)) return ['CAPTCHA_REQUIRED', '学习通要求验证码，请稍后再试或改用手动导入'];
   if (/双因子|二次|two.?factor|独立密码/i.test(s)) return ['TWO_FACTOR_REQUIRED', '学习通开启了二次验证，请改用手动导入'];
-  if (/密码|账号|手机号|用户|不存在|错误/i.test(s)) return ['INVALID_CREDENTIALS', '学习通手机号或密码不正确'];
+  if (/密码|账号|手机号|用户|不存在|错误/i.test(s)) return ['INVALID_CREDENTIALS', '学习通手机号或密码不正确（请确认是学习通绑定的手机号与登录密码，不是学号或统一身份认证密码）'];
   if (/频繁|多次|锁定|风控/i.test(s)) return ['LOGIN_RATE_LIMIT', '学习通登录过于频繁，请稍后再试'];
   return ['LOGIN_FAILED', '学习通登录失败，请稍后重试或改用手动导入'];
 }
@@ -127,7 +129,7 @@ async function loginOnce(phone, password) {
   try { data = await loginRes.json(); } catch (e) { data = null; }
   if (!data || !data.status) {
     const [code, message] = classifyLoginError(data && (data.msg2 || data.msg));
-    throw new ChaoxingError(code, message, code === 'INVALID_CREDENTIALS' ? 401 : 400);
+    throw new ChaoxingError(code, message, 400);
   }
   if (data.containTwoFactorLogin) {
     throw new ChaoxingError('TWO_FACTOR_REQUIRED', '学习通开启了二次验证，请改用手动导入', 400);
@@ -146,7 +148,7 @@ function parseRecommendedTasks(payload) {
   }
   if (!raw || typeof raw !== 'object' || raw.code !== 0 || !raw.data) {
     const msg = String((raw && (raw.msg || raw.message)) || '');
-    if (/未登录|登录|失效/i.test(msg)) throw new ChaoxingError('SESSION_EXPIRED', '学习通登录已失效，请重新授权', 401);
+    if (/未登录|登录|失效/i.test(msg)) throw new ChaoxingError('SESSION_EXPIRED', '学习通登录已失效，请重新授权', 400);
     throw new ChaoxingError('PLAN_FAILED', '学习通任务读取失败，请稍后重试或改用手动导入', 502);
   }
   const tasks = Array.isArray(raw.data.allNearTasks) ? raw.data.allNearTasks : [];
@@ -181,7 +183,7 @@ async function fetchCoursesAndTasks(cookie) {
   if (!res.ok) throw new ChaoxingError('PLAN_HTTP', '学习通任务读取失败，请稍后重试或改用手动导入', 502);
   const text = await res.text();
   if (/^<!doctype|<html|扫码登录|用户登录/i.test(text.trim().slice(0, 400))) {
-    throw new ChaoxingError('SESSION_EXPIRED', '学习通登录已失效，请重新授权', 401);
+    throw new ChaoxingError('SESSION_EXPIRED', '学习通登录已失效，请重新授权', 400);
   }
   const deadlines = parseRecommendedTasks(text);
   return {

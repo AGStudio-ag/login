@@ -3822,7 +3822,8 @@ app.post('/api/study/chaoxing/fetch', authMiddleware, async (req, res) => {
     const r = await chaoxingService.syncReadOnly({ phone: b.phone, password: b.password });
     res.json({ success: true, source: 'chaoxing', courses: r.courses || [], deadlines: r.deadlines || [], warnings: r.warnings || [], fetchedAt: r.fetchedAt });
   } catch (e) {
-    res.status(Number(e && e.status) || 400).json({
+    const status = Number(e && e.status) || 400;
+    res.status(status === 401 ? 400 : status).json({
       success: false,
       code: (e && e.code) || 'CHAOXING_FAILED',
       message: (e && e.message) || '学习通同步失败'
