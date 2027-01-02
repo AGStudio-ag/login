@@ -1421,15 +1421,28 @@
             <div class="form-group"><label>每人奖励会员天数</label><input type="number" id="inviteRewardDays" value="10" min="1" max="365"></div>
             <button class="btn btn-primary" onclick="saveInviteReward()"><i class="fas fa-save"></i> 保存奖励设置</button>
           </div>
-          <div class="content-card">
-            <div class="card-header"><h3><i class="fas fa-bullhorn"></i> 仪表盘通知设置</h3></div>
-            <div class="form-group"><label>启用通知</label><select id="noticeEnabled"><option value="true">是</option><option value="false">否</option></select></div>
-            <div class="form-group"><label>通知标题</label><input type="text" id="noticeTitleInput"></div>
-            <div class="form-group"><label style="display:flex;align-items:center;justify-content:space-between;">通知内容
-              <button type="button" class="btn btn-outline btn-sm" onclick="aiPolish('noticeContentInput','notice',this)"><i class="fas fa-wand-magic-sparkles"></i> AI 润色</button>
-            </label><textarea id="noticeContentInput" rows="4"></textarea></div>
-            <div class="form-group"><label>通知样式</label><select id="noticeStyle"><option value="info">📘 信息</option><option value="success">✅ 成功</option><option value="warning">⚠️ 警告</option><option value="error">❌ 错误</option></select></div>
-            <button class="btn btn-primary" onclick="saveNoticeConfig()"><i class="fas fa-save"></i> 保存通知设置</button>
+          <div class="content-card span-2">
+            <div class="card-header"><h3><i class="fas fa-bullhorn"></i> 公告管理（公告页 / 弹窗）</h3></div>
+            <p class="hint-text" style="margin-bottom:12px;">置顶公告常驻公告页与首页「新手必读」（最多 6 条，写短句给新手）；普通公告进入历史公告页，可勾选「弹窗」并设置发布后显示几天，用户点「我知道了」标记已读后不再弹窗（可点「重置弹窗」重新提醒）。</p>
+            <div class="form-row">
+              <div class="form-group"><label>标题</label><input type="text" id="annTitle" maxlength="60" placeholder="例：本周六系统维护"></div>
+              <div class="form-group"><label>样式</label><select id="annLevel"><option value="info">信息</option><option value="success">更新 / 成功</option><option value="warning">提醒</option></select></div>
+            </div>
+            <div class="form-group"><label>正文（尽量 1~2 句）</label><textarea id="annContent" rows="2" maxlength="800"></textarea></div>
+            <div class="form-row">
+              <div class="form-group"><label><input type="checkbox" id="annPinned" style="width:auto;margin-right:6px;">置顶（新手必读）</label></div>
+              <div class="form-group"><label>置顶排序（小在前）</label><input type="number" id="annPinnedOrder" min="0" max="99" value="0"></div>
+              <div class="form-group"><label><input type="checkbox" id="annPopup" style="width:auto;margin-right:6px;">弹窗提醒</label></div>
+              <div class="form-group"><label>弹窗显示天数</label><input type="number" id="annPopupDays" min="1" max="30" value="3"></div>
+              <div class="form-group"><label><input type="checkbox" id="annActive" checked style="width:auto;margin-right:6px;">启用</label></div>
+            </div>
+            <div class="chip-row" style="margin-bottom:12px;">
+              <button class="btn btn-primary" onclick="saveAnnouncementAdmin()"><i class="fas fa-save"></i> 保存公告</button>
+              <button class="btn btn-outline" onclick="resetAnnouncementForm()"><i class="fas fa-plus"></i> 新建</button>
+              <button class="btn btn-outline" onclick="loadAnnouncementsAdmin()"><i class="fas fa-sync-alt"></i> 刷新</button>
+              <span id="annAdminMsg" class="hint-text"></span>
+            </div>
+            <div id="annAdminList" class="hint-text">加载中...</div>
           </div>
           <div class="content-card span-2">
             <div class="card-header"><h3><i class="fas fa-flask"></i> 测试账号（会员等级预览）</h3></div>
@@ -4065,16 +4078,10 @@
         const res = await fetch(`${API_BASE}/admin/config`, { headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}` } });
         const data = await res.json();
         if (data.success) {
-          if (data.configs.dashboard_notice) {
-            const notice = data.configs.dashboard_notice;
-            document.getElementById('noticeEnabled').value = notice.enabled ? 'true' : 'false';
-            document.getElementById('noticeTitleInput').value = notice.title || '';
-            document.getElementById('noticeContentInput').value = notice.content || '';
-            document.getElementById('noticeStyle').value = notice.style || 'info';
-          }
           if (data.configs.invite_reward_days) document.getElementById('inviteRewardDays').value = data.configs.invite_reward_days;
           loadAlertChannels();
         }
+        loadAnnouncementsAdmin();
         loadAutoSignDeadline();
         loadTestAccounts();
       } catch (e) {}
@@ -4240,20 +4247,93 @@
       } catch (e) { showToast('网络错误', 'error'); }
     }
 
-    async function saveNoticeConfig() {
-      const value = {
-        enabled: document.getElementById('noticeEnabled').value === 'true',
-        title: document.getElementById('noticeTitleInput').value,
-        content: document.getElementById('noticeContentInput').value,
-        style: document.getElementById('noticeStyle').value
-      };
+    // ========== 公告管理（公告页 / 弹窗） ==========
+    let annAdminItems = [];
+    let annAdminEditingId = '';
+    function escAnn(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+    async function loadAnnouncementsAdmin() {
+      const box = document.getElementById('annAdminList');
       try {
-        const res = await fetch(`${API_BASE}/admin/config/dashboard_notice`, {
-          method: 'PUT', headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ value })
-        });
-        if ((await res.json()).success) showToast('通知设置已保存', 'success');
-        else showToast('保存失败', 'error');
+        const res = await fetch(`${API_BASE}/admin/announcements`, { headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}` } });
+        const d = await res.json();
+        if (!d.success) { if (box) box.textContent = d.message || '加载失败'; return; }
+        annAdminItems = d.items || [];
+        renderAnnouncementsAdmin();
+      } catch (e) { if (box) box.textContent = '加载失败'; }
+    }
+    function renderAnnouncementsAdmin() {
+      const box = document.getElementById('annAdminList'); if (!box) return;
+      if (!annAdminItems.length) { box.innerHTML = '<p class="hint-text">暂无公告</p>'; return; }
+      box.innerHTML = annAdminItems.map(a => `<div style="display:flex;gap:10px;align-items:flex-start;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);">
+        <div style="min-width:0;">
+          <div style="font-weight:600;color:var(--ink);font-size:13px;">${a.pinned ? '<span style="color:#2563eb;">[置顶' + escAnn(a.pinnedOrder) + ']</span> ' : ''}${escAnn(a.title)} ${a.active ? '' : '<span style="color:#94a3b8;">（已停用）</span>'}</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:3px;line-height:1.6;">${escAnn(a.content)}</div>
+          <div style="font-size:11px;color:#94a3b8;margin-top:4px;">${a.pinned ? '置顶' : (a.popup ? '弹窗 ' + a.popupDays + ' 天（' + (a.popupActive ? '弹窗中' : '已过期/不再弹') + '）' : '仅历史')} · 已读 ${a.readCount || 0} 人 · 发布 ${escAnn(String(a.publishAt || '').slice(0, 10))}</div>
+        </div>
+        <div style="display:flex;gap:6px;flex:none;flex-wrap:wrap;justify-content:flex-end;">
+          <button class="btn btn-outline btn-sm" onclick="editAnnouncementAdmin('${a.id}')">编辑</button>
+          <button class="btn btn-outline btn-sm" onclick="republishAnnouncementAdmin('${a.id}')">重置弹窗</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteAnnouncementAdmin('${a.id}')">删除</button>
+        </div>
+      </div>`).join('');
+    }
+    function resetAnnouncementForm() {
+      annAdminEditingId = '';
+      const val = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+      const chk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = v; };
+      val('annTitle', ''); val('annContent', ''); val('annLevel', 'info');
+      val('annPinnedOrder', 0); val('annPopupDays', 3);
+      chk('annPinned', false); chk('annPopup', false); chk('annActive', true);
+      const msg = document.getElementById('annAdminMsg'); if (msg) msg.textContent = '';
+    }
+    function editAnnouncementAdmin(id) {
+      const a = annAdminItems.find(x => x.id === id); if (!a) return;
+      annAdminEditingId = id;
+      const val = (id2, v) => { const el = document.getElementById(id2); if (el) el.value = v; };
+      const chk = (id2, v) => { const el = document.getElementById(id2); if (el) el.checked = v; };
+      val('annTitle', a.title || ''); val('annContent', a.content || ''); val('annLevel', a.level || 'info');
+      val('annPinnedOrder', a.pinnedOrder || 0); val('annPopupDays', a.popupDays || 3);
+      chk('annPinned', !!a.pinned); chk('annPopup', !!a.popup); chk('annActive', a.active !== false);
+      const msg = document.getElementById('annAdminMsg'); if (msg) msg.textContent = '正在编辑：' + a.title;
+      if (window.scrollTo) window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    async function saveAnnouncementAdmin() {
+      const val = id => { const el = document.getElementById(id); return el ? el.value : ''; };
+      const chk = id => { const el = document.getElementById(id); return !!(el && el.checked); };
+      const body = {
+        title: val('annTitle').trim(), content: val('annContent').trim(), level: val('annLevel'),
+        pinned: chk('annPinned'), pinnedOrder: Number(val('annPinnedOrder')) || 0,
+        popup: chk('annPopup'), popupDays: Number(val('annPopupDays')) || 3, active: chk('annActive')
+      };
+      if (!body.title) { showToast('请填写公告标题', 'error'); return; }
+      if (body.pinned) body.popup = false;
+      try {
+        const editing = annAdminEditingId;
+        const url = editing ? `${API_BASE}/admin/announcements/${editing}` : `${API_BASE}/admin/announcements`;
+        const res = await fetch(url, { method: editing ? 'PUT' : 'POST', headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const d = await res.json();
+        if (!d.success) { showToast(d.message || '保存失败', 'error'); return; }
+        showToast(editing ? '公告已更新' : '公告已发布', 'success');
+        resetAnnouncementForm();
+        loadAnnouncementsAdmin();
+      } catch (e) { showToast('网络错误', 'error'); }
+    }
+    async function deleteAnnouncementAdmin(id) {
+      if (!confirm('确定删除这条公告？用户已读记录也会一并清除。')) return;
+      try {
+        const res = await fetch(`${API_BASE}/admin/announcements/${id}`, { method: 'DELETE', headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}` } });
+        const d = await res.json();
+        if (d.success) { showToast('已删除', 'success'); if (annAdminEditingId === id) resetAnnouncementForm(); loadAnnouncementsAdmin(); }
+        else showToast(d.message || '删除失败', 'error');
+      } catch (e) { showToast('网络错误', 'error'); }
+    }
+    async function republishAnnouncementAdmin(id) {
+      if (!confirm('将发布时间重置为现在并清除已读记录（用户会再次看到弹窗）？')) return;
+      try {
+        const res = await fetch(`${API_BASE}/admin/announcements/${id}`, { method: 'PUT', headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ republish: true }) });
+        const d = await res.json();
+        if (d.success) { showToast('已重置，将重新弹窗', 'success'); loadAnnouncementsAdmin(); }
+        else showToast(d.message || '操作失败', 'error');
       } catch (e) { showToast('网络错误', 'error'); }
     }
 

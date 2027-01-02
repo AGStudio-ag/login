@@ -833,6 +833,114 @@ const SystemConfig = mongoose.models.SystemConfig || mongoose.model('SystemConfi
 const InviteLog = mongoose.models.InviteLog || mongoose.model('InviteLog', inviteLogSchema);
 const Feedback = mongoose.models.Feedback || mongoose.model('Feedback', feedbackSchema);
 
+/* ================= 公告中心（置顶公告 + 历史公告 + 弹窗已读） ================= */
+const announcementSchema = new mongoose.Schema({
+  title: { type: String, required: true, trim: true, maxlength: 80 },
+  content: { type: String, default: '', maxlength: 800 },
+  pinned: { type: Boolean, default: false },
+  pinnedOrder: { type: Number, default: 0 },
+  popup: { type: Boolean, default: false },
+  popupDays: { type: Number, default: 3 },
+  level: { type: String, enum: ['info', 'warning', 'success'], default: 'info' },
+  active: { type: Boolean, default: true },
+  publishAt: { type: Date, default: Date.now },
+  expireAt: { type: Date, default: null },
+  createdBy: { type: String, default: '' }
+}, { timestamps: true });
+announcementSchema.index({ active: 1, pinned: 1, pinnedOrder: 1, publishAt: -1 });
+const Announcement = mongoose.models.Announcement || mongoose.model('Announcement', announcementSchema);
+
+const announcementReadSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  announcementId: { type: mongoose.Schema.Types.ObjectId, ref: 'Announcement', required: true, index: true },
+  readAt: { type: Date, default: Date.now }
+}, { timestamps: false });
+announcementReadSchema.index({ userId: 1, announcementId: 1 }, { unique: true });
+const AnnouncementRead = mongoose.models.AnnouncementRead || mongoose.model('AnnouncementRead', announcementReadSchema);
+const ANNOUNCEMENT_PINNED_LIMIT = 6;
+
+function serializeAnnouncement(a, { read = false, now = new Date() } = {}) {
+  const publishAt = a.publishAt || a.createdAt || now;
+  const popupDays = Math.max(1, Math.min(30, Number(a.popupDays) || 3));
+  const popupUntil = new Date(new Date(publishAt).getTime() + popupDays * 86400000);
+  const pinned = !!a.pinned;
+  return {
+    id: String(a._id || a.id || ''),
+    title: a.title || '',
+    content: a.content || '',
+    pinned,
+    pinnedOrder: Number(a.pinnedOrder) || 0,
+    popup: !!a.popup && !pinned,
+    popupDays,
+    popupUntil: popupUntil.toISOString(),
+    popupActive: !!a.popup && !pinned && !!a.active && now < popupUntil,
+    level: ['info', 'warning', 'success'].includes(a.level) ? a.level : 'info',
+    active: a.active !== false,
+    publishAt: new Date(publishAt).toISOString(),
+    expireAt: a.expireAt ? new Date(a.expireAt).toISOString() : null,
+    createdBy: a.createdBy || '',
+    read: !!read
+  };
+}
+
+function normalizeAnnouncementBody(body, isUpdate) {
+  const b = body || {};
+  const out = {};
+  if (!isUpdate || b.title !== undefined) {
+    const t = String(b.title == null ? '' : b.title).trim();
+    if (!t) return { ok: false, message: '请填写公告标题' };
+    if (t.length > 60) return { ok: false, message: '标题最多 60 字' };
+    out.title = t;
+  }
+  if (!isUpdate || b.content !== undefined) {
+    const c = String(b.content == null ? '' : b.content).trim();
+    if (c.length > 800) return { ok: false, message: '正文最多 800 字' };
+    out.content = c;
+  }
+  if (b.pinned !== undefined) out.pinned = !!b.pinned;
+  if (b.pinnedOrder !== undefined) {
+    const n = Number(b.pinnedOrder);
+    out.pinnedOrder = Number.isFinite(n) ? Math.max(0, Math.min(99, Math.round(n))) : 0;
+  }
+  if (b.popup !== undefined) out.popup = !!b.popup;
+  if (b.popupDays !== undefined) {
+    const d = Number(b.popupDays);
+    out.popupDays = Number.isFinite(d) ? Math.max(1, Math.min(30, Math.round(d))) : 3;
+  }
+  if (b.level !== undefined) out.level = ['info', 'warning', 'success'].includes(String(b.level)) ? String(b.level) : 'info';
+  if (b.active !== undefined) out.active = !!b.active;
+  if (b.expireAt !== undefined) {
+    if (b.expireAt === null || b.expireAt === '') out.expireAt = null;
+    else {
+      const d = new Date(b.expireAt);
+      out.expireAt = Number.isFinite(d.getTime()) ? d : null;
+    }
+  }
+  return { ok: true, data: out };
+}
+
+/** 首次启动写入默认公告：3 条置顶（新手必读）+ 1 条弹窗公告（并发调用只执行一次） */
+let announcementSeedPromise = null;
+function ensureAnnouncementsSeeded() {
+  if (!announcementSeedPromise) {
+    announcementSeedPromise = (async () => {
+      const count = await Announcement.estimatedDocumentCount();
+      if (count > 0) return;
+      await Announcement.insertMany([
+        { title: '欢迎使用 AG 智能考勤', content: '自动签到每天 21:35 运行，失败会在 21:50、22:20 自动补签；手动签到在首页。', pinned: true, pinnedOrder: 1, level: 'info', popup: false },
+        { title: '怎么收到通知', content: '在「自动签到 → 签到结果通知设置」绑定微信或验证邮箱；微信需在 WxPusher 服务号「推送渠道」开启「公众号提醒」。', pinned: true, pinnedOrder: 2, level: 'info', popup: false },
+        { title: '学习中心怎么用', content: '在「学习中心」导入课表、作业和考试；首页会汇总今日安排，还能订阅日历。', pinned: true, pinnedOrder: 3, level: 'info', popup: false },
+        { title: '公告页上线 & 微信通知恢复', content: '新增公告页：置顶为新手必读，历史公告随时可查。微信通知已支持 WxPusher 公众号提醒（分批开放），在服务号「推送渠道」开启即可。', pinned: false, popup: true, popupDays: 5, level: 'success' }
+      ]);
+      console.log('✅ 已写入默认公告');
+    })().catch(e => {
+      announcementSeedPromise = null;
+      console.error('默认公告初始化失败:', e.message);
+    });
+  }
+  return announcementSeedPromise;
+}
+
 /* 校历截止日反馈：学期会员发现实际放假晚于本站校历时可提交，用于自动校正本人到期日与校历 */
 const calendarFeedbackSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
@@ -2743,6 +2851,142 @@ app.get('/api/notice/vip', authMiddleware, async (req, res) => {
       success: true,
       notice: config?.value || { enabled: false, title: '', content: '', style: 'info' }
     });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// ============ 公告中心（用户端：置顶公告 + 历史公告 + 弹窗未读） ============
+app.get('/api/announcements', authMiddleware, async (req, res) => {
+  try {
+    const now = new Date();
+    const items = await Announcement.find({
+      active: true,
+      publishAt: { $lte: now },
+      $or: [{ expireAt: null }, { expireAt: { $gt: now } }]
+    }).sort({ pinned: -1, pinnedOrder: 1, publishAt: -1 }).limit(100).lean();
+    const ids = items.map(a => a._id);
+    const reads = ids.length
+      ? await AnnouncementRead.find({ userId: req.user._id, announcementId: { $in: ids } }).select('announcementId').lean()
+      : [];
+    const readSet = new Set(reads.map(r => String(r.announcementId)));
+    const out = items.map(a => serializeAnnouncement(a, { read: readSet.has(String(a._id)), now }));
+    const pinned = out.filter(a => a.pinned).map(a => ({ ...a, read: true }));
+    const history = out.filter(a => !a.pinned);
+    const popups = history.filter(a => a.popup && !a.read && now < new Date(a.popupUntil));
+    res.json({ success: true, pinned, history, popups, unread: history.filter(a => !a.read).length });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+app.post('/api/announcements/:id/read', authMiddleware, async (req, res) => {
+  try {
+    const id = String(req.params.id || '');
+    if (!mongoose.Types.ObjectId.isValid(id)) return res.status(400).json({ success: false, message: '公告不存在' });
+    await AnnouncementRead.updateOne(
+      { userId: req.user._id, announcementId: id },
+      { $setOnInsert: { readAt: new Date() } },
+      { upsert: true }
+    );
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+app.post('/api/announcements/read-all', authMiddleware, async (req, res) => {
+  try {
+    const now = new Date();
+    const items = await Announcement.find({
+      active: true,
+      pinned: false,
+      publishAt: { $lte: now },
+      $or: [{ expireAt: null }, { expireAt: { $gt: now } }]
+    }).select('_id').lean();
+    if (items.length) {
+      await AnnouncementRead.bulkWrite(items.map(a => ({
+        updateOne: {
+          filter: { userId: req.user._id, announcementId: a._id },
+          update: { $setOnInsert: { readAt: now } },
+          upsert: true
+        }
+      })), { ordered: false });
+    }
+    res.json({ success: true, count: items.length });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// 管理端：公告 CRUD（置顶公告最多 6 条；普通公告可设弹窗与展示天数）
+app.get('/api/admin/announcements', adminMiddleware, async (req, res) => {
+  try {
+    const now = new Date();
+    const items = await Announcement.find({}).sort({ pinned: -1, pinnedOrder: 1, publishAt: -1 }).limit(200).lean();
+    const counts = await AnnouncementRead.aggregate([{ $group: { _id: '$announcementId', n: { $sum: 1 } } }]);
+    const cmap = new Map(counts.map(c => [String(c._id), c.n]));
+    res.json({
+      success: true,
+      items: items.map(a => ({ ...serializeAnnouncement(a, { now }), readCount: cmap.get(String(a._id)) || 0 })),
+      pinnedLimit: ANNOUNCEMENT_PINNED_LIMIT
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+app.post('/api/admin/announcements', adminMiddleware, async (req, res) => {
+  try {
+    const norm = normalizeAnnouncementBody(req.body, false);
+    if (!norm.ok) return res.status(400).json({ success: false, message: norm.message });
+    if (norm.data.pinned) {
+      const n = await Announcement.countDocuments({ pinned: true, active: true });
+      if (n >= ANNOUNCEMENT_PINNED_LIMIT) {
+        return res.status(400).json({ success: false, message: `置顶公告最多 ${ANNOUNCEMENT_PINNED_LIMIT} 条，请先取消一条置顶` });
+      }
+    }
+    const doc = await Announcement.create({ ...norm.data, createdBy: req.user.studentId || '' });
+    res.json({ success: true, item: serializeAnnouncement(doc.toObject(), { now: new Date() }) });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+app.put('/api/admin/announcements/:id', adminMiddleware, async (req, res) => {
+  try {
+    const id = String(req.params.id || '');
+    if (!mongoose.Types.ObjectId.isValid(id)) return res.status(400).json({ success: false, message: '公告不存在' });
+    const existing = await Announcement.findById(id);
+    if (!existing) return res.status(404).json({ success: false, message: '公告不存在' });
+    const norm = normalizeAnnouncementBody(req.body, true);
+    if (!norm.ok) return res.status(400).json({ success: false, message: norm.message });
+    const data = norm.data;
+    const willPin = data.pinned !== undefined ? data.pinned : existing.pinned;
+    if (willPin) {
+      const n = await Announcement.countDocuments({ _id: { $ne: id }, pinned: true, active: true });
+      if (n >= ANNOUNCEMENT_PINNED_LIMIT) {
+        return res.status(400).json({ success: false, message: `置顶公告最多 ${ANNOUNCEMENT_PINNED_LIMIT} 条，请先取消一条置顶` });
+      }
+    }
+    const republish = !!(req.body && req.body.republish === true);
+    if (republish) data.publishAt = new Date();
+    await Announcement.updateOne({ _id: id }, { $set: data });
+    if (republish) await AnnouncementRead.deleteMany({ announcementId: id });
+    const fresh = await Announcement.findById(id).lean();
+    res.json({ success: true, item: serializeAnnouncement(fresh, { now: new Date() }) });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+app.delete('/api/admin/announcements/:id', adminMiddleware, async (req, res) => {
+  try {
+    const id = String(req.params.id || '');
+    if (!mongoose.Types.ObjectId.isValid(id)) return res.status(400).json({ success: false, message: '公告不存在' });
+    await Announcement.deleteOne({ _id: id });
+    await AnnouncementRead.deleteMany({ announcementId: id });
+    res.json({ success: true });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -9078,6 +9322,7 @@ initSystemConfig()
   .then(() => migrateAutoSignDaily())
   .then(() => migrateNotifyDefaults())
   .then(() => ensureCouponsSeeded())
+  .then(() => ensureAnnouncementsSeeded())
   .catch(err => {
     console.error('❌ 系统配置初始化失败:', err.message);
   });
@@ -9090,4 +9335,5 @@ mongoose.connection.on('connected', () => {
   migrateAutoSignDaily().catch(err => console.error('自动签到每日迁移失败:', err.message));
   migrateNotifyDefaults().catch(err => console.error('通知默认值迁移失败:', err.message));
   ensureCouponsSeeded().catch(err => console.error('优惠码初始化失败:', err.message));
+  ensureAnnouncementsSeeded().catch(err => console.error('默认公告初始化失败:', err.message));
 });

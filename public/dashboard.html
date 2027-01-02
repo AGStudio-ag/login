@@ -1527,6 +1527,31 @@ body.dark #page-dashboard .invite-hero{background:linear-gradient(135deg,#151923
 .data-retry{ padding:9px 12px; margin-bottom:10px; font-size:12px; }
 .data-retry button{ min-height:44px; padding:0 14px; }
 
+/* ---------- 公告中心 ---------- */
+.ann-pin{ display:flex; gap:10px; padding:9px 0; border-bottom:1px dashed var(--border); }
+.ann-pin:last-child{ border-bottom:none; padding-bottom:0; }
+.ann-pin__dot{ width:6px; height:6px; border-radius:50%; background:var(--blue); margin-top:7px; flex:none; }
+.ann-pin__title{ font-size:14px; font-weight:600; color:var(--text-primary); margin:0 0 2px; line-height:1.5; }
+.ann-pin__text{ font-size:13px; color:var(--text-secondary); line-height:1.6; white-space:pre-line; margin:0; }
+.ann-item{ border:1px solid var(--border); border-radius:12px; margin-bottom:8px; background:var(--surface); overflow:hidden; }
+.ann-item summary{ list-style:none; cursor:pointer; display:flex; align-items:center; gap:8px; padding:11px 12px; font-size:13px; font-weight:600; color:var(--text-primary); }
+.ann-item summary::-webkit-details-marker{ display:none; }
+.ann-item summary::after{ content:'▾'; margin-left:auto; color:var(--text-tertiary); font-size:12px; transition:transform .15s; flex:none; }
+.ann-item[open] summary::after{ transform:rotate(180deg); }
+.ann-item__date{ font-size:11px; font-weight:400; color:var(--text-tertiary); margin-left:auto; flex:none; }
+.ann-item__body{ padding:0 12px 12px; font-size:13px; color:var(--text-secondary); line-height:1.7; white-space:pre-line; }
+.ann-unread{ width:6px; height:6px; border-radius:50%; background:var(--heart); flex:none; }
+.ann-empty{ font-size:13px; color:var(--text-tertiary); padding:8px 0; }
+.ann-item.ann-level-warning, .ann-pin.ann-level-warning{ border-left:3px solid var(--amber); }
+.ann-item.ann-level-success, .ann-pin.ann-level-success{ border-left:3px solid var(--green); }
+.ann-item.ann-level-info, .ann-pin.ann-level-info{ border-left:3px solid var(--blue); }
+.ann-pin.ann-level-warning, .ann-pin.ann-level-success, .ann-pin.ann-level-info{ padding-left:10px; }
+.ann-popup-tag{ display:inline-block; font-size:11px; font-weight:600; color:var(--blue); background:var(--blue-subtle); padding:2px 8px; border-radius:999px; margin-bottom:8px; }
+#annPopupModal .modal{ max-width:380px; }
+details.wx-guide{ margin:0 0 12px; font-size:12px; color:var(--text-tertiary); }
+details.wx-guide summary{ cursor:pointer; color:var(--text-secondary); font-weight:500; padding:2px 0; }
+details.wx-guide .wx-guide__body{ margin-top:6px; line-height:1.7; }
+
 /* ---------- 2. Hero 重整：主信息突出、次信息收敛、底部不被裁 ---------- */
 #page-dashboard .hero{ padding:22px 24px 24px; }
 /* 问候语：更大更明确，成为视觉起点 */
@@ -1960,6 +1985,7 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
       <button class="side-item active" data-nav="dashboard"><svg class="ico"><use href="#i-home"/></svg> 首页</button>
       <button class="side-item" data-nav="subscriptions"><svg class="ico"><use href="#i-calendar"/></svg> 自动签到</button>
       <button class="side-item" data-nav="study"><svg class="ico"><use href="#i-list"/></svg> 学习中心</button>
+      <button class="side-item" data-nav="announcements"><svg class="ico"><use href="#i-bullhorn"/></svg> 公告 <span class="nav-dot hidden" id="announceDot" aria-label="有未读公告"></span></button>
       <button class="side-item" data-nav="profile"><svg class="ico"><use href="#i-user"/></svg> 我的</button>
 
       <div class="side-group-label">更多</div>
@@ -2020,7 +2046,7 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
         <button id="noticeBannerGo" class="hidden" onclick="goPage('subscriptions')">去关闭自动签到</button>
         <button onclick="closeNoticeBanner()">关闭</button>
       </div>
-      <!-- 公告区（置顶） -->
+      <!-- 旧版公告卡片（已由公告中心取代，保留隐藏避免旧脚本报错） -->
       <div id="noticeCard" class="card hidden" style="margin-bottom:14px;border-left:4px solid var(--blue);">
         <h2 class="card-heading" id="noticeTitle"></h2>
         <div id="noticeContent"></div>
@@ -2028,6 +2054,7 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
       <!-- ================= 首页 ================= -->
       <div id="page-dashboard" class="page active">
         <div id="vipNoticeBanner"></div>
+        <div id="homeAnnCard" class="card hidden" style="margin-bottom:14px;border-left:4px solid var(--blue);"></div>
 
         <div class="hero">
           <div class="hud-fx" aria-hidden="true">
@@ -2314,12 +2341,13 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
         <!-- ================= 签到结果通知设置（微信/邮件 × 仅失败/总是）================= -->
         <div class="card" style="margin-top:16px;">
           <h2 class="card-heading"><svg class="ico" style="color:var(--blue);"><use href="#i-calendar"/></svg> 签到结果通知设置</h2>
-          <p style="font-size:13px;color:var(--text-secondary);margin:0 0 8px;">
-            微信通知走 <strong>WxPusher 服务号</strong>：绑定后关注服务号，在「推送渠道」里开启「公众号提醒」即可直接在微信收到（官方分批开放，无需安装 App；暂未开放的账号可安装 WxPusher APP 接收）。
+          <p style="font-size:13px;color:var(--text-secondary);margin:0 0 4px;">
+            绑定后关注 <strong>WxPusher 服务号</strong>，开启「公众号提醒」即可在微信收到；未开放可装 APP 或改用邮箱。
           </p>
-          <p style="font-size:12px;color:var(--text-tertiary);margin:0 0 14px;">
-            公众号渠道每人每日 10 条提醒额度（北京时间 0 点重置，发送失败也计入）；重要提醒建议同时开启邮箱兜底。
-          </p>
+          <details class="wx-guide" style="margin:0 0 14px;">
+            <summary>微信提醒怎么设置？</summary>
+            <div class="wx-guide__body">① 扫码绑定；② 微信关注「WxPusher」服务号；③ 服务号「推送渠道」开启「公众号提醒」（官方分批开放，无需装 App）；④ 没找到入口就装 WxPusher APP。公众号渠道每人每日 10 条额度（0 点重置，失败也计入），重要提醒建议同时开启邮箱。</div>
+          </details>
           <div id="notifySettingsBox">加载中…</div>
           <div id="notifySaveRow" class="hidden" style="margin-top:18px;">
             <button class="btn btn-primary btn-block" onclick="saveNotifySettings()">
@@ -2332,7 +2360,7 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
       <div id="wxQrModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:9999;align-items:center;justify-content:center;">
         <div style="background:#fff;border-radius:16px;padding:22px;max-width:340px;width:92%;text-align:center;">
           <h3 style="margin:0 0 10px;font-size:16px;">微信扫码绑定</h3>
-          <p style="margin:0 0 12px;font-size:13px;color:#64748b;">请用微信扫一扫关注并完成绑定；随后在 <strong>WxPusher 服务号 →「推送渠道」</strong> 开启「公众号提醒」，即可直接在微信里收到通知（分批开放，未开放可安装 <a href="https://wxpusher.zjiecode.com/download/" target="_blank" rel="noopener" style="color:#2563eb;font-weight:600;">WxPusher APP</a>）。iPhone 如提示选择应用，请选「AGbot」。</p>
+          <p style="margin:0 0 10px;font-size:13px;color:#64748b;">微信扫码关注即绑定；在服务号「推送渠道」开启「公众号提醒」即可收到（分批开放，未开放可装 <a href="https://wxpusher.zjiecode.com/download/" target="_blank" rel="noopener" style="color:#2563eb;font-weight:600;">WxPusher APP</a>）。iPhone 选「AGbot」。</p>
           <div id="wxQrImgBox" style="min-height:220px;display:flex;align-items:center;justify-content:center;"></div>
           <p id="wxQrTip" style="margin:12px 0 0;font-size:12px;color:#94a3b8;">正在生成二维码…</p>
           <button class="btn btn-outline" style="margin-top:14px;width:100%;" onclick="closeWxQr()">关闭</button>
@@ -2480,6 +2508,12 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
               <span>二手市场 <span style="font-size:10px;opacity:.6;">（建设中）</span></span>
               <small>校园闲置交易·暂未开放</small>
             </a>
+            <button class="more-item" data-nav="announcements">
+              <svg class="ico" style="color:var(--blue);"><use href="#i-bullhorn"/></svg>
+              <span>公告</span>
+              <small>置顶须知与历史公告</small>
+              <span class="nav-dot hidden" id="announceDotMore" aria-label="有未读公告"></span>
+            </button>
             <button class="more-item" data-nav="faq">
               <svg class="ico" style="color:var(--text-secondary);"><use href="#i-info"/></svg>
               <span>常见问题</span>
@@ -2504,6 +2538,20 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
           <h2 class="card-heading"><svg class="ico" style="color:var(--text-secondary);"><use href="#i-info"/></svg> 帮助</h2>
           <p style="font-size:13px;color:var(--text-secondary);margin:0 0 12px;">第一次使用？跟着引导快速认识签到、打卡和自动签到的入口。</p>
           <button class="btn btn-secondary btn-sm" onclick="startTourReplay()">重新查看新手引导</button>
+        </div>
+      </div>
+
+      <!-- ================= 公告 ================= -->
+      <div id="page-announcements" class="page">
+        <h1 class="page-title">公告</h1>
+        <p class="page-sub">置顶是新手必读，下面是历史公告。</p>
+        <div class="card" style="margin-bottom:14px;border-left:4px solid var(--blue);">
+          <h2 class="card-heading"><svg class="ico" style="color:var(--blue);"><use href="#i-bullhorn"/></svg> 置顶公告</h2>
+          <div id="annPinnedList"><p class="loading">加载中…</p></div>
+        </div>
+        <div class="card">
+          <h2 class="card-heading"><svg class="ico" style="color:var(--text-secondary);"><use href="#i-history"/></svg> 历史公告</h2>
+          <div id="annHistoryList"><p class="loading">加载中…</p></div>
         </div>
       </div>
 
@@ -2638,7 +2686,7 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
             </div>
             <div class="feedback-help__block feedback-help__block--warn">
               <p class="feedback-help__label"><span aria-hidden="true">⚠️</span> 可实时收到管理员回复</p>
-              <p class="feedback-help__warn">要在微信里实时收到回复：关注 <strong>WxPusher 服务号</strong> 后在「推送渠道」开启「公众号提醒」（分批开放；暂未开放或当日额度用尽时，可安装 WxPusher APP 接收）。</p>
+              <p class="feedback-help__warn">想实时收到回复：关注 <strong>WxPusher 服务号</strong>，在「推送渠道」开启「公众号提醒」（分批开放；未开放可装 APP）。</p>
             </div>
             <div class="feedback-help__block"><span aria-hidden="true">👥</span> <strong>QQ 群求助</strong>：扫描下方二维码加入官方交流群，获取人工帮助。<img src="./qq_group_qr.png" alt="QQ 群二维码" loading="lazy" style="display:block;width:100%;max-width:150px;height:auto;margin-top:10px;border-radius:10px;border:1px solid var(--border);"></div>
           </section>
@@ -3140,6 +3188,20 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
   </div>
 </div>
 
+<!-- 公告弹窗：仅普通公告、未读且发布未超过设定天数时弹出；点「我知道了」标记已读后不再显示 -->
+<div class="modal-mask" id="annPopupModal" role="dialog" aria-modal="true" aria-labelledby="annPopupTitle">
+  <div class="modal">
+    <button class="modal-close" type="button" onclick="closeAnnPopup()" aria-label="关闭">&times;</button>
+    <span class="ann-popup-tag" id="annPopupTag">公告</span>
+    <h2 id="annPopupTitle">公告</h2>
+    <div class="modal-note" id="annPopupBody" style="white-space:pre-line;"></div>
+    <div class="modal-actions">
+      <button class="btn btn-primary btn-block" type="button" onclick="ackAnnPopup()">我知道了，不再提示</button>
+      <button class="btn btn-outline btn-block" type="button" onclick="viewAnnouncementsFromPopup()">查看全部公告</button>
+    </div>
+  </div>
+</div>
+
 <!-- 定向感谢弹窗：仅指定用户首次打开显示一次 -->
 <div class="modal-mask" id="giftModal">
   <div class="modal" style="text-align:center;">
@@ -3457,9 +3519,10 @@ function logout() {
    Navigation
    ============================================================ */
 const PAGE_LOADERS = {
-  dashboard: () => { loadStats(); loadActiveSubs(); loadNotice(); loadVipNotice(); loadStudyHome(); api('/feedback/my').then(d => window.fbRefreshDots((d && d.feedbacks) || [])).catch(() => {}); },
+  dashboard: () => { loadStats(); loadActiveSubs(); loadAnnouncements(); loadVipNotice(); loadStudyHome(); api('/feedback/my').then(d => window.fbRefreshDots((d && d.feedbacks) || [])).catch(() => {}); },
   subscriptions: loadAutoSignSetting,
   study: () => { loadStudy(); loadChaoxingSession(); },
+  announcements: loadAnnouncements,
   email: loadEmailStatus,
   profile: loadProfile,
   invite: loadInviteInfo,
@@ -3963,17 +4026,165 @@ async function loadUserInfo() {
 /* ============================================================
    Dashboard
    ============================================================ */
-async function loadNotice() {
+/* ============================================================
+   公告中心：置顶公告（新手必读）+ 历史公告（折叠）+ 弹窗已读
+   ============================================================ */
+let annState = { pinned: [], history: [], popups: [], unread: 0 };
+let annPopupQueue = [];
+let annPopupTries = 0;
+let annPopupAcking = false;
+
+function annFmtDate(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (!Number.isFinite(d.getTime())) return '';
   try {
-    const data = await api('/notice');
-    const card = document.getElementById('noticeCard');
-    if (!card) return;
-    if (!data.success || !data.notice || !data.notice.enabled) { card.classList.add('hidden'); return; }
-    const n = data.notice;
-    document.getElementById('noticeTitle').innerHTML = '<svg class="ico" style="color:var(--blue);"><use href="#i-bullhorn"/></svg> ' + escapeHTML(n.title);
-    document.getElementById('noticeContent').innerHTML = '<div style="font-size:13px;color:var(--text-secondary);line-height:1.6;">' + escapeHTML(n.content) + '</div>';
-    card.classList.remove('hidden');
-  } catch (e) {}
+    return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  } catch (_) { return String(iso).slice(0, 10); }
+}
+function annLevelClass(level) {
+  return level === 'warning' ? 'ann-level-warning' : level === 'success' ? 'ann-level-success' : 'ann-level-info';
+}
+function updateAnnDots() {
+  const hidden = (annState.unread || 0) <= 0;
+  ['announceDot', 'announceDotMore'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.toggle('hidden', hidden);
+  });
+}
+function renderHomeAnnouncements() {
+  const el = document.getElementById('homeAnnCard');
+  if (!el) return;
+  const pinned = annState.pinned || [];
+  if (!pinned.length) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+  el.classList.remove('hidden');
+  el.innerHTML =
+    '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">' +
+      '<h2 class="card-heading" style="margin:0;"><svg class="ico" style="color:var(--blue);"><use href="#i-bullhorn"/></svg> 公告 · 新手必读</h2>' +
+      '<button type="button" class="sb-linkbtn" onclick="goPage(\'announcements\')">全部公告 ›</button>' +
+    '</div>' +
+    pinned.slice(0, 3).map(a =>
+      `<div class="ann-pin ${annLevelClass(a.level)}"><span class="ann-pin__dot"></span><div><div class="ann-pin__title">${escapeHTML(a.title)}</div><p class="ann-pin__text">${escapeHTML(a.content || '')}</p></div></div>`
+    ).join('');
+}
+function renderAnnouncements() {
+  const pinnedEl = document.getElementById('annPinnedList');
+  if (pinnedEl) {
+    const pinned = annState.pinned || [];
+    pinnedEl.innerHTML = pinned.length
+      ? pinned.map(a => `<div class="ann-pin ${annLevelClass(a.level)}"><span class="ann-pin__dot"></span><div><div class="ann-pin__title">${escapeHTML(a.title)}</div><p class="ann-pin__text">${escapeHTML(a.content || '')}</p></div></div>`).join('')
+      : '<div class="ann-empty">暂无置顶公告</div>';
+  }
+  const histEl = document.getElementById('annHistoryList');
+  if (histEl) {
+    const list = annState.history || [];
+    const meta = list.length
+      ? `<span id="annUnreadMeta">共 ${list.length} 条${annState.unread ? ' · ' + annState.unread + ' 条未读' : ''}</span>` +
+        (annState.unread ? '<button type="button" class="sb-linkbtn" onclick="markAllAnnouncementsRead()">全部标为已读</button>' : '')
+      : '<span>暂无历史公告</span>';
+    const head = `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;font-size:12px;color:var(--text-tertiary);">${meta}</div>`;
+    histEl.innerHTML = head + (list.length
+      ? list.map(a => `<details class="ann-item ${annLevelClass(a.level)}" data-ann-id="${escapeAttr(a.id)}" ontoggle="if(this.open) markAnnouncementRead('${escapeAttr(a.id)}')"><summary>${a.read ? '' : '<span class="ann-unread"></span>'}${escapeHTML(a.title)}<span class="ann-item__date">${escapeHTML(annFmtDate(a.publishAt))}</span></summary><div class="ann-item__body">${escapeHTML(a.content || '')}</div></details>`).join('')
+      : '');
+  }
+  renderHomeAnnouncements();
+  updateAnnDots();
+}
+async function loadAnnouncements(opts) {
+  const o = opts && typeof opts === 'object' ? opts : {};
+  try {
+    const d = await api('/announcements');
+    if (!d || !d.success) return;
+    annState = { pinned: d.pinned || [], history: d.history || [], popups: d.popups || [], unread: d.unread || 0 };
+    renderAnnouncements();
+    if (o.popup) queueAnnPopups(annState.popups);
+  } catch (_) {}
+}
+function annOtherModalOpen() {
+  if (typeof tourActive !== 'undefined' && tourActive) return true;
+  if (Array.from(document.querySelectorAll('.modal-mask.show')).some(el => el.id !== 'annPopupModal')) return true;
+  return ['wxQrModal', 'termCalModal'].some(id => {
+    const el = document.getElementById(id);
+    return !!(el && el.style.display && el.style.display !== 'none');
+  });
+}
+function queueAnnPopups(list) {
+  if (!Array.isArray(list) || !list.length) return;
+  annPopupQueue = list.slice();
+  annPopupTries = 0;
+  setTimeout(showNextAnnPopup, 1200);
+}
+function showNextAnnPopup() {
+  const modal = document.getElementById('annPopupModal');
+  if (!annPopupQueue.length) {
+    if (modal) modal.classList.remove('show');
+    return;
+  }
+  if (annOtherModalOpen()) {
+    if (annPopupTries++ < 20) setTimeout(showNextAnnPopup, 1500);
+    return;
+  }
+  annPopupTries = 0;
+  const a = annPopupQueue[0];
+  if (!modal) return;
+  const tag = document.getElementById('annPopupTag');
+  if (tag) tag.textContent = a.level === 'warning' ? '提醒' : a.level === 'success' ? '更新' : '公告';
+  const titleEl = document.getElementById('annPopupTitle');
+  const bodyEl = document.getElementById('annPopupBody');
+  if (titleEl) titleEl.textContent = a.title || '公告';
+  if (bodyEl) bodyEl.textContent = a.content || '';
+  modal.classList.add('show');
+}
+async function ackAnnPopup() {
+  const a = annPopupQueue[0];
+  if (!a || annPopupAcking) return;
+  annPopupAcking = true;
+  try {
+    await api('/announcements/' + encodeURIComponent(a.id) + '/read', { method: 'POST', body: {} });
+    annPopupQueue.shift();
+    annState.popups = annPopupQueue.slice();
+    annState.history = (annState.history || []).map(x => x.id === a.id ? { ...x, read: true } : x);
+    annState.unread = Math.max(0, (annState.unread || 0) - 1);
+    renderAnnouncements();
+  } catch (e) {
+    showToast((e && e.message) || '标记已读失败，请稍后再试', 'error');
+  } finally {
+    annPopupAcking = false;
+  }
+  showNextAnnPopup();
+}
+function closeAnnPopup() {
+  // 关闭不等于已读：本次不再打扰，下次打开仍会提示
+  const modal = document.getElementById('annPopupModal');
+  if (modal) modal.classList.remove('show');
+  annPopupQueue = [];
+}
+function viewAnnouncementsFromPopup() {
+  closeAnnPopup();
+  goPage('announcements');
+}
+async function markAnnouncementRead(id) {
+  const item = (annState.history || []).find(x => x.id === id);
+  if (!item || item.read) return;
+  item.read = true;
+  annState.unread = Math.max(0, (annState.unread || 0) - 1);
+  const el = document.querySelector(`.ann-item[data-ann-id="${id}"]`);
+  if (el) { const dot = el.querySelector('.ann-unread'); if (dot) dot.remove(); }
+  const meta = document.getElementById('annUnreadMeta');
+  if (meta) meta.textContent = `共 ${(annState.history || []).length} 条${annState.unread ? ' · ' + annState.unread + ' 条未读' : ''}`;
+  updateAnnDots();
+  try { await api('/announcements/' + encodeURIComponent(id) + '/read', { method: 'POST', body: {} }); } catch (_) {}
+}
+async function markAllAnnouncementsRead() {
+  try {
+    await api('/announcements/read-all', { method: 'POST', body: {} });
+    annState.history = (annState.history || []).map(x => ({ ...x, read: true }));
+    annState.popups = [];
+    annState.unread = 0;
+    annPopupQueue = [];
+    renderAnnouncements();
+    showToast('已全部标为已读', 'success');
+  } catch (e) { showToast((e && e.message) || '操作失败', 'error'); }
 }
 
 async function loadVipNotice() {
@@ -5831,7 +6042,7 @@ function renderNotifySettings(d) {
       '<button class="btn btn-primary btn-sm" onclick="startWxBind()">绑定微信</button></div></div>';
 
   box.innerHTML = wxRow +
-    '<p style="font-size:12px;color:var(--text-tertiary);margin:-2px 0 12px;line-height:1.6;">微信提醒说明：绑定后在 <strong>WxPusher 服务号</strong> 的「推送渠道」开启「公众号提醒」，即可直接在微信里收到推送（官方分批开放，无需安装 APP；没找到入口时安装 WxPusher APP 也能收）。公众号渠道每人每日 10 条额度（0 点重置，失败也计入），额度用尽当天不再弹微信提醒，重要通知建议同时开启邮箱。</p>' +
+    '<details class="wx-guide" style="margin:-2px 0 12px;"><summary>微信提醒怎么设置？</summary><div class="wx-guide__body">关注「WxPusher」服务号 → 服务号「推送渠道」开启「公众号提醒」（官方分批开放，无需装 App；没找到入口就装 WxPusher APP）。每人每日 10 条额度（0 点重置，失败也计入），重要通知建议同时开启邮箱。</div></details>' +
     '<div class="setting-row"><div class="setting-copy"><strong>邮件</strong><p>' + emailText + '</p></div>' +
     '<label class="toggle"><input type="checkbox" id="ncEmail" ' + (mailOn ? 'checked' : '') + (avail.email ? '' : ' disabled') + '><span class="toggle-track"></span></label></div>' +
     '<div style="margin-top:18px;">' +
@@ -5887,7 +6098,7 @@ async function startWxBind() {
     const d = await api('/user/wxpusher/qrcode');
     if (!d.success) { tip.textContent = d.message || '二维码生成失败'; return; }
     imgBox.innerHTML = '<img src="' + escapeAttr(d.url) + '" alt="微信绑定二维码" style="width:220px;height:220px;border-radius:10px;" />';
-    tip.textContent = '请用微信扫一扫关注并完成绑定；之后在 WxPusher 服务号「推送渠道」开启「公众号提醒」即可在微信收通知（分批开放，未开放可装 WxPusher APP；iPhone 提示选择应用请选「AGbot」；二维码 10 分钟内有效）';
+    tip.textContent = '微信扫码关注即绑定；在服务号「推送渠道」开启「公众号提醒」即可收到通知（分批开放，未开放可装 APP；iPhone 选「AGbot」；10 分钟内有效）';
     if (wxPollTimer) clearInterval(wxPollTimer);
     wxPollTimer = setInterval(pollWxBind, 2000);
   } catch (e) {
@@ -5900,7 +6111,7 @@ async function pollWxBind() {
     const d = await api('/user/wxpusher/status');
     if (d.bound) {
       closeWxQr();
-      alert('✅ 微信绑定成功！下一步：在 WxPusher 服务号「推送渠道」开启「公众号提醒」，即可直接在微信里收到通知（分批开放，未开放可安装 WxPusher APP）。');
+      alert('✅ 微信绑定成功！在 WxPusher 服务号「推送渠道」开启「公众号提醒」，即可在微信收到通知。');
       loadNotifySettings();
       if (document.getElementById('profileAccountBox')) loadProfileAccount();
       return;
@@ -7067,7 +7278,7 @@ function init() {
   initNetTip();
   pomoLoad(); pomoRender(); pomoEnsureTimer();
   bindWeekdayButtons();
-  loadUserInfo(); loadStats(); loadActiveSubs(); loadNotice();
+  loadUserInfo(); loadStats(); loadActiveSubs(); loadAnnouncements({ popup: true });
   renderSponsorCard();
   renderCheckinCard();
   renderKaoyan();
