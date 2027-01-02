@@ -2346,12 +2346,9 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
         <!-- ================= 签到结果通知设置（微信/邮件 × 仅失败/总是）================= -->
         <div class="card" style="margin-top:16px;">
           <h2 class="card-heading"><svg class="ico" style="color:var(--blue);"><use href="#i-calendar"/></svg> 签到结果通知设置</h2>
-          <p style="font-size:13px;color:var(--text-secondary);margin:0 0 4px;">
-            绑定后关注 <strong>WxPusher 服务号</strong>，开启「公众号提醒」即可在微信收到；未开放可装 APP 或改用邮箱。
-          </p>
-          <details class="wx-guide" style="margin:0 0 14px;">
+          <details class="wx-guide" style="margin:0 0 12px;">
             <summary>微信提醒怎么设置？</summary>
-            <div class="wx-guide__body">① 扫码绑定；② 微信关注「WxPusher」服务号；③ 服务号「推送渠道」开启「公众号提醒」（官方分批开放，无需装 App）；④ 没找到入口就装 WxPusher APP。公众号渠道每人每日 10 条额度（0 点重置，失败也计入），重要提醒建议同时开启邮箱。</div>
+            <div class="wx-guide__body">① 下方扫码绑定；② 微信关注「WxPusher」服务号；③ 在服务号「推送渠道」开启「公众号提醒」。没看到入口就安装 WxPusher APP。每人每日 10 条提醒额度，重要通知建议同时开启邮箱。</div>
           </details>
           <div id="notifySettingsBox">加载中…</div>
           <div id="notifySaveRow" class="hidden" style="margin-top:18px;">
@@ -6046,7 +6043,6 @@ function renderNotifySettings(d) {
       '<button class="btn btn-primary btn-sm" onclick="startWxBind()">绑定微信</button></div></div>';
 
   box.innerHTML = wxRow +
-    '<details class="wx-guide" style="margin:-2px 0 12px;"><summary>微信提醒怎么设置？</summary><div class="wx-guide__body">关注「WxPusher」服务号 → 服务号「推送渠道」开启「公众号提醒」（官方分批开放，无需装 App；没找到入口就装 WxPusher APP）。每人每日 10 条额度（0 点重置，失败也计入），重要通知建议同时开启邮箱。</div></details>' +
     '<div class="setting-row"><div class="setting-copy"><strong>邮件</strong><p>' + emailText + '</p></div>' +
     '<label class="toggle"><input type="checkbox" id="ncEmail" ' + (mailOn ? 'checked' : '') + (avail.email ? '' : ' disabled') + '><span class="toggle-track"></span></label></div>' +
     '<div style="margin-top:18px;">' +
