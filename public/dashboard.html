@@ -1918,6 +1918,246 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
 .holiday-tip > svg{ flex:0 0 auto; margin-top:2px; }
 .holiday-tip button{ flex:0 0 auto; margin-left:auto; padding:5px 12px; border:1px solid #fcd34d !important; border-radius:var(--radius-sm); color:#b45309 !important; background:#fff !important; font-size:12px; cursor:pointer; }
 .holiday-tip #noticeBannerGo{ background:#d97706 !important; color:#fff !important; border-color:#d97706 !important; font-weight:600; }
+
+/* ============================================================
+   v5 · 视觉系统刷新（2027-01-02）
+   统一中性色与层级：更轻的描边、克制的投影、紧凑首屏、更少噪音
+   ============================================================ */
+:root{
+  --bg:#f5f6f8;
+  --surface:#ffffff;
+  --surface-hover:#f2f4f7;
+  --border:#e8eaef;
+  --border-dark:#d5d9e2;
+  --text-primary:#0c0d12;
+  --text-secondary:#5b6170;
+  --text-tertiary:#9aa1ae;
+  --radius-sm:8px;
+  --radius-md:12px;
+  --radius-lg:18px;
+  --shadow-sm:0 1px 2px rgba(16,24,40,.04);
+  --shadow-md:0 10px 30px -18px rgba(16,24,40,.25);
+  --shadow-card:0 1px 2px rgba(16,24,40,.04), 0 12px 28px -24px rgba(16,24,40,.28);
+}
+body.dark{
+  --bg:#08090c;
+  --surface:#111318;
+  --surface-hover:#191c23;
+  --border:#222631;
+  --border-dark:#303645;
+  --text-primary:#f3f4f6;
+  --text-secondary:#a8afbd;
+  --text-tertiary:#6e7686;
+  --blue:#60a5fa; --blue-subtle:rgba(96,165,250,.14);
+  --green:#34d399; --green-subtle:rgba(52,211,153,.12);
+  --amber:#fbbf24; --amber-subtle:rgba(251,191,36,.12);
+  --red:#f87171; --red-subtle:rgba(248,113,113,.12);
+  --purple:#a78bfa; --purple-subtle:rgba(167,139,250,.12);
+  --pink:#f472b6; --pink-subtle:rgba(244,114,182,.12);
+  --shadow-card:0 1px 2px rgba(0,0,0,.45), 0 14px 32px -22px rgba(0,0,0,.85);
+}
+body.dark #page-dashboard{
+  --q-ink:#f3f4f6; --q-muted:#a8afbd; --q-faint:#6e7686; --q-line:#222631;
+  --q-accent:#60a5fa; --q-accent-soft:rgba(96,165,250,.12);
+}
+body{background:var(--bg);color:var(--text-primary);font-size:14px;-webkit-font-smoothing:antialiased}
+
+/* ---------- 外壳：顶栏 / 侧栏 ---------- */
+.topbar{
+  height:56px;padding:0 24px;padding-inline:max(24px, calc((100% - 1040px) / 2 + 28px));
+  background:rgba(255,255,255,.86);
+  -webkit-backdrop-filter:saturate(1.4) blur(14px);backdrop-filter:saturate(1.4) blur(14px);
+  border-bottom:1px solid var(--border);
+}
+body.dark .topbar{background:rgba(13,15,20,.86)}
+.topbar .brand-mark{display:none}
+.topbar-title h1{font-size:14.5px;font-weight:650;letter-spacing:-.01em}
+.topbar-title p{font-size:11.5px;color:var(--text-tertiary);margin-top:1px}
+.user-chip{border-color:var(--border);background:var(--surface);box-shadow:none;border-radius:999px;padding:3px 10px 3px 12px}
+.tier-badge{border-radius:999px}
+.icon-btn{border-radius:9px;width:34px;height:34px}
+.icon-btn:hover{background:var(--surface-hover)}
+
+.sidebar{width:228px;padding:18px 12px 16px;background:var(--surface);border-right:1px solid var(--border)}
+.sidebar-brand{padding:2px 8px 14px;margin-bottom:6px}
+.sidebar-brand .brand-mark{width:32px;height:32px;border-radius:9px;box-shadow:0 4px 12px -6px rgba(37,99,235,.5), inset 0 1px 0 rgba(255,255,255,.2)}
+.sidebar-brand .brand-mark .ico{width:19px;height:19px}
+.sidebar-brand strong{font-size:14px;font-weight:650;letter-spacing:-.01em}
+.sidebar-brand small{font-size:11px;color:var(--text-tertiary);margin-top:1px}
+.side-group-label{font-size:11px;font-weight:600;letter-spacing:.03em;color:var(--text-tertiary);padding:14px 10px 6px}
+.side-item{padding:8px 10px;margin:1px 0;border-radius:8px;gap:9px;font-size:13px;font-weight:500;color:var(--text-secondary);border:1px solid transparent}
+.side-item .ico{width:16px;height:16px;color:var(--text-tertiary)}
+@media(hover:hover){ .side-item:hover{background:var(--surface-hover);color:var(--text-primary)} }
+.side-item.active{background:var(--text-primary);color:var(--surface);border-color:transparent;box-shadow:none;font-weight:600}
+.side-item.active .ico{color:var(--surface)}
+
+/* ---------- 内容与基础排版 ---------- */
+.content{max-width:1040px;padding:24px 28px 72px}
+.page-title{font-size:26px;font-weight:680;letter-spacing:-.03em;margin-bottom:6px}
+.page-sub{font-size:13.5px;color:var(--text-secondary);margin-bottom:20px}
+.card-heading{font-size:14px;font-weight:650;letter-spacing:-.01em;margin-bottom:14px}
+.card-heading .ico{font-size:16px;color:var(--text-tertiary)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px;box-shadow:var(--shadow-card)}
+.card--slim{padding:16px 18px}
+@media(hover:hover){
+  .card:hover{transform:none!important;box-shadow:var(--shadow-card)!important;border-color:var(--border)!important}
+}
+#page-dashboard .card::before{display:none!important}
+#page-dashboard > #vipNoticeBanner:empty{display:none!important}
+
+/* ---------- 控件 ---------- */
+.btn{border-radius:9px;height:36px;padding:0 14px;font-weight:550;letter-spacing:0;box-shadow:none}
+.btn-primary{background:var(--text-primary);color:var(--bg)}
+.btn-primary:hover{background:var(--text-primary);opacity:.88}
+.btn-outline,.btn-secondary{background:var(--surface);border:1px solid var(--border);color:var(--text-primary);box-shadow:none}
+.btn-outline:hover,.btn-secondary:hover{background:var(--surface-hover);border-color:var(--border-dark)}
+.btn-sm{height:30px;padding:0 11px;font-size:12px;border-radius:8px}
+.btn-block{width:100%}
+.field input,.field select,.field textarea{border-radius:10px;border-color:var(--border);box-shadow:none}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--text-primary);box-shadow:0 0 0 3px rgba(12,13,18,.08)}
+
+/* ---------- 首页：节奏与紧凑度 ---------- */
+#page-dashboard.page.active{display:flex;flex-direction:column;gap:14px}
+#page-dashboard > *{margin-top:0!important;margin-bottom:0!important;width:100%}
+#page-dashboard .hero{
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  gap:16px 24px;padding:22px 24px!important;border-radius:18px!important;
+  background:linear-gradient(135deg,#0b0e17 0%,#111a2d 100%)!important;
+  border:1px solid rgba(255,255,255,.08)!important;
+  box-shadow:0 18px 40px -32px rgba(15,23,42,.6)!important;
+  perspective:none!important;transform:none!important;overflow:hidden;
+}
+#page-dashboard .hero::before,#page-dashboard .hero::after,
+#page-dashboard .hero .hero-mark,#page-dashboard .hud-fx{display:none!important}
+#page-dashboard .hero > div:first-child{flex:1 1 320px;min-width:0;padding-left:0!important;transform:none!important;box-shadow:none!important}
+#page-dashboard .hero-actions{transform:none!important;padding-top:0!important;flex:none;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#page-dashboard .hero-actions::before{display:none!important}
+#page-dashboard .hero-kicker{
+  font-family:var(--sans)!important;font-size:12px!important;font-weight:550;letter-spacing:0!important;text-transform:none!important;
+  color:rgba(255,255,255,.58)!important;margin-bottom:8px!important;gap:6px!important;
+  border-left:none!important;padding-left:0!important;
+}
+#page-dashboard .hud-diamond{width:6px!important;height:6px!important;border-radius:999px!important;background:#60a5fa!important;transform:none!important;box-shadow:none!important}
+#page-dashboard .hero h2{font-size:22px!important;font-weight:650!important;letter-spacing:-.02em!important;line-height:1.3;margin-bottom:6px!important;text-shadow:none!important}
+#page-dashboard .hero-status{font-size:13px!important;font-weight:450!important;color:rgba(255,255,255,.72)!important;line-height:1.55;padding-left:14px!important}
+#page-dashboard .hero-status::before{left:0!important;top:.58em!important;width:6px!important;height:6px!important;border:none!important;background:#60a5fa!important;box-shadow:none!important;animation:none!important;opacity:.9}
+.hero-result{font-size:12.5px!important;font-weight:450!important;color:rgba(255,255,255,.58)!important;line-height:1.6;margin-top:4px}
+.hero-result:empty{display:none}
+#page-dashboard .hero-timeline{
+  margin-top:12px!important;padding:0!important;border:none!important;background:none!important;
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px!important;color:rgba(255,255,255,.55)!important;
+}
+#page-dashboard .hero-timeline::before{display:none!important}
+#page-dashboard .hero-timeline__dot{width:5px!important;height:5px!important;background:rgba(255,255,255,.42)!important;box-shadow:none!important;animation:none!important}
+#page-dashboard .hero-timeline__sep{width:14px;height:1px;background:rgba(255,255,255,.16)!important}
+#page-dashboard .hero-timeline__item.is-key{color:#fff!important;font-weight:600!important}
+#page-dashboard .hero-timeline__item.is-key .hero-timeline__dot{width:5px!important;height:5px!important;background:#60a5fa!important;box-shadow:none!important;animation:none!important}
+#page-dashboard .hero-auto{
+  margin-top:12px!important;padding:10px 0 0!important;border:none!important;border-top:1px solid rgba(255,255,255,.09)!important;
+  border-radius:0!important;background:transparent!important;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+}
+#page-dashboard .hero-auto .row-title{font-size:12.5px!important;font-weight:500!important}
+#page-dashboard .hero-auto .row-sub{font-size:11.5px!important}
+#page-dashboard .hero-auto .row{padding:0!important;border:none!important;gap:10px}
+#page-dashboard .hero-auto__link{min-height:26px!important;background:transparent!important;border:1px solid rgba(255,255,255,.16)!important;color:rgba(255,255,255,.82)!important;border-radius:7px!important;padding:0 8px!important;font-size:11.5px!important}
+#page-dashboard .hero-actions .btn{height:38px!important;min-height:38px!important;padding:0 14px!important;border-radius:9px!important;font-size:13px!important;font-weight:600!important;box-shadow:none!important}
+#page-dashboard .hero-actions .btn-primary{background:#fff!important;color:#0b0e17!important;border-color:#fff!important;overflow:visible!important}
+#page-dashboard .hero-actions .btn-primary::after{display:none!important}
+#page-dashboard .hero-actions .btn:not(.btn-primary){background:rgba(255,255,255,.06)!important;border:1px solid rgba(255,255,255,.16)!important;color:rgba(255,255,255,.9)!important}
+
+/* 公告卡 */
+#page-dashboard #homeAnnCard{padding:12px 16px;border-radius:16px}
+#page-dashboard #homeAnnCard .ann-home{gap:10px}
+#page-dashboard #homeAnnCard .ann-home__icon{width:32px;height:32px;border-radius:9px}
+#page-dashboard #homeAnnCard .ann-home__title{font-size:13px;font-weight:650}
+#page-dashboard #homeAnnCard .ann-home__text{font-size:12.5px;line-height:1.65;color:var(--text-secondary)}
+
+/* 学习工作台 */
+.study-bench{gap:12px}
+.study-bench__head{align-items:center}
+.study-bench__title{font-size:15px;font-weight:650;letter-spacing:-.01em}
+.study-bench__title .ico{color:var(--blue)!important;font-size:16px}
+.study-bench__date{font-size:12px;font-weight:450;color:var(--text-tertiary)}
+.study-bench__overview{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;
+  background:var(--surface);border:1px solid var(--border);border-radius:16px;
+  padding:2px 0;box-shadow:var(--shadow-card);
+}
+.study-bench__overview .sb-stat{
+  padding:12px 16px!important;border:none!important;border-radius:0!important;background:transparent!important;
+  gap:3px!important;position:relative;flex-direction:column;
+}
+.study-bench__overview .sb-stat + .sb-stat::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:1px;background:var(--border)}
+.sb-stat__num{font-family:var(--sans)!important;font-size:22px!important;font-weight:650!important;letter-spacing:-.03em!important;line-height:1.2}
+.sb-stat__num.is-accent{color:var(--blue)}
+.sb-stat__num.is-danger{color:#dc2626}
+.sb-stat__label{font-size:11.5px;color:var(--text-tertiary);line-height:1.4}
+.study-bench__summary{background:transparent!important;border:none!important;border-radius:0!important;padding:0 2px!important;font-size:12.5px;color:var(--text-secondary);line-height:1.6}
+.study-bench__grid{gap:12px!important}
+#page-dashboard .study-bench .card{border-radius:16px;box-shadow:var(--shadow-card)}
+#page-dashboard .card--slim{padding:16px 18px}
+#page-dashboard #sbAiCard{margin-top:0}
+#page-dashboard #sbAiCard .sb-chip{border-radius:999px;font-size:12px}
+#page-dashboard #sbAiCard .sb-ai__row input{border-radius:10px}
+
+/* 首页下半区：打卡 + 统计 + 会员条 + 快捷链接 */
+.home-grid--lower{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:14px;align-items:stretch}
+.home-grid--lower > .card{margin-bottom:0!important;border-radius:16px;height:100%;display:flex;flex-direction:column;justify-content:space-between;gap:10px}
+.home-card-desc{font-size:12.5px;color:var(--text-secondary);line-height:1.65;margin:0}
+.home-card-row{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin-top:4px}
+.mini-stat{display:flex;flex-direction:column;gap:2px;min-width:52px}
+.mini-stat b{font-size:24px;font-weight:680;letter-spacing:-.03em;line-height:1.1;font-variant-numeric:tabular-nums}
+.mini-stat span{font-size:11.5px;color:var(--text-tertiary)}
+#page-dashboard #checkinBtn{margin-left:auto;min-height:36px!important;background:var(--surface-hover)!important;border:1px solid var(--border)!important;color:var(--text-primary)!important;font-weight:600;box-shadow:none!important}
+#page-dashboard #checkinBtn:hover{background:var(--border)!important}
+#page-dashboard .home-stats-card .stat-row{gap:10px}
+#page-dashboard .home-stats-card .stat-num{font-size:20px!important;letter-spacing:-.02em}
+#page-dashboard .home-stats-card .stat--main .stat-num{font-size:24px!important;color:var(--blue)}
+#page-dashboard .home-stats-card .stat-label{font-size:11px;color:var(--text-tertiary)}
+
+.home-sponsor-strip{
+  display:flex;align-items:center;gap:12px;padding:12px 16px;border:1px solid var(--border);
+  border-radius:14px;background:var(--surface);box-shadow:var(--shadow-card);
+}
+.home-sponsor-strip > .ico{color:var(--amber);font-size:18px;flex:none}
+.home-sponsor-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.home-sponsor-text b{font-size:13px;font-weight:600;color:var(--text-primary)}
+.home-sponsor-text span{font-size:12px;color:var(--text-tertiary);line-height:1.5}
+#page-dashboard .home-sponsor-strip #sponsorCardBtn{min-height:32px!important;flex:none}
+.home-footlinks{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 18px;padding:4px 0 2px}
+.home-footlinks button{background:none;border:none;padding:6px 2px;font-size:12.5px;color:var(--text-tertiary);font-weight:500}
+.home-footlinks button:hover{color:var(--text-primary)}
+
+/* 移动端 */
+@media(min-width:900px){
+  .topbar .topbar-left{display:none}
+  .topbar{justify-content:flex-end}
+}
+@media(max-width:899px){
+  .content{padding:18px 16px 88px}
+  .side-item.active{background:var(--surface-hover);color:var(--text-primary)}
+  .side-item.active .ico{color:var(--text-primary)}
+}
+@media(max-width:719px){
+  #page-dashboard .hero{padding:18px!important;gap:14px}
+  #page-dashboard .hero-actions{flex:1 1 100%;width:100%}
+  #page-dashboard .hero-actions .btn{flex:1}
+  #page-dashboard .hero h2{font-size:20px!important}
+  .home-grid--lower{grid-template-columns:1fr}
+  .home-sponsor-strip{flex-wrap:wrap}
+  .home-sponsor-strip > .ico{display:none}
+}
+@media(max-width:640px){
+  .study-bench__overview{grid-template-columns:repeat(2,minmax(0,1fr));padding:2px 0}
+  .study-bench__overview .sb-stat:nth-child(odd) + .sb-stat::before{display:none}
+  .study-bench__overview .sb-stat:nth-child(n+3){box-shadow:inset 0 1px 0 var(--border)}
+  #page-dashboard .home-stats-card .stat-row{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  #page-dashboard .home-stats-card .stat-num{font-size:17px!important}
+  #page-dashboard .home-stats-card .stat--main .stat-num{font-size:19px!important}
+}
+@media(max-width:380px){
+  #page-dashboard .home-stats-card .stat-row{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:10px}
+}
 </style>
 </head>
 <body>
@@ -2014,8 +2254,8 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
       <div class="topbar-left">
         <div class="brand-mark"><svg class="ico"><use href="#i-ag"/></svg></div>
         <div class="topbar-title">
-          <h1>控制面板</h1>
-          <p id="topbarSub">AG 智能考勤</p>
+          <h1 id="topbarTitle">首页</h1>
+          <p id="topbarSub">今日签到与学习安排</p>
         </div>
       </div>
       <div class="topbar-right">
@@ -2062,17 +2302,11 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
         <div id="homeAnnCard" class="card hidden" style="margin-bottom:14px;"></div>
 
         <div class="hero">
-          <div class="hud-fx" aria-hidden="true">
-            <span class="hud-fx__grid"></span>
-            <span class="hud-fx__orb hud-fx__orb--a"></span>
-            <span class="hud-fx__orb hud-fx__orb--b"></span>
-            <span class="hud-fx__scan"></span>
-            <span class="hud-fx__corners"></span>
-          </div>
-          <div>
-            <p class="hero-kicker"><span class="hud-diamond"></span> 今日签到 <span class="hud-kicker-en">DAILY QUEST</span></p>
+          <div class="hero-main">
+            <p class="hero-kicker"><span class="hud-diamond"></span> 今日签到</p>
             <h2>你好，<span id="welcomeName">同学</span></h2>
             <p class="hero-status" id="welcomeStatus" aria-live="polite">正在读取今日签到状态…</p>
+            <p id="signResult" class="hero-result" aria-live="polite"></p>
             <div class="hero-timeline">
               <span class="hero-timeline__item"><span class="hero-timeline__dot"></span>21:30 开窗</span>
               <span class="hero-timeline__sep"></span>
@@ -2093,7 +2327,6 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
               <svg class="ico"><use href="#i-list"/></svg> 查看记录
             </button>
           </div>
-          <svg class="hero-mark" aria-hidden="true"><use href="#i-ag"/></svg>
         </div>
 
         <!-- ================= 首页学习工作台（Step 3） ================= -->
@@ -2161,109 +2394,42 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
           </div>
         </section>
 
-        <!-- 增长 / 社群入口：紧贴首屏，外显不折叠 -->
-        <div class="home-band">
-          <div class="invite-hero">
-            <div class="invite-hero__main">
-              <div class="invite-hero__tile"><svg class="ico"><use href="#i-gift"/></svg></div>
-              <div class="invite-hero__text">
-                <p class="invite-hero__title">邀请同学，双方都有奖励 <span class="invite-hero__pill">邀请有礼</span></p>
-                <p class="invite-hero__desc">把专属链接发给同学，对方注册成功后你们各得一份奖励。</p>
-              </div>
-              <button class="btn btn-primary btn-sm" onclick="shareInvite()"><svg class="ico"><use href="#i-share"/></svg> 立即邀请</button>
-            </div>
-            <div class="invite-hero__row">
-              <input id="shareLink" readonly class="invite-hero__input" aria-label="专属邀请链接">
-              <button class="btn btn-ghost btn-sm" onclick="copyShareLink()"><svg class="ico"><use href="#i-copy"/></svg> 复制</button>
-              <span class="invite-hero__code">邀请码 <b id="shareCode">----</b></span>
+        <div class="home-grid home-grid--lower">
+          <div class="card card--slim" id="checkinCard">
+            <div class="card-heading"><svg class="ico" style="color:var(--green);"><use href="#i-calendar"/></svg> 每日打卡</div>
+            <p class="home-card-desc">每天打卡 +1 次手动签到机会，连续 7 天额外 +2 次（最多累积 99 次）。会员无需次数，可直接签到。</p>
+            <div class="home-card-row">
+              <div class="mini-stat"><b id="creditsCount">0</b><span>可用次数</span></div>
+              <div class="mini-stat"><b id="streakCount">0</b><span>连续打卡（天）</span></div>
+              <button class="btn btn-secondary btn-sm" id="checkinBtn" onclick="doCheckin()">立即打卡</button>
             </div>
           </div>
 
-          <div class="help-actions">
-            <button class="channel-row" type="button" onclick="goPage('faq')">
-              <span class="channel-row__tile"><svg class="ico" style="stroke-width:2;"><use href="#i-info"/></svg></span>
-              <span class="channel-row__text">
-                <span class="channel-row__title">常见问题</span>
-                <span class="channel-row__desc">签到 · 密码 · 会员 · 打卡</span>
-              </span>
-              <span class="channel-row__cta">查看 <svg class="ico"><use href="#i-chevron-right"/></svg></span>
-            </button>
-            <button class="channel-row" type="button" onclick="goPage('contact')">
-              <span class="channel-row__tile"><svg class="ico" style="stroke-width:2;"><use href="#i-message"/></svg></span>
-              <span class="channel-row__text">
-                <span class="channel-row__title">联系我们</span>
-                <span class="channel-row__desc">QQ 频道 · QQ 群 · 邮箱 · 留言</span>
-              </span>
-              <span class="channel-row__cta">查看 <svg class="ico"><use href="#i-chevron-right"/></svg></span>
-            </button>
-          </div>
-        </div>
-
-        <div class="home-grid">
-          <!-- 主列：今天要做的事 -->
-          <div class="home-col">
-            <div class="card card--slim">
-              <h2 class="card-heading" style="margin-bottom:10px"><svg class="ico" style="color:var(--amber);"><use href="#i-bolt"/></svg> 签到状态</h2>
-              <p id="signResult" aria-live="polite" style="font-size:14px;color:var(--text-secondary);margin:0;">点击上方「立即签到」开始</p>
-              <p style="font-size:12px;color:var(--text-tertiary);margin-top:10px;margin-bottom:0;">免费，不需要会员。结果会记录在「记录」页面。</p>
-            </div>
-
-            <div class="card card--slim" id="checkinCard">
-              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;">
-                <div style="min-width:0;">
-                  <h2 class="card-heading" style="margin-bottom:4px"><svg class="ico" style="color:var(--green);"><use href="#i-calendar"/></svg> 每日打卡</h2>
-                  <p style="font-size:13px;color:var(--text-secondary);margin:0;">每天打卡 +1 次手动签到机会，连续 7 天额外 +2 次（最多累积 99 次）。会员无需次数，可直接签到。</p>
-                </div>
-                <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;">
-                  <div style="text-align:center;"><div style="font-size:20px;font-weight:700" id="creditsCount">0</div><div style="font-size:11px;color:var(--text-secondary)">可用次数</div></div>
-                  <div style="text-align:center;"><div style="font-size:20px;font-weight:700" id="streakCount">0</div><div style="font-size:11px;color:var(--text-secondary)">连续打卡(天)</div></div>
-                  <button class="btn btn-primary" id="checkinBtn" onclick="doCheckin()">立即打卡</button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 次列：账号、数据、自动化 -->
-          <div class="home-col">
-            <div class="card card--slim" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-              <div style="display:flex; align-items:center; gap:12px; min-width:0;">
-                <svg class="ico" style="color:var(--amber); font-size:18px; flex:none;"><use href="#i-star"/></svg>
-                <div style="min-width:0;">
-                  <p style="font-size:14px; font-weight:600; margin:0;" id="sponsorCardTitle">开通会员，更省心</p>
-                  <p style="font-size:12px; color:var(--text-secondary); margin:2px 0 0;" id="sponsorCardDesc">会员每天 21:35 自动签到，可自定义签到时间，有效期至毕业。</p>
-                </div>
-              </div>
-              <div style="display:flex; gap:8px; flex:none;">
-                <button class="btn btn-secondary btn-sm" onclick="goPage('buy')" id="sponsorCardBtn">去开通</button>
-              </div>
-            </div>
-
-            <div class="card card--slim">
-              <div class="card-heading" style="margin-bottom:14px; font-size:13px; color:var(--text-secondary);"><svg class="ico" style="color:var(--blue);"><use href="#i-history"/></svg> 签到统计</div>
-              <div class="stat-row">
-                <div class="stat stat--main"><div class="stat-num" id="statTotalSigns">0</div><div class="stat-label">累计签到</div></div>
-                <div class="stat"><div class="stat-num" id="statSuccessSigns">0</div><div class="stat-label">成功次数</div></div>
-                <div class="stat"><div class="stat-num" id="statTodaySigns">0</div><div class="stat-label">今日签到</div></div>
-                <div class="stat"><div class="stat-num" id="statActiveSubs">0</div><div class="stat-label">自动签到</div></div>
-              </div>
+          <div class="card card--slim">
+            <div class="card-heading"><svg class="ico" style="color:var(--blue);"><use href="#i-history"/></svg> 签到统计</div>
+            <div class="stat-row">
+              <div class="stat stat--main"><div class="stat-num" id="statTotalSigns">0</div><div class="stat-label">累计签到</div></div>
+              <div class="stat"><div class="stat-num" id="statSuccessSigns">0</div><div class="stat-label">成功次数</div></div>
+              <div class="stat"><div class="stat-num" id="statTodaySigns">0</div><div class="stat-label">今日签到</div></div>
+              <div class="stat"><div class="stat-num" id="statActiveSubs">0</div><div class="stat-label">自动签到</div></div>
             </div>
           </div>
         </div>
 
-        <div class="home-grid">
-          <div class="tile-link" id="kaoyanCard" onclick="openKaoyan()">
-            <svg class="ico" style="color:var(--purple);"><use href="#i-star"/></svg>
-            <b>考研资料库</b>
-            <p class="tile-desc" style="font-size:11.5px;line-height:1.5;color:var(--text-secondary);margin:0;">政治、英语、数学、数电、文职五科资料，手册、题库、真题一站齐备，免费开放。</p>
-            <button class="btn btn-primary btn-sm" id="kaoyanBtn" onclick="event.stopPropagation();openKaoyan()" style="align-self:flex-start;">进入资料库</button>
-            <svg class="ico tile-arrow"><use href="#i-chevron-right"/></svg>
+        <div class="home-sponsor-strip">
+          <svg class="ico"><use href="#i-star"/></svg>
+          <div class="home-sponsor-text">
+            <b id="sponsorCardTitle">开通会员，更省心</b>
+            <span id="sponsorCardDesc">会员每天 21:35 自动签到，可自定义签到时间，有效期至毕业。</span>
           </div>
-          <div class="tile-link" onclick="goPage('feedback')">
-            <svg class="ico" style="color:var(--blue);"><use href="#i-message"/></svg>
-            <b>意见反馈 <span class="nav-dot hidden" id="feedbackDotHome" style="vertical-align:2px;"></span></b>
-            <small>功能建议、BUG 反馈、投诉都可以在这里提。<span id="feedbackHomeHint" style="color:var(--red);font-weight:700;display:none;"> · 有你的新回复</span></small>
-            <svg class="ico tile-arrow"><use href="#i-chevron-right"/></svg>
-          </div>
+          <button class="btn btn-outline btn-sm" onclick="goPage('buy')" id="sponsorCardBtn">了解会员</button>
+        </div>
+
+        <div class="home-footlinks">
+          <button type="button" onclick="goPage('faq')">常见问题</button>
+          <button type="button" onclick="goPage('contact')">联系我们</button>
+          <button type="button" onclick="openKaoyan()">考研资料库</button>
+          <button type="button" onclick="goPage('feedback')">意见反馈<span class="nav-dot hidden" id="feedbackDotHome" style="vertical-align:2px;"></span></button>
         </div>
       </div>
 
@@ -2499,6 +2665,11 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
               <span>留言反馈</span>
               <small>问题与建议</small>
               <span class="nav-dot hidden" id="feedbackDotMore" aria-label="有新回复"></span>
+            </button>
+            <button class="more-item" type="button" onclick="openKaoyan()">
+              <svg class="ico" style="color:var(--purple);"><use href="#i-star"/></svg>
+              <span>考研资料库</span>
+              <small>政治 · 英语 · 数学 · 数电</small>
             </button>
             <button class="more-item" data-nav="logs">
               <svg class="ico" style="color:var(--purple);"><use href="#i-history"/></svg>
@@ -3520,6 +3691,21 @@ function logout() {
 /* ============================================================
    Navigation
    ============================================================ */
+const PAGE_META = {
+  dashboard: ['首页', '今日签到与学习安排'],
+  subscriptions: ['自动签到', '签到计划与通知设置'],
+  study: ['学习中心', '课表 · 作业考试 DDL · 学习通'],
+  announcements: ['公告', '置顶须知与历史公告'],
+  profile: ['我的', '账号、会员与通知偏好'],
+  email: ['邮箱', '邮箱绑定与提醒'],
+  invite: ['邀请', '邀请好友双方得奖励'],
+  feedback: ['留言', '问题与建议'],
+  buy: ['赞助支持', '套餐与订单'],
+  logs: ['签到记录', '历史签到明细'],
+  more: ['更多', '全部功能与帮助'],
+  faq: ['常见问题', '使用帮助'],
+  contact: ['联系我们', 'QQ 频道、QQ 群与邮箱']
+};
 const PAGE_LOADERS = {
   dashboard: () => { loadStats(); loadActiveSubs(); loadAnnouncements(); loadVipNotice(); loadStudyHome(); api('/feedback/my').then(d => window.fbRefreshDots((d && d.feedbacks) || [])).catch(() => {}); },
   subscriptions: loadAutoSignSetting,
@@ -3537,6 +3723,14 @@ function goPage(page) {
   if (!page) return;
   const target = document.getElementById('page-' + page);
   if (!target) return;
+
+  const meta = PAGE_META[page];
+  if (meta) {
+    const titleEl = document.getElementById('topbarTitle');
+    const subEl = document.getElementById('topbarSub');
+    if (titleEl) titleEl.textContent = meta[0];
+    if (subEl) subEl.textContent = meta[1];
+  }
 
   // 已经在留言页时收起右下角助手，避免挡住表单
   document.body.classList.toggle('on-feedback-page', page === 'feedback');
@@ -4217,7 +4411,7 @@ async function loadStats() {
 
     const ws = document.getElementById('welcomeStatus');
     if (ws) { 
-      ws.textContent = (data.stats.todaySuccess > 0) ? '✅ 今日签到已完成。' : '⭕ 今日尚未签到，点击右侧按钮开始。'; 
+      ws.textContent = (data.stats.todaySuccess > 0) ? '今日签到已完成。' : '今日尚未签到，点击右侧按钮开始。'; 
       ws.style.color = (data.stats.todaySuccess > 0) ? 'var(--green)' : '#a1a1aa';
     }
     renderOnboarding();
@@ -7279,6 +7473,7 @@ function init() {
   pomoLoad(); pomoRender(); pomoEnsureTimer();
   bindWeekdayButtons();
   loadUserInfo(); loadStats(); loadActiveSubs(); loadAnnouncements({ popup: true });
+  loadStudyHome();
   renderSponsorCard();
   renderCheckinCard();
   renderKaoyan();
