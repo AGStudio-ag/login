@@ -2128,6 +2128,37 @@ body.dark .topbar{background:rgba(13,15,20,.86)}
 .home-footlinks button{background:none;border:none;padding:6px 2px;font-size:12.5px;color:var(--text-tertiary);font-weight:500}
 .home-footlinks button:hover{color:var(--text-primary)}
 
+/* 功能发现：移动端小提示 + 首页快捷入口 + 「更多」新标 */
+.home-tip{display:none;align-items:flex-start;gap:9px;padding:10px 12px;border-radius:12px;background:var(--blue-subtle);border:1px solid rgba(37,99,235,.16);font-size:12.5px;line-height:1.55;color:var(--text-secondary)}
+body.dark .home-tip{border-color:rgba(96,165,250,.22)}
+.home-tip__spark{font-size:14px;line-height:1.4;flex:none}
+.home-tip__body{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.home-tip__body b{font-size:12.5px;font-weight:650;color:var(--text-primary)}
+.home-tip__close{flex:none;border:none;background:transparent;color:var(--text-tertiary);font-size:16px;line-height:1;padding:2px 4px;border-radius:6px;cursor:pointer}
+@media(max-width:899px){ .home-tip:not(.hidden){display:flex} }
+.home-quick{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:12px 14px;box-shadow:var(--shadow-card)}
+.home-quick__head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:12px;font-weight:600;color:var(--text-tertiary);letter-spacing:.02em}
+.home-quick__more{border:none;background:transparent;color:var(--blue);font-size:11.5px;font-weight:600;padding:2px 0;cursor:pointer}
+.home-quick__row{display:flex;gap:4px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.home-quick__row::-webkit-scrollbar{display:none}
+.hq-tile{flex:1 0 54px;min-width:54px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 2px;border:none;background:transparent;border-radius:10px;font-size:11.5px;font-weight:500;color:var(--text-secondary);cursor:pointer;white-space:nowrap}
+@media(hover:hover){ .hq-tile:hover{background:var(--surface-hover);color:var(--text-primary)} }
+.hq-tile__ico{position:relative;width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center;background:var(--surface-hover);color:var(--text-secondary)}
+.hq-tile__ico .ico{font-size:18px}
+.hq-tile__ico.is-blue{background:var(--blue-subtle);color:var(--blue)}
+.hq-tile__ico.is-amber{background:var(--amber-subtle);color:var(--amber)}
+.hq-tile__ico.is-pink{background:var(--pink-subtle);color:var(--pink)}
+.hq-tile__ico.is-green{background:var(--green-subtle);color:var(--green)}
+.hq-tile__ico.is-purple{background:var(--purple-subtle);color:var(--purple)}
+.hq-tile__ico.is-dark{background:var(--text-primary);color:var(--surface)}
+.hq-tile__ico .nav-dot{position:absolute;top:-2px;right:-2px;box-shadow:0 0 0 2px var(--surface)}
+.tab-item[data-tab="more"] .tab-new{position:absolute;top:5px;left:calc(50% + 3px);font-size:9px;line-height:1;padding:2px 4px;border-radius:999px;background:var(--red);color:#fff;font-weight:600;letter-spacing:0;pointer-events:none}
+@media(max-width:719px){
+  .home-quick{padding:10px 8px 8px;border-radius:14px}
+  .home-quick__head{padding:0 4px;margin-bottom:6px}
+  .hq-tile{flex:1 0 54px;padding:4px 0;font-size:11px}
+}
+
 /* 移动端 */
 @media(min-width:900px){
   .topbar .topbar-left{display:none}
@@ -2328,6 +2359,24 @@ body.dark .topbar{background:rgba(13,15,20,.86)}
             </button>
           </div>
         </div>
+
+        <!-- 功能发现：移动端小提示（可关闭）+ 首页快捷入口 -->
+        <div id="moreDiscoverTip" class="home-tip hidden" role="note">
+          <span class="home-tip__spark" aria-hidden="true">✨</span>
+          <div class="home-tip__body"><b>还有这些功能</b><span>公告、邀请、邮箱和「安装到主屏」都在下方快捷入口，更多功能在底部「更多」</span></div>
+          <button class="home-tip__close" type="button" onclick="dismissHomeDiscover()" aria-label="不再提示">×</button>
+        </div>
+        <section class="home-quick" aria-label="快捷入口">
+          <div class="home-quick__head"><span>快捷入口</span><button type="button" class="home-quick__more" onclick="goPage('more')">全部 ›</button></div>
+          <div class="home-quick__row">
+            <button type="button" class="hq-tile" onclick="goPage('study')"><span class="hq-tile__ico is-blue"><svg class="ico"><use href="#i-list"/></svg></span><span>学习中心</span></button>
+            <button type="button" class="hq-tile" onclick="goPage('announcements')"><span class="hq-tile__ico is-amber"><svg class="ico"><use href="#i-bullhorn"/></svg><span class="nav-dot hidden" id="announceDotQuick" aria-label="有未读公告"></span></span><span>公告</span></button>
+            <button type="button" class="hq-tile" onclick="goPage('invite')"><span class="hq-tile__ico is-pink"><svg class="ico"><use href="#i-gift"/></svg></span><span>邀请好友</span></button>
+            <button type="button" class="hq-tile" onclick="goPage('email')"><span class="hq-tile__ico is-green"><svg class="ico"><use href="#i-mail"/></svg></span><span>邮箱</span></button>
+            <button type="button" class="hq-tile" onclick="goPage('logs')"><span class="hq-tile__ico is-purple"><svg class="ico"><use href="#i-history"/></svg></span><span>签到记录</span></button>
+            <button type="button" class="hq-tile" id="hqInstallTile" onclick="installPwa()"><span class="hq-tile__ico is-dark"><svg class="ico"><use href="#i-qrcode"/></svg></span><span>安装到主屏</span></button>
+          </div>
+        </section>
 
         <!-- ================= 首页学习工作台（Step 3） ================= -->
         <section class="study-bench" id="studyBench" aria-label="学习工作台">
@@ -3253,6 +3302,7 @@ body.dark .topbar{background:rgba(13,15,20,.86)}
   </button>
   <button class="tab-item" data-tab="more" onclick="goPage('more')">
     <svg class="ico"><use href="#i-grid"/></svg><span>更多</span>
+    <span class="tab-new hidden" id="moreTabNew">新</span>
     <span class="tab-dot hidden" id="feedbackDotTab" aria-label="有新回复"></span>
   </button>
 </nav>
@@ -3723,6 +3773,12 @@ function goPage(page) {
   if (!page) return;
   const target = document.getElementById('page-' + page);
   if (!target) return;
+
+  if (page === 'more') {
+    try { localStorage.setItem(MORE_TAB_VISITED_KEY, '1'); } catch (_) {}
+    const mb = document.getElementById('moreTabNew');
+    if (mb) mb.classList.add('hidden');
+  }
 
   const meta = PAGE_META[page];
   if (meta) {
@@ -4240,10 +4296,30 @@ function annFmtDate(iso) {
 }
 function updateAnnDots() {
   const hidden = (annState.unread || 0) <= 0;
-  ['announceDot', 'announceDotMore'].forEach(id => {
+  ['announceDot', 'announceDotMore', 'announceDotQuick'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.classList.toggle('hidden', hidden);
   });
+}
+/* ===== 功能发现：移动端小提示 + 「更多」新标（关闭/访问后记住） ===== */
+const HOME_DISCOVER_KEY = 'ag_more_discover_v1';
+const MORE_TAB_VISITED_KEY = 'ag_more_tab_visited';
+function initHomeDiscover() {
+  try {
+    const tip = document.getElementById('moreDiscoverTip');
+    if (tip) tip.classList.toggle('hidden', !!localStorage.getItem(HOME_DISCOVER_KEY));
+    const badge = document.getElementById('moreTabNew');
+    if (badge) badge.classList.toggle('hidden', !!localStorage.getItem(MORE_TAB_VISITED_KEY));
+    if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) {
+      const t = document.getElementById('hqInstallTile');
+      if (t) t.classList.add('hidden');
+    }
+  } catch (_) {}
+}
+function dismissHomeDiscover() {
+  try { localStorage.setItem(HOME_DISCOVER_KEY, '1'); } catch (_) {}
+  const tip = document.getElementById('moreDiscoverTip');
+  if (tip) tip.classList.add('hidden');
 }
 function renderHomeAnnouncements() {
   const el = document.getElementById('homeAnnCard');
@@ -6178,11 +6254,13 @@ async function installPwa() {
   }
   const hint = document.getElementById('installPwaHint');
   const ua = navigator.userAgent || '';
+  const isIOS = /iPhone|iPad|iPod/i.test(ua);
   if (hint) {
-    hint.textContent = /iPhone|iPad|iPod/i.test(ua)
+    hint.textContent = isIOS
       ? 'iPhone：点 Safari 底部「分享」→「添加到主屏幕」，即可像 App 一样常驻打开。'
       : '当前浏览器未弹出安装确认：可在浏览器菜单里选「安装应用 / 添加到主屏幕」；电脑 Chrome / Edge 地址栏右侧也会出现安装图标。';
   }
+  showToast(isIOS ? 'iPhone：点 Safari 底部「分享」→「添加到主屏幕」' : '请在浏览器菜单选择「安装应用 / 添加到主屏幕」', 'success');
 }
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
@@ -7470,6 +7548,7 @@ function goToSponsor() {
 
 function init() {
   initNetTip();
+  initHomeDiscover();
   pomoLoad(); pomoRender(); pomoEnsureTimer();
   bindWeekdayButtons();
   loadUserInfo(); loadStats(); loadActiveSubs(); loadAnnouncements({ popup: true });
