@@ -857,7 +857,7 @@ const announcementReadSchema = new mongoose.Schema({
 }, { timestamps: false });
 announcementReadSchema.index({ userId: 1, announcementId: 1 }, { unique: true });
 const AnnouncementRead = mongoose.models.AnnouncementRead || mongoose.model('AnnouncementRead', announcementReadSchema);
-const ANNOUNCEMENT_PINNED_LIMIT = 6;
+const ANNOUNCEMENT_PINNED_LIMIT = 1;
 
 function serializeAnnouncement(a, { read = false, now = new Date() } = {}) {
   const publishAt = a.publishAt || a.createdAt || now;
@@ -919,23 +919,80 @@ function normalizeAnnouncementBody(body, isUpdate) {
   return { ok: true, data: out };
 }
 
-/** 首次启动写入默认公告：3 条置顶（新手必读）+ 1 条弹窗公告（并发调用只执行一次） */
+/** 默认公告：1 条置顶（新手必看）+ 历史公告（近期新功能，最新一条带 5 天弹窗） */
+function buildDefaultAnnouncements() {
+  const now = new Date();
+  return [
+    {
+      title: '新手必看',
+      content: '① 自动签到：每天 21:35 运行，失败会在 21:50、22:20 自动补签\n② 消息通知：到「自动签到 → 签到结果通知设置」绑定微信或邮箱\n③ 课表作业：到「学习中心」导入课表与 DDL；更多更新见下方历史公告',
+      pinned: true, pinnedOrder: 1, level: 'info', popup: false, active: true, publishAt: now
+    },
+    {
+      title: '公告页上线 & 微信通知恢复',
+      content: '公告页上线：置顶为新手必看，历史公告随时可查。微信通知已支持 WxPusher 公众号提醒（分批开放），在服务号「推送渠道」开启即可，每人每日 10 条额度。',
+      pinned: false, popup: true, popupDays: 5, level: 'success', active: true, publishAt: now
+    },
+    {
+      title: '学习通只读门户',
+      content: '学习中心可绑定学习通，只读查看课程、作业与考试，并一键直达官方页面完成。密码不落库，会话加密保存 7 天，可随时解绑。',
+      pinned: false, popup: false, level: 'success', active: true, publishAt: new Date('2027-01-01T20:00:00+08:00')
+    },
+    {
+      title: '首页学习工作台 & AI 学习助手',
+      content: '首页汇总今日课程、作业考试 DDL 与自习统计；还可以结合你的课表和待办直接问 AI。',
+      pinned: false, popup: false, level: 'success', active: true, publishAt: new Date('2027-01-01T16:30:00+08:00')
+    },
+    {
+      title: '日历订阅上线',
+      content: '学习中心生成订阅链接，课表和 DDL 自动同步到 Apple / Google / Outlook 日历；修改或删除会同步更新。',
+      pinned: false, popup: false, level: 'success', active: true, publishAt: new Date('2027-01-01T12:00:00+08:00')
+    },
+    {
+      title: '作业考试临期提醒',
+      content: '作业、考试截止前 24 小时和 2 小时各提醒一次（站内 + 你开启的微信 / 邮件），不再漏交。',
+      pinned: false, popup: false, level: 'success', active: true, publishAt: new Date('2027-01-01T10:00:00+08:00')
+    },
+    {
+      title: '.xlsx 课表导入 & 截图识别',
+      content: '支持上传教务 .xlsx 课表、粘贴文本、网页复制和课表截图本地 OCR 识别；导入前可预览核对，支持重复检测和一键撤销。',
+      pinned: false, popup: false, level: 'success', active: true, publishAt: new Date('2027-01-01T02:00:00+08:00')
+    },
+    {
+      title: '学习中心上线',
+      content: '课表、作业考试 DDL、学习计划、番茄钟、考试倒计时、错题本与 AI 讲思路，电脑手机都能用。',
+      pinned: false, popup: false, level: 'success', active: true, publishAt: new Date('2026-12-31T18:00:00+08:00')
+    }
+  ];
+}
+
+/** 公告初始化 / v1→v2 迁移：替换旧的 3 条置顶为 1 条「新手必看」，其余新功能归入历史公告（幂等） */
 let announcementSeedPromise = null;
 function ensureAnnouncementsSeeded() {
   if (!announcementSeedPromise) {
     announcementSeedPromise = (async () => {
-      const count = await Announcement.estimatedDocumentCount();
-      if (count > 0) return;
-      await Announcement.insertMany([
-        { title: '欢迎使用 AG 智能考勤', content: '自动签到每天 21:35 运行，失败会在 21:50、22:20 自动补签；手动签到在首页。', pinned: true, pinnedOrder: 1, level: 'info', popup: false },
-        { title: '怎么收到通知', content: '在「自动签到 → 签到结果通知设置」绑定微信或验证邮箱；微信需在 WxPusher 服务号「推送渠道」开启「公众号提醒」。', pinned: true, pinnedOrder: 2, level: 'info', popup: false },
-        { title: '学习中心怎么用', content: '在「学习中心」导入课表、作业和考试；首页会汇总今日安排，还能订阅日历。', pinned: true, pinnedOrder: 3, level: 'info', popup: false },
-        { title: '公告页上线 & 微信通知恢复', content: '新增公告页：置顶为新手必读，历史公告随时可查。微信通知已支持 WxPusher 公众号提醒（分批开放），在服务号「推送渠道」开启即可。', pinned: false, popup: true, popupDays: 5, level: 'success' }
-      ]);
-      console.log('✅ 已写入默认公告');
+      const done = await SystemConfig.findOne({ key: 'announcements_seed_v2' }).lean();
+      if (done) return;
+      const v1Titles = ['欢迎使用 AG 智能考勤', '怎么收到通知', '学习中心怎么用', '公告页上线 & 微信通知恢复'];
+      const olds = await Announcement.find({ title: { $in: v1Titles }, createdBy: '' }).select('_id').lean();
+      if (olds.length) {
+        const ids = olds.map(x => x._id);
+        await Announcement.deleteMany({ _id: { $in: ids } });
+        await AnnouncementRead.deleteMany({ announcementId: { $in: ids } });
+      }
+      if (olds.length || (await Announcement.estimatedDocumentCount()) === 0) {
+        const docs = buildDefaultAnnouncements().map(a => ({ ...a, createdBy: '' }));
+        await Announcement.insertMany(docs);
+        console.log('✅ 已写入公告 v2（1 条置顶 + 7 条历史）');
+      }
+      await SystemConfig.updateOne(
+        { key: 'announcements_seed_v2' },
+        { $set: { value: { doneAt: new Date().toISOString() } } },
+        { upsert: true }
+      );
     })().catch(e => {
       announcementSeedPromise = null;
-      console.error('默认公告初始化失败:', e.message);
+      console.error('公告初始化失败:', e.message);
     });
   }
   return announcementSeedPromise;
@@ -2919,7 +2976,7 @@ app.post('/api/announcements/read-all', authMiddleware, async (req, res) => {
   }
 });
 
-// 管理端：公告 CRUD（置顶公告最多 6 条；普通公告可设弹窗与展示天数）
+// 管理端：公告 CRUD（置顶公告最多 1 条；普通公告可设弹窗与展示天数）
 app.get('/api/admin/announcements', adminMiddleware, async (req, res) => {
   try {
     const now = new Date();

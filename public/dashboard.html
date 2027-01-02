@@ -1528,24 +1528,29 @@ body.dark #page-dashboard .invite-hero{background:linear-gradient(135deg,#151923
 .data-retry button{ min-height:44px; padding:0 14px; }
 
 /* ---------- 公告中心 ---------- */
-.ann-pin{ display:flex; gap:10px; padding:9px 0; border-bottom:1px dashed var(--border); }
-.ann-pin:last-child{ border-bottom:none; padding-bottom:0; }
-.ann-pin__dot{ width:6px; height:6px; border-radius:50%; background:var(--blue); margin-top:7px; flex:none; }
-.ann-pin__title{ font-size:14px; font-weight:600; color:var(--text-primary); margin:0 0 2px; line-height:1.5; }
-.ann-pin__text{ font-size:13px; color:var(--text-secondary); line-height:1.6; white-space:pre-line; margin:0; }
-.ann-item{ border:1px solid var(--border); border-radius:12px; margin-bottom:8px; background:var(--surface); overflow:hidden; }
+.ann-home{ display:flex; gap:12px; align-items:flex-start; }
+.ann-home__icon{ width:36px; height:36px; border-radius:10px; background:var(--blue-subtle); color:var(--blue); display:flex; align-items:center; justify-content:center; flex:none; }
+.ann-home__icon .ico{ width:18px; height:18px; }
+.ann-home__main{ flex:1; min-width:0; }
+.ann-home__title{ font-size:14px; font-weight:650; color:var(--text-primary); margin:0 0 2px; line-height:1.5; }
+.ann-home__text{ font-size:12.5px; color:var(--text-secondary); line-height:1.65; white-space:pre-line; margin:0; }
+.ann-home__link{ flex:none; font-size:12px; color:var(--blue); font-weight:600; background:none; border:none; cursor:pointer; padding:2px 0; white-space:nowrap; }
+.ann-pin-card{ background:var(--blue-subtle); border-radius:12px; padding:12px 14px; display:flex; gap:12px; align-items:flex-start; margin-bottom:8px; }
+.ann-pin-card:last-child{ margin-bottom:0; }
+.ann-pin-card__main{ flex:1; min-width:0; }
+.ann-pin-card__tag{ display:inline-block; font-size:10px; font-weight:600; color:var(--blue); background:var(--surface); border-radius:999px; padding:1px 7px; margin-right:6px; vertical-align:1px; }
+.ann-pin-card__title{ font-size:14px; font-weight:650; color:var(--text-primary); line-height:1.5; }
+.ann-pin-card__text{ font-size:13px; color:var(--text-secondary); line-height:1.7; white-space:pre-line; margin:4px 0 0; }
+.ann-item{ border:1px solid var(--border); border-radius:12px; margin-bottom:8px; background:var(--surface); overflow:hidden; transition:border-color .15s; }
+.ann-item:hover{ border-color:var(--blue); }
 .ann-item summary{ list-style:none; cursor:pointer; display:flex; align-items:center; gap:8px; padding:11px 12px; font-size:13px; font-weight:600; color:var(--text-primary); }
 .ann-item summary::-webkit-details-marker{ display:none; }
-.ann-item summary::after{ content:'▾'; margin-left:auto; color:var(--text-tertiary); font-size:12px; transition:transform .15s; flex:none; }
+.ann-item summary::after{ content:'▾'; margin-left:4px; color:var(--text-tertiary); font-size:12px; transition:transform .15s; flex:none; }
 .ann-item[open] summary::after{ transform:rotate(180deg); }
-.ann-item__date{ font-size:11px; font-weight:400; color:var(--text-tertiary); margin-left:auto; flex:none; }
+.ann-item__date{ font-size:11px; font-weight:400; color:var(--text-tertiary); margin-left:auto; flex:none; padding-left:8px; }
 .ann-item__body{ padding:0 12px 12px; font-size:13px; color:var(--text-secondary); line-height:1.7; white-space:pre-line; }
 .ann-unread{ width:6px; height:6px; border-radius:50%; background:var(--heart); flex:none; }
 .ann-empty{ font-size:13px; color:var(--text-tertiary); padding:8px 0; }
-.ann-item.ann-level-warning, .ann-pin.ann-level-warning{ border-left:3px solid var(--amber); }
-.ann-item.ann-level-success, .ann-pin.ann-level-success{ border-left:3px solid var(--green); }
-.ann-item.ann-level-info, .ann-pin.ann-level-info{ border-left:3px solid var(--blue); }
-.ann-pin.ann-level-warning, .ann-pin.ann-level-success, .ann-pin.ann-level-info{ padding-left:10px; }
 .ann-popup-tag{ display:inline-block; font-size:11px; font-weight:600; color:var(--blue); background:var(--blue-subtle); padding:2px 8px; border-radius:999px; margin-bottom:8px; }
 #annPopupModal .modal{ max-width:380px; }
 details.wx-guide{ margin:0 0 12px; font-size:12px; color:var(--text-tertiary); }
@@ -2054,7 +2059,7 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
       <!-- ================= 首页 ================= -->
       <div id="page-dashboard" class="page active">
         <div id="vipNoticeBanner"></div>
-        <div id="homeAnnCard" class="card hidden" style="margin-bottom:14px;border-left:4px solid var(--blue);"></div>
+        <div id="homeAnnCard" class="card hidden" style="margin-bottom:14px;"></div>
 
         <div class="hero">
           <div class="hud-fx" aria-hidden="true">
@@ -2545,7 +2550,7 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
       <div id="page-announcements" class="page">
         <h1 class="page-title">公告</h1>
         <p class="page-sub">置顶是新手必读，下面是历史公告。</p>
-        <div class="card" style="margin-bottom:14px;border-left:4px solid var(--blue);">
+        <div class="card" style="margin-bottom:14px;">
           <h2 class="card-heading"><svg class="ico" style="color:var(--blue);"><use href="#i-bullhorn"/></svg> 置顶公告</h2>
           <div id="annPinnedList"><p class="loading">加载中…</p></div>
         </div>
@@ -4042,9 +4047,6 @@ function annFmtDate(iso) {
     return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
   } catch (_) { return String(iso).slice(0, 10); }
 }
-function annLevelClass(level) {
-  return level === 'warning' ? 'ann-level-warning' : level === 'success' ? 'ann-level-success' : 'ann-level-info';
-}
 function updateAnnDots() {
   const hidden = (annState.unread || 0) <= 0;
   ['announceDot', 'announceDotMore'].forEach(id => {
@@ -4057,22 +4059,24 @@ function renderHomeAnnouncements() {
   if (!el) return;
   const pinned = annState.pinned || [];
   if (!pinned.length) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+  const a = pinned[0];
   el.classList.remove('hidden');
   el.innerHTML =
-    '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">' +
-      '<h2 class="card-heading" style="margin:0;"><svg class="ico" style="color:var(--blue);"><use href="#i-bullhorn"/></svg> 公告 · 新手必读</h2>' +
-      '<button type="button" class="sb-linkbtn" onclick="goPage(\'announcements\')">全部公告 ›</button>' +
-    '</div>' +
-    pinned.slice(0, 3).map(a =>
-      `<div class="ann-pin ${annLevelClass(a.level)}"><span class="ann-pin__dot"></span><div><div class="ann-pin__title">${escapeHTML(a.title)}</div><p class="ann-pin__text">${escapeHTML(a.content || '')}</p></div></div>`
-    ).join('');
+    '<div class="ann-home">' +
+      '<span class="ann-home__icon"><svg class="ico"><use href="#i-bullhorn"/></svg></span>' +
+      '<div class="ann-home__main">' +
+        '<div class="ann-home__title">' + escapeHTML(a.title || '新手必看') + '</div>' +
+        '<p class="ann-home__text">' + escapeHTML(a.content || '') + '</p>' +
+      '</div>' +
+      '<button type="button" class="ann-home__link" onclick="goPage(\'announcements\')">全部公告 ›</button>' +
+    '</div>';
 }
 function renderAnnouncements() {
   const pinnedEl = document.getElementById('annPinnedList');
   if (pinnedEl) {
     const pinned = annState.pinned || [];
     pinnedEl.innerHTML = pinned.length
-      ? pinned.map(a => `<div class="ann-pin ${annLevelClass(a.level)}"><span class="ann-pin__dot"></span><div><div class="ann-pin__title">${escapeHTML(a.title)}</div><p class="ann-pin__text">${escapeHTML(a.content || '')}</p></div></div>`).join('')
+      ? pinned.map(a => `<div class="ann-pin-card"><span class="ann-home__icon"><svg class="ico"><use href="#i-bullhorn"/></svg></span><div class="ann-pin-card__main"><div class="ann-pin-card__title">${escapeHTML(a.title)}</div><p class="ann-pin-card__text">${escapeHTML(a.content || '')}</p></div></div>`).join('')
       : '<div class="ann-empty">暂无置顶公告</div>';
   }
   const histEl = document.getElementById('annHistoryList');
@@ -4084,7 +4088,7 @@ function renderAnnouncements() {
       : '<span>暂无历史公告</span>';
     const head = `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;font-size:12px;color:var(--text-tertiary);">${meta}</div>`;
     histEl.innerHTML = head + (list.length
-      ? list.map(a => `<details class="ann-item ${annLevelClass(a.level)}" data-ann-id="${escapeAttr(a.id)}" ontoggle="if(this.open) markAnnouncementRead('${escapeAttr(a.id)}')"><summary>${a.read ? '' : '<span class="ann-unread"></span>'}${escapeHTML(a.title)}<span class="ann-item__date">${escapeHTML(annFmtDate(a.publishAt))}</span></summary><div class="ann-item__body">${escapeHTML(a.content || '')}</div></details>`).join('')
+      ? list.map(a => `<details class="ann-item" data-ann-id="${escapeAttr(a.id)}" ontoggle="if(this.open) markAnnouncementRead('${escapeAttr(a.id)}')"><summary>${a.read ? '' : '<span class="ann-unread"></span>'}${escapeHTML(a.title)}<span class="ann-item__date">${escapeHTML(annFmtDate(a.publishAt))}</span></summary><div class="ann-item__body">${escapeHTML(a.content || '')}</div></details>`).join('')
       : '');
   }
   renderHomeAnnouncements();
