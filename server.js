@@ -5219,13 +5219,13 @@ async function buildAssistantFacts() {
     '手动签到：已开通自动签到权限的用户可在仪表盘点「立即签到」；免费用户需先绑定邮箱并手动签到一次，之后可开启自动签到。',
     '会员套餐（以仪表盘实际展示为准）：' + plans,
     '邀请奖励：每成功邀请 1 位用户，奖励 ' + reward + ' 天会员。',
-    '通知渠道：支持 WxPusher 微信推送与邮箱通知，可在仪表盘/设置中配置。微信需安装 WxPusher APP 并扫码绑定；邮箱需先完成邮箱验证；两条都没绑就收不到签到结果通知。',
+    '通知渠道：支持 WxPusher 微信推送与邮箱通知，可在仪表盘/设置中配置。微信扫码绑定后，关注 WxPusher 服务号并在「推送渠道」开启「公众号提醒」即可在微信收到（官方分批开放，无需安装 APP；暂未开放时可安装 WxPusher APP 接收；公众号渠道每人每日 10 条额度）；邮箱需先完成邮箱验证；两条都没绑就收不到签到结果通知。',
     '登录与密码：用学号和登录密码登录 https://login.agai.online/ ；修改密码在仪表盘「个人设置」；忘记密码或需要重置，请点「留言反馈」联系管理员，不要在本助手里发送密码。',
     '签到日志：仪表盘「签到记录」页可查看个人签到明细与失败原因；21:50、22:20 两次补签会自动兜底。',
     '二手市场：https://login.agai.online/market.html ，与考勤账号体系独立，目前建设中。',
     '考研资料库：https://dbzz.agai.online ，仪表盘有考研预约入口，含政治速记、肖四、英语作文卡、数学二真题等，完全免费。',
     'AI 助手试运行：右下角 AG 助手可解答签到、套餐、邀请、通知等常见问题，其他问题也欢迎提问；回答仅供参考，涉及个人权益以管理员回复为准。考研资料库（dbzz.agai.online）另有「研」助教。',
-    '问题反馈：仪表盘点「留言反馈」提交，管理员会在后台查看并回复；也可在 WxPusher 公众号发送「#145060 内容」联系管理员。',
+    '问题反馈：仪表盘点「留言反馈」提交，管理员会在后台查看并回复；也可在 WxPusher 服务号发送「#145060 内容」联系管理员。',
     '发票与退款：站点不自动开具发票，也不支持自助退款；如有需要请点「留言反馈」写明订单信息，由管理员核实后答复。',
     '能力边界：不能查询个人签到明细、不能修改会员或发补偿、不能处理支付退款；这类需求请提交留言反馈。'
   ].join('\n');
@@ -6655,6 +6655,36 @@ app.post('/api/user/wxpusher/unbind', authMiddleware, async (req, res) => {
     user.wxpusherBindSession = null;
     await user.save();
     res.json({ success: true, message: '已解除微信绑定' });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// 用户自助发送测试通知：验证 WxPusher 开启的渠道（公众号提醒 / APP）能否收到
+const wxTestRate = new Map();
+app.post('/api/user/wxpusher/test', authMiddleware, async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id);
+    if (!user) return res.status(404).json({ success: false, message: '用户不存在' });
+    if (!user.wxpusherUid) return res.status(400).json({ success: false, message: '尚未绑定微信，请先扫码绑定' });
+    const key = String(user._id);
+    const now = Date.now();
+    const hits = (wxTestRate.get(key) || []).filter(t => now - t < 60000);
+    if (hits.length >= 3) return res.status(429).json({ success: false, message: '测试通知发送太频繁，请一分钟后再试' });
+    hits.push(now); wxTestRate.set(key, hits);
+    if (wxTestRate.size > 2000) {
+      for (const [k, v] of wxTestRate) if (now - v[v.length - 1] > 60000) wxTestRate.delete(k);
+    }
+    const cfg = await getWxpusherConfig();
+    if (!cfg.appToken) return res.status(503).json({ success: false, message: '服务端未配置微信通知（AppToken）' });
+    const r = await wxpusher.sendToUid(
+      cfg.appToken,
+      user.wxpusherUid,
+      '测试通知',
+      '这是一条来自 AG 智能考勤的测试通知。\n若在微信「WxPusher」服务号里看到本条消息，说明公众号提醒已开启；若只在 WxPusher APP 里看到，请到服务号「推送渠道」开启「公众号提醒」（官方分批开放），或继续用 APP 接收。'
+    );
+    if (!r.ok) return res.status(502).json({ success: false, message: r.message || '发送失败' });
+    res.json({ success: true, message: '测试通知已提交发送：请查看微信「WxPusher」服务号（未开启公众号提醒时在 WxPusher APP 里查看）' });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

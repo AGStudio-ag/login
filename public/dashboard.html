@@ -2314,8 +2314,11 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
         <!-- ================= 签到结果通知设置（微信/邮件 × 仅失败/总是）================= -->
         <div class="card" style="margin-top:16px;">
           <h2 class="card-heading"><svg class="ico" style="color:var(--blue);"><use href="#i-calendar"/></svg> 签到结果通知设置</h2>
-          <p style="font-size:13px;color:var(--text-secondary);margin:0 0 14px;">
-            微信已暂停下发通知：绑定后请安装 WxPusher APP 接收消息；不想装 APP 可以把邮件渠道打开作为兜底。
+          <p style="font-size:13px;color:var(--text-secondary);margin:0 0 8px;">
+            微信通知走 <strong>WxPusher 服务号</strong>：绑定后关注服务号，在「推送渠道」里开启「公众号提醒」即可直接在微信收到（官方分批开放，无需安装 App；暂未开放的账号可安装 WxPusher APP 接收）。
+          </p>
+          <p style="font-size:12px;color:var(--text-tertiary);margin:0 0 14px;">
+            公众号渠道每人每日 10 条提醒额度（北京时间 0 点重置，发送失败也计入）；重要提醒建议同时开启邮箱兜底。
           </p>
           <div id="notifySettingsBox">加载中…</div>
           <div id="notifySaveRow" class="hidden" style="margin-top:18px;">
@@ -2329,7 +2332,7 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
       <div id="wxQrModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:9999;align-items:center;justify-content:center;">
         <div style="background:#fff;border-radius:16px;padding:22px;max-width:340px;width:92%;text-align:center;">
           <h3 style="margin:0 0 10px;font-size:16px;">微信扫码绑定</h3>
-          <p style="margin:0 0 12px;font-size:13px;color:#64748b;">请使用微信扫一扫，关注后请安装 <a href="https://wxpusher.zjiecode.com/download/" target="_blank" rel="noopener" style="color:#2563eb;font-weight:600;">WxPusher APP</a>（微信已暂停下发）；iPhone 如提示选择应用，请选「AGbot」</p>
+          <p style="margin:0 0 12px;font-size:13px;color:#64748b;">请用微信扫一扫关注并完成绑定；随后在 <strong>WxPusher 服务号 →「推送渠道」</strong> 开启「公众号提醒」，即可直接在微信里收到通知（分批开放，未开放可安装 <a href="https://wxpusher.zjiecode.com/download/" target="_blank" rel="noopener" style="color:#2563eb;font-weight:600;">WxPusher APP</a>）。iPhone 如提示选择应用，请选「AGbot」。</p>
           <div id="wxQrImgBox" style="min-height:220px;display:flex;align-items:center;justify-content:center;"></div>
           <p id="wxQrTip" style="margin:12px 0 0;font-size:12px;color:#94a3b8;">正在生成二维码…</p>
           <button class="btn btn-outline" style="margin-top:14px;width:100%;" onclick="closeWxQr()">关闭</button>
@@ -2635,7 +2638,7 @@ body.dark .invite-hero__pill{ color:var(--text-secondary) !important; background
             </div>
             <div class="feedback-help__block feedback-help__block--warn">
               <p class="feedback-help__label"><span aria-hidden="true">⚠️</span> 可实时收到管理员回复</p>
-              <p class="feedback-help__warn">微信已暂停下发消息，请下载 <strong>WxPusher APP</strong> 并登录绑定，才能收到回复通知。</p>
+              <p class="feedback-help__warn">要在微信里实时收到回复：关注 <strong>WxPusher 服务号</strong> 后在「推送渠道」开启「公众号提醒」（分批开放；暂未开放或当日额度用尽时，可安装 WxPusher APP 接收）。</p>
             </div>
             <div class="feedback-help__block"><span aria-hidden="true">👥</span> <strong>QQ 群求助</strong>：扫描下方二维码加入官方交流群，获取人工帮助。<img src="./qq_group_qr.png" alt="QQ 群二维码" loading="lazy" style="display:block;width:100%;max-width:150px;height:auto;margin-top:10px;border-radius:10px;border:1px solid var(--border);"></div>
           </section>
@@ -5818,16 +5821,17 @@ function renderNotifySettings(d) {
     : '未绑定邮箱，先到「邮箱」页绑定并验证';
 
   const wxRow = d.wxpusherBound
-    ? '<div class="setting-row"><div class="setting-copy"><strong>微信 / WxPusher APP</strong><p>✅ 已绑定 · 通知发到 WxPusher APP（微信已暂停下发） · <a href="https://wxpusher.zjiecode.com/download/" target="_blank" rel="noopener" style="color:var(--blue);font-weight:600;">下载 APP</a></p></div>' +
+    ? '<div class="setting-row"><div class="setting-copy"><strong>微信（WxPusher 服务号 / APP）</strong><p>✅ 已绑定 · 通知会按你在 WxPusher「推送渠道」里开启的方式送达（公众号提醒 / APP） · <button type="button" class="sb-linkbtn" onclick="sendWxTest()">发送测试通知</button> · <a href="https://wxpusher.zjiecode.com/download/" target="_blank" rel="noopener" style="color:var(--blue);font-weight:600;">下载 APP</a></p></div>' +
       '<div style="display:flex;align-items:center;gap:10px;">' +
       '<label class="toggle"><input type="checkbox" id="ncWechat" ' + (wxOn ? 'checked' : '') + '><span class="toggle-track"></span></label>' +
       '<button class="btn btn-outline btn-sm" onclick="unbindWx()">解绑</button></div></div>'
-    : '<div class="setting-row"><div class="setting-copy"><strong>微信 / WxPusher APP</strong><p>未绑定 · 绑定后需安装 WxPusher APP 才能收到通知</p></div>' +
+    : '<div class="setting-row"><div class="setting-copy"><strong>微信（WxPusher 服务号 / APP）</strong><p>未绑定 · 绑定并关注 WxPusher 服务号后，在「推送渠道」开启「公众号提醒」即可在微信收到通知</p></div>' +
       '<div style="display:flex;align-items:center;gap:10px;">' +
       '<label class="toggle"><input type="checkbox" id="ncWechat" disabled><span class="toggle-track"></span></label>' +
       '<button class="btn btn-primary btn-sm" onclick="startWxBind()">绑定微信</button></div></div>';
 
   box.innerHTML = wxRow +
+    '<p style="font-size:12px;color:var(--text-tertiary);margin:-2px 0 12px;line-height:1.6;">微信提醒说明：绑定后在 <strong>WxPusher 服务号</strong> 的「推送渠道」开启「公众号提醒」，即可直接在微信里收到推送（官方分批开放，无需安装 APP；没找到入口时安装 WxPusher APP 也能收）。公众号渠道每人每日 10 条额度（0 点重置，失败也计入），额度用尽当天不再弹微信提醒，重要通知建议同时开启邮箱。</p>' +
     '<div class="setting-row"><div class="setting-copy"><strong>邮件</strong><p>' + emailText + '</p></div>' +
     '<label class="toggle"><input type="checkbox" id="ncEmail" ' + (mailOn ? 'checked' : '') + (avail.email ? '' : ' disabled') + '><span class="toggle-track"></span></label></div>' +
     '<div style="margin-top:18px;">' +
@@ -5864,6 +5868,13 @@ async function saveNotifySettings() {
   } catch (e) { showToast((e && e.message) || '网络错误', 'error'); }
 }
 
+async function sendWxTest() {
+  try {
+    const r = await api('/user/wxpusher/test', { method: 'POST', body: {} });
+    showToast((r && r.message) || '测试通知已发送', 'success');
+  } catch (e) { showToast((e && e.message) || '测试通知发送失败', 'error'); }
+}
+
 async function startWxBind() {
   const modal = document.getElementById('wxQrModal');
   const imgBox = document.getElementById('wxQrImgBox');
@@ -5876,7 +5887,8 @@ async function startWxBind() {
     const d = await api('/user/wxpusher/qrcode');
     if (!d.success) { tip.textContent = d.message || '二维码生成失败'; return; }
     imgBox.innerHTML = '<img src="' + escapeAttr(d.url) + '" alt="微信绑定二维码" style="width:220px;height:220px;border-radius:10px;" />';
-    tip.textContent = '请使用微信扫一扫，关注后安装 WxPusher APP 才能收到通知（iPhone 如提示选择应用，请选「AGbot」；二维码 10 分钟内有效）';    if (wxPollTimer) clearInterval(wxPollTimer);
+    tip.textContent = '请用微信扫一扫关注并完成绑定；之后在 WxPusher 服务号「推送渠道」开启「公众号提醒」即可在微信收通知（分批开放，未开放可装 WxPusher APP；iPhone 提示选择应用请选「AGbot」；二维码 10 分钟内有效）';
+    if (wxPollTimer) clearInterval(wxPollTimer);
     wxPollTimer = setInterval(pollWxBind, 2000);
   } catch (e) {
     tip.textContent = '二维码生成失败：' + e.message;
@@ -5888,7 +5900,7 @@ async function pollWxBind() {
     const d = await api('/user/wxpusher/status');
     if (d.bound) {
       closeWxQr();
-      alert('✅ 微信绑定成功，之后签到结果会按你的通知偏好推送');
+      alert('✅ 微信绑定成功！下一步：在 WxPusher 服务号「推送渠道」开启「公众号提醒」，即可直接在微信里收到通知（分批开放，未开放可安装 WxPusher APP）。');
       loadNotifySettings();
       if (document.getElementById('profileAccountBox')) loadProfileAccount();
       return;
@@ -6116,8 +6128,8 @@ function renderProfileAccount(wx, notify) {
   const notifyText = channels.length ? channels.join(' + ') + ' · ' + levelText : '未开启（签到结果不推送）';
 
   const wxValue = wx.bound
-    ? '✅ 已绑定' + (wx.bindTime ? ' · ' + new Date(wx.bindTime).toLocaleDateString('zh-CN') : '') + ' · 通知发到 WxPusher APP'
-    : '未绑定，绑定后需安装 WxPusher APP';
+    ? '✅ 已绑定' + (wx.bindTime ? ' · ' + new Date(wx.bindTime).toLocaleDateString('zh-CN') : '') + ' · 微信通知按 WxPusher「推送渠道」设置送达'
+    : '未绑定，绑定后可在 WxPusher 服务号开启公众号提醒';
   const wxAction = wx.bound
     ? '<button class="btn btn-outline btn-sm" onclick="unbindWx()">解除绑定</button>'
     : '<button class="btn btn-primary btn-sm" onclick="startWxBind()">绑定微信</button>';
@@ -6383,7 +6395,7 @@ function closeFeedbackModal() {
 var AG_ASSIST_REPLIES = {
   greet: '你好，我是 AG 助手 👋 现在可以实时回答签到、套餐、邀请、通知等站内问题。点下面的标签或直接输入问题，涉及个人权益我会引导你去留言。',
   sign: '签到窗口是 21:30–22:50；自动签到由服务器在 21:35 统一执行，失败会在 22:00 和 22:40 各补签一次。如果「签到日志」里仍显示失败，可以带上那句失败原因留言，方便定位。',
-  notify: '通知有两条通道：微信（WxPusher）和邮箱。微信已暂停直接下发，需要装 WxPusher APP 并登录绑定；邮箱要先在「邮箱」页收验证码完成验证。两边都没绑，就收不到任何签到结果。',
+  notify: '通知有两条通道：微信（WxPusher）和邮箱。微信扫码绑定后，关注「WxPusher」服务号并在「推送渠道」开启「公众号提醒」就能在微信收到（分批开放，未开放可装 WxPusher APP；每人每日 10 条额度）；邮箱要先在「邮箱」页收验证码完成验证。两边都没绑，就收不到任何签到结果。',
   plan: '套餐和权益都从服务端实时读取，「赞助支持」页上的价格就是当前生效价。权益按学号对应的毕业日封顶；赞助完全自愿，不影响正常签到。',
   other: '把问题写在下面发给我，我会把原话带到留言页；也可以直接点「去留言」自己填。'
 };
@@ -6501,7 +6513,7 @@ var AG_ASSIST_FAQ = [
     answer: '每成功邀请 1 位用户奖励 10 天会员（以页面实际展示为准），邀请记录可在仪表盘查看。',
     cta: '<button class="ag-msg__btn ag-msg__btn--solid" type="button" onclick="agAssistJump(\'invite\')">立即邀请</button>' },
   { keys: ['通知', '收不到', '微信', '邮箱', '绑定', 'wxpusher', '推送'],
-    answer: '通知有微信（WxPusher）和邮箱两条通道：微信需安装 WxPusher APP 并扫码绑定；邮箱需先完成验证。两边都没绑就收不到签到结果。',
+    answer: '通知有微信（WxPusher）和邮箱两条通道：微信扫码绑定后，在 WxPusher 服务号「推送渠道」开启「公众号提醒」即可在微信收到（分批开放，未开放可安装 WxPusher APP；每人每日 10 条额度）；邮箱需先完成验证。两边都没绑就收不到签到结果。',
     cta: '<button class="ag-msg__btn" type="button" onclick="agAssistJump(\'subscriptions\')">去绑微信</button><button class="ag-msg__btn" type="button" onclick="agAssistJump(\'email\')">去绑邮箱</button>' },
   { keys: ['密码', '登录', '学号', '改密码', '重置', '忘记'],
     answer: '用学号和登录密码登录；修改密码在仪表盘「个人设置」。忘记密码或需要重置，请点「去留言」说明学号，管理员会协助处理；请不要把密码发在留言里。',
@@ -7248,7 +7260,7 @@ var HELP_FAQS = [
   { cat: 'member', q: '每日打卡有什么用？', a: '每天打卡可获得 +1 次手动签到机会，连续 7 天额外 +2 次（最多累积 99 次）；开通会员则无需次数限制，可直接签到。' },
   { cat: 'member', q: '邀请好友奖励多少天？', a: '每成功邀请 1 位用户奖励 10 天会员（以「邀请」页面实际展示为准），邀请记录可在仪表盘查看。' },
   { cat: 'member', q: '如何赞助支持、查看会员到期？', a: '进入「赞助支持」选择套餐并扫码支付，权益会自动发放；个人权益与到期时间可在「我的」页面查看。' },
-  { cat: 'feature', q: '如何接收签到成功或失败的提醒？', a: '在「邮箱」页面完成绑定并开启通知即可收到邮件提醒；也可在「自动签到」页面绑定 WxPusher 微信推送。两条都没绑定就收不到结果通知。' },
+  { cat: 'feature', q: '如何接收签到成功或失败的提醒？', a: '在「邮箱」页面完成绑定并开启通知即可收到邮件提醒；也可在「自动签到」页绑定微信（WxPusher），关注 WxPusher 服务号并在「推送渠道」开启「公众号提醒」即可在微信收到，分批开放期间未开放时可装 WxPusher APP（每人每日 10 条额度）。两条都没绑定就收不到结果通知。' },
   { cat: 'feature', q: '右下角 AG 助手能做什么？', a: '签到时间、套餐、邀请、通知、打卡等常见问题可直接向它提问，即时答复；回答仅供参考，涉及个人权益或异常请点「留言反馈」由管理员处理。' },
   { cat: 'feature', q: '考研资料库在哪里？', a: '在 dbzz.agai.online，仪表盘也有考研预约入口，含政治速记、肖四、英语作文卡与数学二真题等资料，免费开放。' },
   { cat: 'feature', q: '支持退款或开发票吗？', a: '站点暂不支持自助开票或自助退款。如有需要，请点「留言反馈」写明订单信息，由管理员核实后答复。' }
